@@ -50,6 +50,9 @@ class MentorWorld {
   String? conductVersion;
   String? reviewNote;
   bool renewalDue = false;
+
+  /// ICR is holding this person's submission (a safeguarding concern about them is open): it answers PENDING.
+  bool heldByIcr = false;
   String? withdrawRefusal;
   int _n = 0;
 
@@ -195,8 +198,10 @@ class MentorWorld {
         conductAccepted = true;
         conductVersion = sent;
       }
-      status = 'PENDING';
-      profile!['status'] = 'PENDING';
+      // Nobody reviews a profile (since 30 Nov 2026): submitting lists it. Two are held for ICR instead, one
+      // submitted while a concern about the person is open and one ICR turned down before.
+      status = heldByIcr || status == 'REJECTED' ? 'PENDING' : 'APPROVED';
+      profile!['status'] = status;
       profile!['reviewNote'] = null;
       return profile!;
     }),

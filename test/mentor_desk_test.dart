@@ -59,19 +59,19 @@ void main() {
       expect(became, ['become']);
     });
 
-    testWidgets('an application in review says so, and the button leads back to it', (tester) async {
+    testWidgets('a profile ICR is holding says so, and the button leads back to it', (tester) async {
       final became = <String>[];
       await pumpDesk(tester, DeskWorld(status: 'PENDING'), becameMentor: became);
-      expect(find.text('Your Application Is in Review'), findsOneWidget);
-      expect(find.text('Status: In Review'), findsOneWidget);
+      expect(find.text('ICR Is Taking a Look'), findsOneWidget);
+      expect(find.text('Status: Being Checked'), findsOneWidget);
       expect(find.byType(SegmentTabs), findsNothing);
       await tester.tap(find.text('View My Application'));
       expect(became, ['become']);
     });
 
-    testWidgets('a rejected application shows the reviewer\'s note as written', (tester) async {
+    testWidgets('a profile ICR turned down shows its note as written', (tester) async {
       await pumpDesk(tester, DeskWorld(status: 'REJECTED'));
-      expect(find.text('Your Application Was Not Approved'), findsOneWidget);
+      expect(find.text('Your Profile Was Turned Down'), findsOneWidget);
       expect(find.text('Please add a second reference.'), findsOneWidget);
       expect(find.text('Update My Application'), findsOneWidget);
     });

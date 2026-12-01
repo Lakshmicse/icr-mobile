@@ -843,7 +843,7 @@ void main() {
       expect(find.byKey(const ValueKey('role-more-0')), findsNothing);
     });
 
-    testWidgets('Back leaves the page, the bell opens notifications, Verified Mentor says what it means', (
+    testWidgets('Back leaves the page, the bell opens notifications, ICR Mentor says what it means', (
       tester,
     ) async {
       final urls = _launches(tester);
@@ -865,14 +865,22 @@ void main() {
       expect(hops.events, ['notifications']);
       expect(urls, isEmpty);
 
-      await tester.tap(find.text('Verified Mentor'));
+      // Nobody at ICR verifies a mentor before they are listed, so the badge does not say anyone did.
+      expect(find.text('Verified Mentor'), findsNothing);
+      await tester.tap(find.text('ICR Mentor'));
       await tester.pump();
-      expect(find.text("Verified Mentor: ICR has reviewed and approved Srikanth's mentor profile."), findsOneWidget);
+      expect(
+        find.text(
+          'ICR Mentor: Srikanth is listed in the ICR mentor directory and has agreed to the mentor code of conduct.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Symbols.verified), findsNothing, reason: 'no verified tick beside the name either');
     });
 
-    testWidgets('Verified Mentor is drawn only for a profile ICR approved', (tester) async {
+    testWidgets('ICR Mentor is drawn only for a listed profile', (tester) async {
       await pumpApi(tester, _routes(profile: _plainProfile({'status': 'PENDING'})));
-      expect(find.text('Verified Mentor'), findsNothing);
+      expect(find.text('ICR Mentor'), findsNothing);
     });
 
     testWidgets('the route helper: Back pops the profile', (tester) async {

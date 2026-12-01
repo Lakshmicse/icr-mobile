@@ -199,14 +199,8 @@ class BecomeMentorController extends ChangeNotifier {
     Step('Your Profile', hasProfile && profileNeeds.isEmpty),
     Step('Code of Conduct', conductAccepted || (status.canSubmit && _declared)),
     if (trainingRequired) Step('Mentor Training', readiness.data?.trainingComplete ?? false),
-    Step(
-      status.listed
-          ? 'Listed in the Directory'
-          : status == MentorStatus.pending
-          ? 'ICR Review (In Progress)'
-          : 'ICR Review',
-      status.listed,
-    ),
+    // There is no ICR review step: submitting lists the profile. Only one ICR is holding reads differently.
+    Step(status == MentorStatus.pending ? 'ICR Is Taking a Look' : 'Listed in the Directory', status.listed),
   ];
 
   // --- writes ---------------------------------------------------------------------

@@ -70,7 +70,7 @@ void main() {
       expect(find.text('Access Denied'), findsOneWidget);
       expect(
         find.text(
-          'Platform administrators run the mentorship programme rather than take part in it. The review queue is under Admin → Trust & review.',
+          'Platform administrators run the mentorship programme rather than take part in it. The mentor console is under Admin → Trust & review.',
         ),
         findsOneWidget,
       );
@@ -123,7 +123,7 @@ void main() {
       expect(api.count('GET /auth/me'), 1);
     });
 
-    testWidgets('submitting moves the session to awaiting review', (tester) async {
+    testWidgets('submitting moves the session to listed', (tester) async {
       final w = completeWorld();
       final api = w.api();
       final auth = await signedInOver(tester, api);
@@ -131,7 +131,7 @@ void main() {
       await pumpBecomeMentor(tester, w, api: api, auth: auth);
       await tapKey(tester, 'conduct-check');
       await tapKey(tester, 'submit');
-      expect(auth.user!.mentorStatus, 'PENDING');
+      expect(auth.user!.mentorStatus, 'APPROVED');
     });
 
     testWidgets('withdrawing takes the session\'s status away, so the application is offered again', (tester) async {
@@ -989,7 +989,10 @@ void main() {
       expect(find.text('Select the declaration to submit.'), findsOneWidget);
       await tapKey(tester, 'conduct-check');
       expect(box(tester).value, isTrue);
-      expect(find.text('Your acceptance is recorded when you submit.'), findsOneWidget);
+      expect(
+        find.text('Your profile goes live as soon as you submit. Your acceptance is recorded with it.'),
+        findsOneWidget,
+      );
       expect(api.count('POST /mentorship/mentors/me/code-of-conduct'), 0, reason: 'nothing is written until Submit');
       expect(api.count('PUT /mentorship/mentors/me'), 0);
       await tapKey(tester, 'conduct-check');
@@ -1072,7 +1075,7 @@ void main() {
   });
 
   group('Submitting', () {
-    testWidgets('a complete application is held back only by the declaration, then goes to review carrying it', (
+    testWidgets('a complete application is held back only by the declaration, then is listed at once carrying it', (
       tester,
     ) async {
       final (api, _) = await pumpBecomeMentor(tester, completeWorld());
@@ -1080,7 +1083,7 @@ void main() {
       expect(
         find.text('1 of 3 steps completed'),
         findsOneWidget,
-        reason: 'the profile is done; the declaration and the review are not',
+        reason: 'the profile is done; the declaration and the listing are not',
       );
       expect(find.text('Select the declaration to submit.'), findsOneWidget);
       expect(tester.widget<SolidButton>(find.byKey(const ValueKey('submit'))).onPressed, isNull);
@@ -1093,13 +1096,39 @@ void main() {
         'conductVersion': '2026.1',
       }, reason: 'the declaration travels with the application');
       expect(api.count('POST /mentorship/mentors/me/code-of-conduct'), 0, reason: 'the acceptance is the same write');
-      expect(find.text('Sent to the ICR review team. We will notify you when your profile is live.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('banner-PENDING')), findsOneWidget);
-      expect(find.textContaining('A member of the ICR team is reviewing your profile.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('submit')), findsNothing, reason: 'it is with the review team');
-      expect(find.text('Awaiting Review'), findsOneWidget);
-      expect(find.text('ICR Review (In Progress)'), findsOneWidget);
+      expect(
+        find.text('Your profile is live. Members can now find you in the mentor directory.'),
+        findsOneWidget,
+        reason: 'nobody at ICR reviews it first',
+      );
+      expect(find.byKey(const ValueKey('banner-APPROVED')), findsOneWidget);
+      expect(find.byKey(const ValueKey('submit')), findsNothing, reason: 'it is listed');
+      expect(find.text('Listed in the Directory'), findsOneWidget);
+      expect(find.textContaining('ICR Review'), findsNothing, reason: 'there is no review step');
       expect(find.text('Accepted · 2026.1'), findsOneWidget, reason: 'the submission recorded the acceptance');
+    });
+
+    testWidgets('a submission ICR holds says only that the team is taking a look, never why', (tester) async {
+      final (api, _) = await pumpBecomeMentor(tester, completeWorld()..heldByIcr = true);
+      expect(find.text('List My Profile'), findsOneWidget);
+      await tapKey(tester, 'conduct-check');
+      expect(
+        find.text('Your profile goes live as soon as you submit. Your acceptance is recorded with it.'),
+        findsOneWidget,
+      );
+      await tapKey(tester, 'submit');
+      expect(api.count('POST /mentorship/mentors/me/submit'), 1);
+      expect(
+        find.text('Thank you. The ICR team is taking a look before your profile goes live, and we will let you know.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('banner-PENDING')), findsOneWidget);
+      expect(find.textContaining('The ICR team is taking a look at your profile before it goes live.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('submit')), findsNothing, reason: 'it is with ICR');
+      expect(find.text('Being Checked'), findsOneWidget);
+      expect(find.text('ICR Is Taking a Look'), findsOneWidget);
+      expect(find.textContaining('safeguarding'), findsNothing, reason: 'the person a concern is about is never told');
+      expect(find.textContaining('turned'), findsNothing);
     });
 
     testWidgets('the API\'s refusal at submit is shown as it words it, and the application stays a draft', (
@@ -1162,17 +1191,22 @@ void main() {
         ..conductAccepted = true
         ..conductVersion = '2026.1';
       final (api, _) = await pumpBecomeMentor(tester, w);
-      expect(find.text('Resubmit for Review'), findsOneWidget);
+      expect(find.text('Submit Again'), findsOneWidget);
       expect(tester.widget<SolidButton>(find.byKey(const ValueKey('submit'))).onPressed, isNull);
       await tapKey(tester, 'conduct-check');
+      expect(
+        find.text('ICR turned this profile down, so the team will look at it again before it is listed.'),
+        findsOneWidget,
+      );
       await tapKey(tester, 'submit');
       expect(api.bodyOf('POST /mentorship/mentors/me/submit'), {'conductVersion': '2026.1'});
+      // A turned-down profile's resubmission is the one ICR looks at again before it is listed.
       expect(find.byKey(const ValueKey('banner-PENDING')), findsOneWidget);
     });
   });
 
   group('Where the application stands', () {
-    testWidgets('not approved: the reviewer\'s note verbatim, and the way to resubmit', (tester) async {
+    testWidgets('turned down: ICR\'s note verbatim, and the way to submit again', (tester) async {
       final w = completeWorld(status: 'REJECTED')
         ..conductAccepted = true
         ..conductVersion = '2026.1'
@@ -1183,13 +1217,13 @@ void main() {
         find.textContaining('Please add a recent photo and say more about the sectors you know best.'),
         findsOneWidget,
       );
-      expect(find.text('Not Approved'), findsWidgets);
-      expect(find.text('Resubmit for Review'), findsOneWidget);
+      expect(find.text('Turned Down'), findsWidgets);
+      expect(find.text('Submit Again'), findsOneWidget);
     });
 
-    testWidgets('not approved with no note says changes were asked for', (tester) async {
+    testWidgets('turned down with no note says changes were asked for', (tester) async {
       await pumpBecomeMentor(tester, completeWorld(status: 'REJECTED'));
-      expect(find.textContaining('The review team asked for changes.'), findsOneWidget);
+      expect(find.textContaining('ICR turned this profile down and asked for changes.'), findsOneWidget);
     });
 
     testWidgets('listed: no submit, the way to the public profile, and the steps are done', (tester) async {
@@ -1229,7 +1263,7 @@ void main() {
       expect(find.textContaining('Your listing is due for renewal'), findsOneWidget);
       expect(
         find.textContaining(
-          'Mentor approval runs for two years. Select the code of conduct agreement in Your Application to stay listed in the directory. It expires on 10 Nov 2026.',
+          'A mentor listing runs for two years. Select the code of conduct agreement in Your Application to stay listed in the directory. It expires on 10 Nov 2026.',
         ),
         findsOneWidget,
       );
@@ -1249,7 +1283,7 @@ void main() {
       );
       expect(
         find.textContaining(
-          'Mentor approval runs for two years. Select the code of conduct agreement in Your Application to stay on the directory.',
+          'A mentor listing runs for two years. Select the code of conduct agreement in Your Application to stay on the directory.',
         ),
         findsOneWidget,
       );
@@ -1381,7 +1415,7 @@ void main() {
         'fileSize': 3,
       });
       expect(find.text('Letter from Prestige'), findsOneWidget);
-      expect(find.text('Awaiting Review'), findsWidgets);
+      expect(find.text('Not Checked Yet'), findsWidgets);
     });
 
     testWidgets('a file over 10 MB is refused before it is sent', (tester) async {

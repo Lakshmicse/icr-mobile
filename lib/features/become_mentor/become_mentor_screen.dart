@@ -168,7 +168,7 @@ class _BecomeMentorScreenState extends State<BecomeMentorScreen> {
           icon: LucideIcons.lock,
           title: 'Access Denied',
           body:
-              'Platform administrators run the mentorship programme rather than take part in it. The review queue is '
+              'Platform administrators run the mentorship programme rather than take part in it. The mentor console is '
               'under Admin → Trust & review.',
         ),
       );
@@ -212,7 +212,7 @@ class _BecomeMentorScreenState extends State<BecomeMentorScreen> {
           tone: PillTone.amber,
           text:
               'Your listing is due for renewal\n'
-              'Mentor approval runs for two years. Select the code of conduct agreement in Your Application to stay '
+              'A mentor listing runs for two years. Select the code of conduct agreement in Your Application to stay '
               '${ready?.approvalExpiresAt == null ? 'on the directory.' : 'listed in the directory. It expires on ${_dayYear(ready!.approvalExpiresAt!)}.'}',
         ),
       const SizedBox(height: 10),
@@ -238,8 +238,8 @@ class _BecomeMentorScreenState extends State<BecomeMentorScreen> {
       if (c.hasProfile) _documentsCard(context),
       if (c.hasProfile) _listingCard(context),
       const _GroupHeading(
-        'Review and Submit',
-        'What is done, what is still needed, and the code of conduct, before ICR reviews it.',
+        'Check and Submit',
+        'What is done, what is still needed, and the code of conduct, before your profile is listed.',
       ),
       _ApplicationCard(
         controller: c,
@@ -252,9 +252,14 @@ class _BecomeMentorScreenState extends State<BecomeMentorScreen> {
         onSubmit: () async {
           final refusal = await c.submit();
           if (context.mounted) {
+            // Submitting lists the profile; the API says which by the status it returns. A profile ICR is
+            // holding gets no reason here: the person a concern is about is never told one exists.
             showMessage(
               context,
-              refusal ?? 'Sent to the ICR review team. We will notify you when your profile is live.',
+              refusal ??
+                  (c.status == MentorStatus.approved
+                      ? 'Your profile is live. Members can now find you in the mentor directory.'
+                      : 'Thank you. The ICR team is taking a look before your profile goes live, and we will let you know.'),
             );
           }
         },
@@ -761,7 +766,7 @@ class _BecomeMentorScreenState extends State<BecomeMentorScreen> {
       cardKey: const ValueKey('card-training'),
       title: 'Mentor Training',
       subtitle:
-          'Short modules on how ICR mentoring works: boundaries, feedback, and what to do when something goes wrong. Complete them before your profile goes to review.',
+          'Short modules on how ICR mentoring works: boundaries, feedback, and what to do when something goes wrong. Complete them before you list your profile.',
       editLabel: '',
       onEdit: null,
       trailing: StatusPill(
@@ -845,7 +850,8 @@ class _BecomeMentorScreenState extends State<BecomeMentorScreen> {
     return SectionCard(
       cardKey: const ValueKey('card-documents'),
       title: 'Supporting Documents',
-      subtitle: 'Optional evidence for ICR\'s review team, such as a certificate, proof of employment or a reference.',
+      subtitle:
+          'Optional supporting documents, such as a certificate, proof of employment or a reference. ICR staff may check them.',
       editLabel: 'Add',
       onEdit: docs.length >= MentorLimits.documentsMax ? null : () => _addDocument(context),
       child: docs.isEmpty
@@ -907,7 +913,7 @@ class _BecomeMentorScreenState extends State<BecomeMentorScreen> {
       pick: widget.pickDocument,
       onSave: (file, kind, label) => _c.addDocument(file, kind: kind, label: label),
     ),
-    done: 'Attached. ICR\'s review team will review it.',
+    done: 'Attached. ICR staff may check it.',
   );
 
   // --- the listing ------------------------------------------------------------------
@@ -1033,16 +1039,15 @@ class _StatusBanner extends StatelessWidget {
       MentorStatus.approved => (
         PillTone.mint,
         status.label,
-        'Members can find you in the directory. Your edits go live immediately. Only a rejected profile is reviewed '
-            'again.',
+        'Members can find you in the directory. Your edits go live immediately.',
       ),
       MentorStatus.pending => (
         PillTone.blue,
         status.label,
-        'A member of the ICR team is reviewing your profile. We review every mentor because you represent the '
-            'association to someone early in their career.',
+        'The ICR team is taking a look at your profile before it goes live. We will let you know as soon as it is '
+            'listed.',
       ),
-      MentorStatus.rejected => (PillTone.amber, status.label, reviewNote ?? 'The review team asked for changes.'),
+      MentorStatus.rejected => (PillTone.amber, status.label, reviewNote ?? 'ICR turned this profile down and asked for changes.'),
       MentorStatus.paused => (
         PillTone.amber,
         status.label,
@@ -1051,7 +1056,7 @@ class _StatusBanner extends StatelessWidget {
       MentorStatus.draft => (
         PillTone.blue,
         'Draft · not yet visible',
-        'Fill in each section, agree to the code of conduct and send your profile to the ICR team. Review usually takes a few days.',
+        'Fill in each section, agree to the code of conduct and submit. Your profile is listed in the directory straight away.',
       ),
     };
     return Callout(key: ValueKey('banner-${status.api}'), tone: tone, text: '$title\n$body');
@@ -1206,8 +1211,8 @@ class _ApplicationCard extends StatelessWidget {
                 label: c.busy
                     ? 'Sending…'
                     : c.status == MentorStatus.rejected
-                    ? 'Resubmit for Review'
-                    : 'Submit for Review',
+                    ? 'Submit Again'
+                    : 'List My Profile',
                 icon: LucideIcons.send,
                 onPressed: c.busy || !c.ready ? null : onSubmit,
               ),
@@ -1217,7 +1222,9 @@ class _ApplicationCard extends StatelessWidget {
               child: Text(
                 !c.ready
                     ? (needed.isNotEmpty ? 'Complete the items above to submit.' : 'Select the declaration to submit.')
-                    : 'Your acceptance is recorded when you submit.',
+                    : c.status == MentorStatus.rejected
+                    ? 'ICR turned this profile down, so the team will look at it again before it is listed.'
+                    : 'Your profile goes live as soon as you submit. Your acceptance is recorded with it.',
                 key: const ValueKey('submit-hint'),
                 textAlign: TextAlign.center,
                 style: MentoringText.meta,

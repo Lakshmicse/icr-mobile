@@ -12,12 +12,16 @@ List<String> _strings(Object? v) => (v as List? ?? const []).map((e) => e.toStri
 String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
 
 /// `MentorProfileStatus`, worded as the website words it (`MENTOR_PROFILE_STATUS_LABELS`).
+///
+/// Nobody at ICR reviews a mentor profile (since 30 Nov 2026): submitting a complete one lists it, and the API
+/// answers `APPROVED`. `PENDING` is the rare profile ICR is holding before it goes live, and the owner is never
+/// told why. `REJECTED` is one ICR turned down, or a listing ICR took down, with a note.
 enum MentorStatus {
   draft('DRAFT', 'Draft'),
-  pending('PENDING', 'Awaiting Review'),
+  pending('PENDING', 'Being Checked'),
   approved('APPROVED', 'Listed'),
   paused('PAUSED', 'Paused'),
-  rejected('REJECTED', 'Not Approved');
+  rejected('REJECTED', 'Turned Down');
 
   const MentorStatus(this.api, this.label);
   final String api;
@@ -390,7 +394,7 @@ class MentorDocument {
   String get statusLabel => switch (status) {
     'VERIFIED' => 'Verified',
     'REJECTED' => 'Not Accepted',
-    _ => 'Awaiting Review',
+    _ => 'Not Checked Yet',
   };
 
   /// Only a document nobody has reviewed yet can be taken back.

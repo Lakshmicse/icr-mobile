@@ -396,7 +396,7 @@ void main() {
       );
       expect(
         [for (final s in MentorStatus.values) s.label],
-        ['Draft', 'Awaiting Review', 'Listed', 'Paused', 'Not Approved'],
+        ['Draft', 'Being Checked', 'Listed', 'Paused', 'Turned Down'],
       );
       expect(MentorStatus.fromApi('nonsense'), MentorStatus.draft);
     });

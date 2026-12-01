@@ -1,5 +1,5 @@
-/// What a mentor profile may hold, and what it needs before it goes to ICR's
-/// review team: a port of `packages/shared/src/mentor-rules.ts` (and the profile
+/// What a mentor profile may hold, and what it needs before it is listed
+/// (nobody at ICR reviews one since 30 Nov 2026): a port of `packages/shared/src/mentor-rules.ts` (and the profile
 /// rules for a role and the intro), so the form names the problem under the
 /// field as it is typed, in the API's own words.
 ///
@@ -133,7 +133,7 @@ String bioToText(String? html) => (html ?? '')
 
 /// Everything wrong with the mentoring half of a profile, in the order the form asks for it.
 ///
-/// Limits always apply. [forSubmit] adds what the review team needs, so a draft can be saved
+/// Limits always apply. [forSubmit] adds what a listed profile needs, so a draft can be saved
 /// half-finished and still be refused at submit with a reason.
 List<MentorProblem<MentorProfileField>> mentorProfileProblems(MentorProfileFacts p, {bool forSubmit = false}) {
   final out = <MentorProblem<MentorProfileField>>[];
