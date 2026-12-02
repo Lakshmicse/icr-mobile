@@ -1,0 +1,23 @@
+[
+  {
+    "id": "cmwztz9p803l7myawqjzvncie",
+    "slug": "ai-development-group-61d439",
+    "name": "AI Development Group",
+    "description": "AI Development Group",
+    "logoUrl": null,
+    "coverUrl": null,
+    "visibility": "PUBLIC",
+    "listed": true,
+    "topics": [],
+    "industries": [],
+    "location": "Bengaluru",
+    "memberCount": 1,
+    "joinApproval": "ANYONE",
+    "viewerRole": null,
+    "viewerStatus": null,
+    "score": 0,
+    "reason": {
+      "signal": "POPULAR"
+    }
+  }
+]

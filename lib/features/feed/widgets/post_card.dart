@@ -5,16 +5,22 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/util/link_spans.dart';
 import '../../../core/util/time_ago.dart';
 import '../../forum/mentions/mention_text.dart';
 import '../../forum/mentions/mention_widgets.dart';
+import '../../timeline/look/reaction_art.dart';
 import '../feed_models.dart';
 import '../feed_styles.dart';
 import '../repost_quote.dart';
 import 'feed_avatar.dart';
 import 'poll_view.dart';
+
+// One reaction art for the whole app (HOME_TIMELINE.md §1.9): the Forums tab, the discussion page, the comments and
+// the photo viewer draw the timeline's badges, and read them from here as before.
+export '../../timeline/look/reaction_art.dart' show ReactionBadge, reactionInk;
 
 /// One discussion in the feed, drawn as a LinkedIn post: a white card with the author's 48 dp photo, name,
 /// headline and age, the title and the first three lines of the words ("…more" opens the rest), the tags as
@@ -30,9 +36,9 @@ class PostCard extends StatelessWidget {
     required this.onMore,
     required this.onLike,
     required this.onComments,
-    required this.onRepost,
     required this.onShare,
     required this.onVote,
+    this.onRepost,
     this.replies,
     this.afterPlacement = false,
     this.onOpen,
@@ -76,7 +82,11 @@ class PostCard extends StatelessWidget {
   final VoidCallback onMore;
   final VoidCallback onLike;
   final VoidCallback onComments;
-  final VoidCallback onRepost;
+
+  /// Repost; absent for a post that may not be reposted (a followers- or connections-only post, one in a private
+  /// group, one waiting for a moderator), which draws no Repost: a refused repost would publish its words on their
+  /// own, as the website never offers (HOME_TIMELINE.md §1.8, `FeedPost.repostable`).
+  final VoidCallback? onRepost;
   final VoidCallback onShare;
   final ValueChanged<String> onVote;
 
@@ -112,8 +122,15 @@ class PostCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final poll = post.poll;
     // A repost's quote lines are drawn as the original itself when the screen can read it; the words left are
-    // the reposter's own.
-    final quote = quotedLoader == null ? null : RepostQuote.of(post.body);
+    // the reposter's own. A timeline repost with no words of its own ("Repost instantly") carries no quote lines,
+    // only the API's `repostOf`: its original is drawn the same way, or the card would be an empty frame.
+    final repostOf = post.repostOf;
+    final quote = quotedLoader == null
+        ? null
+        : RepostQuote.of(post.body) ??
+              (repostOf != null && post.body.trim().isEmpty && post.images.isEmpty && post.videos.isEmpty
+                  ? RepostQuote(author: repostOf.author.name, title: repostOf.title, slug: repostOf.slug, rest: '')
+                  : null);
     final body = quote == null ? post.body : quote.rest;
     return ColoredBox(
       color: HomeLook.card,
@@ -127,11 +144,14 @@ class PostCard extends StatelessWidget {
               children: [
                 _PostHeader(post: post, onFollow: onFollow, onSave: onSave, onMore: onMore, onOpenAuthor: onOpenAuthor),
                 const SizedBox(height: 6),
-                _Openable(
-                  id: post.id,
-                  onOpen: onOpen,
-                  child: MentionText(text: post.title, style: poll != null ? HomeType.pollQuestion : HomeType.title),
-                ),
+                // A timeline post has no title of its own (its title is its opening line): its words are drawn
+                // instead, unless nothing else would be (forumHeading).
+                if (forumHeading(post) case final heading?)
+                  _Openable(
+                    id: post.id,
+                    onOpen: onOpen,
+                    child: MentionText(text: heading, style: poll != null ? HomeType.pollQuestion : HomeType.title),
+                  ),
                 if (poll != null) ...[
                   if (body.isNotEmpty) ...[
                     const SizedBox(height: 2),
@@ -832,6 +852,8 @@ class _Tile extends StatelessWidget {
   }
 }
 
+/// A tile's photo, read and decoded at the size the tile draws it (its longer side × the screen's density, rounded up
+/// to a width the API serves), never at the upload's 2560 px: a few photo posts decoded whole filled the image cache.
 class _Picture extends StatelessWidget {
   const _Picture({required this.picture});
 
@@ -840,11 +862,21 @@ class _Picture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (picture.asset != null) return Image.asset(picture.asset!, fit: BoxFit.cover);
-    return CachedNetworkImage(
-      imageUrl: picture.url!,
-      fit: BoxFit.cover,
-      placeholder: (_, _) => const ColoredBox(color: AppColors.surfaceContainer),
-      errorWidget: (_, _, _) => const ColoredBox(color: AppColors.surfaceContainer),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final sides = [box.maxWidth, box.maxHeight].where((side) => side.isFinite);
+        final extent = sides.isEmpty ? null : sides.reduce((a, b) => a > b ? a : b);
+        final pixels = extent == null ? null : (extent * (MediaQuery.maybeDevicePixelRatioOf(context) ?? 3)).ceil();
+        final url = picture.url!;
+        return CachedNetworkImage(
+          imageUrl: pixels == null ? url : AppConfig.sizedUpload(url, pixels),
+          // The served width: a photo cropped to fill its tile is drawn wider than the tile.
+          memCacheWidth: pixels == null ? null : AppConfig.uploadWidthFor(pixels),
+          fit: BoxFit.cover,
+          placeholder: (_, _) => const ColoredBox(color: AppColors.surfaceContainer),
+          errorWidget: (_, _, _) => const ColoredBox(color: AppColors.surfaceContainer),
+        );
+      },
     );
   }
 }
@@ -879,30 +911,38 @@ class _Caption extends StatelessWidget {
   }
 }
 
+/// The line over the words on the Forums tab's card and the discussion page: a discussion's title. A timeline post's
+/// title is only its opening line, so it is left out once its words are drawn; but these screens draw no certificate,
+/// article, document strip or reposted post of their own, so a celebration keeps its certificate's name, an article's
+/// post the article's title, a poll its question, and a post with nothing else to show (a wordless repost, a document
+/// alone) its own title ("Shared a post"): a card is never an empty frame.
+String? forumHeading(FeedPost post) {
+  if (post.hasTitle) return post.title;
+  final poll = post.poll;
+  if (poll != null) return poll.question ?? (post.body.trim().isEmpty ? post.title : null);
+  if (post.kind == ThreadKind.celebration || post.article != null) return post.title;
+  return post.body.trim().isEmpty && post.images.isEmpty && post.videos.isEmpty ? post.title : null;
+}
+
 /// "1,284" for a count that reaches a thousand.
 String groupedCount(int n) => n.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
 
-/// The glyph of each reaction (`FORUM_REACTION_META`), as the cards' stacks and the picker draw it; [filled] is the
-/// solid glyph a card's own button shows once the reader has reacted, as LinkedIn fills its Like (owner, 6 Nov 2026).
-IconData reactionIcon(ReactionKind kind, {bool filled = false}) => switch (kind) {
-  ReactionKind.like => filled ? Icons.thumb_up : LucideIcons.thumbsUp,
-  ReactionKind.insightful => filled ? Icons.lightbulb : LucideIcons.lightbulb,
-  ReactionKind.celebrate => filled ? Icons.celebration : LucideIcons.partyPopper,
-  ReactionKind.support => filled ? Icons.volunteer_activism : LucideIcons.handHeart,
-  ReactionKind.sustainable => filled ? Icons.eco : LucideIcons.leaf,
-};
+/// The glyph of each reaction: [filled] is the reaction's own glyph from its art ([ReactionArt], the website's
+/// Material Rounded glyphs, HOME_TIMELINE.md §1.9), as a button shows once the reader has reacted; otherwise the
+/// outline a button shows before (the Like glyph of the Forums tab and the discussion page).
+IconData reactionIcon(ReactionKind kind, {bool filled = false}) => filled
+    ? ReactionArt.of(kind).glyph
+    : switch (kind) {
+        ReactionKind.like => LucideIcons.thumbsUp,
+        ReactionKind.celebrate => LucideIcons.partyPopper,
+        ReactionKind.support => LucideIcons.handHeart,
+        ReactionKind.love => LucideIcons.heart,
+        ReactionKind.insightful => LucideIcons.lightbulb,
+        ReactionKind.funny => LucideIcons.laugh,
+      };
 
-/// The colour of the count or word beside the reader's own reaction: its badge's colour, darkened where the badge
-/// is too pale to read as text.
-Color reactionInk(ReactionKind kind) => switch (kind) {
-  ReactionKind.like => AppColors.primary,
-  ReactionKind.insightful => AppColors.tertiary,
-  ReactionKind.celebrate => AppColors.tertiary,
-  ReactionKind.support => const Color(0xFFB45309),
-  ReactionKind.sustainable => const Color(0xFF2D6A4C),
-};
-
-/// The overlapping round badges of the kinds a discussion was reacted with, most used first.
+/// The overlapping round badges of the kinds a discussion was reacted with, most used first: the reactions' art
+/// ([ReactionArt]), each ringed in white so neighbours stay apart, the first drawn on top.
 class ReactionStack extends StatelessWidget {
   const ReactionStack({super.key, required this.kinds, this.size = 20, this.stepFactor = 0.8});
 
@@ -921,42 +961,9 @@ class ReactionStack extends StatelessWidget {
       child: Stack(
         children: [
           for (var i = kinds.length - 1; i >= 0; i--)
-            Positioned(
-              left: step * i,
-              top: 0.25,
-              child: ReactionBadge(kind: kinds[i], size: size),
-            ),
+            Positioned(left: step * i, top: 0.25, child: ReactionArt.badge(kinds[i], size, ring: true)),
         ],
       ),
-    );
-  }
-}
-
-/// One reaction's round badge.
-class ReactionBadge extends StatelessWidget {
-  const ReactionBadge({super.key, required this.kind, this.size = 20});
-
-  final ReactionKind kind;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final (IconData icon, Color background, Color foreground) = switch (kind) {
-      ReactionKind.like => (reactionIcon(kind), AppColors.primary, Colors.white),
-      ReactionKind.insightful => (reactionIcon(kind), AppColors.tertiary, Colors.white),
-      ReactionKind.celebrate => (reactionIcon(kind), AppColors.tertiaryContainer, AppColors.tertiary),
-      ReactionKind.support => (reactionIcon(kind), const Color(0xFFF59E0B), Colors.white),
-      ReactionKind.sustainable => (reactionIcon(kind), const Color(0xFF2D6A4C), Colors.white),
-    };
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: background,
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 1),
-      ),
-      child: Icon(icon, size: size * 0.575, color: foreground),
     );
   }
 }
@@ -969,8 +976,8 @@ class _Footer extends StatelessWidget {
     required this.commentsOpen,
     required this.onLike,
     required this.onComments,
-    required this.onRepost,
     required this.onShare,
+    this.onRepost,
     this.onPickReaction,
     this.onReactions,
   });
@@ -979,7 +986,9 @@ class _Footer extends StatelessWidget {
   final bool commentsOpen;
   final VoidCallback onLike;
   final VoidCallback onComments;
-  final VoidCallback onRepost;
+
+  /// Absent: no Repost on this post ([PostCard.onRepost]).
+  final VoidCallback? onRepost;
   final VoidCallback onShare;
   final ValueChanged<Rect>? onPickReaction;
   final VoidCallback? onReactions;
@@ -1018,13 +1027,14 @@ class _Footer extends StatelessWidget {
               active: commentsOpen,
               onTap: onComments,
             ),
-            _Action(
-              key: ValueKey('repost:${post.id}'),
-              icon: LucideIcons.repeat2,
-              count: _count(post.shares),
-              label: 'Repost',
-              onTap: onRepost,
-            ),
+            if (onRepost case final repost?)
+              _Action(
+                key: ValueKey('repost:${post.id}'),
+                icon: LucideIcons.repeat2,
+                count: _count(post.shares),
+                label: 'Repost',
+                onTap: repost,
+              ),
             _Action(key: ValueKey('share:${post.id}'), icon: LucideIcons.send, label: 'Share', onTap: onShare),
             const Spacer(),
             if (badges != null)

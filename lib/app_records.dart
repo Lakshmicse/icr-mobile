@@ -11,10 +11,7 @@ import 'core/util/links.dart' show showMessage;
 import 'core/widgets/detail_sheet.dart';
 import 'features/career/company_insights_controller.dart' show InsightsTab;
 import 'features/career/company_insights_screen.dart' show openCompanyInsightsById;
-import 'features/feed/feed_controller.dart';
 import 'features/feed/feed_models.dart';
-import 'features/forum/forum_callbacks.dart';
-import 'features/forum/thread_screen.dart';
 import 'features/jobs/job_detail_sheet.dart';
 import 'features/jobs/jobs_controller.dart';
 import 'features/learning/api_learning_repository.dart';
@@ -23,14 +20,15 @@ import 'features/learning/course_sheet_controller.dart';
 import 'features/learning/demo_learning_repository.dart';
 import 'features/learning/learning_models.dart';
 import 'features/notifications/notification_router.dart';
-import 'features/notifications/notifications_screen.dart' show openNotifications;
 import 'features/rfq/rfq_navigation.dart';
+import 'features/timeline/post/timeline_post_screen.dart' show openTimelinePostBySlug;
+import 'features/timeline/timeline_controller.dart';
 
 /// Records the app opens from an id alone: a job, a discussion, a company, a course, a requirement. A notification
 /// names one (`lib/app_notifications.dart`) and so does a link to the website (`inAppSiteRoute`, `lib/app_screens.dart`);
 /// both open it the same way, here.
 ///
-/// [shell] is a context below the signed-in app's providers (`JobsController`, `FeedController`…): a pushed route
+/// [shell] is a context below the signed-in app's providers (`JobsController`, `TimelineController`…): a pushed route
 /// (the notifications list, the search) sits above them, so an opener reads the providers from [shell] and pushes
 /// over the context it was handed, [ctx].
 
@@ -129,17 +127,18 @@ Future<void> openJobById(BuildContext shell, BuildContext ctx, String id) {
   );
 }
 
-/// A discussion's page by its slug (the website's `/community/<slug>`), scrolled to a reply when one is named.
-Future<void> openThreadBySlug(BuildContext shell, BuildContext ctx, FeedAuthor viewer, String slug, {String? replyId}) {
-  final feed = shell.read<FeedController>();
-  return openThreadPage(
+/// A post or a discussion by its slug (the website's `/community/<slug>`, a forum notification), scrolled to a comment
+/// when one is named: a timeline post opens its own page, any other kind the discussion page (HOME_TIMELINE.md §1.11,
+/// `openTimelinePostBySlug` decides). It is read first under the light veil every record opened by its id gets; the
+/// timeline keeps it, so the page opens on it at once. [shell] is below the timeline's scope, which a pushed list
+/// ([ctx], the notifications) is not; both push on the app's one navigator.
+Future<void> openPostBySlug(BuildContext shell, BuildContext ctx, String slug, {String? replyId}) {
+  final timeline = shell.read<TimelineController>();
+  return openRecord<FeedPost?>(
     ctx,
-    repository: feed.repository.forum,
-    viewer: viewer,
-    slug: slug,
-    focusReplyId: replyId,
-    unread: feed.unread,
-    callbacks: ForumCallbacks(onBell: () => openNotifications(ctx), onOpenMember: (id) => openMemberProfile(ctx, id)),
+    // Read afresh under the veil (others' comments and reactions since a first read), then opened on that read.
+    () => timeline.postBySlug(slug, fresh: true),
+    (_) => openTimelinePostBySlug(shell, slug, replyId: replyId, fresh: false),
   );
 }
 

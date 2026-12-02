@@ -545,14 +545,20 @@ void main() {
       expect(controller.post!.myReaction, isNull);
     });
 
-    testWidgets('holding Like offers the five reactions; one is sent, the same one again takes it back', (
+    testWidgets("holding Like offers the reactions every server takes; one is sent, the same one again takes it back", (
       tester,
     ) async {
       await pumpThread(tester);
       await tester.longPress(key('thread-like'));
       await tester.pumpAndSettle();
-      for (final kind in ['LIKE', 'CELEBRATE', 'SUPPORT', 'INSIGHTFUL', 'SUSTAINABLE']) {
+      // The page is pushed above the Home timeline, which alone knows whether the server takes Love and Funny; portal
+      // main answers 400 to them (HOME_TIMELINE.md §1.14), so the page offers the four every server takes, in
+      // LinkedIn's order. The retired Sustainable is never offered.
+      for (final kind in ['LIKE', 'CELEBRATE', 'SUPPORT', 'INSIGHTFUL']) {
         expect(key('reaction:$kind'), findsOneWidget);
+      }
+      for (final kind in ['LOVE', 'FUNNY', 'SUSTAINABLE']) {
+        expect(key('reaction:$kind'), findsNothing);
       }
       await tester.tap(key('reaction:CELEBRATE'));
       await settle(tester);
@@ -1070,6 +1076,44 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ThreadScreen), findsNothing);
       expect(popped?.post?.id, ForumWorld.id);
+    });
+  });
+
+  group("comments the reader hid on Home (I don't want to see this)", () {
+    testWidgets("are left off the discussion page with the answers under them, a later page's too", (tester) async {
+      final w = ForumWorld()
+        ..replyCount = 8
+        ..page2 = [
+          // An answer to the hidden comment, on page 2: the forum promotes it to the top of its page.
+          replyJson(
+            'p2a',
+            by: 'Vikram Iyer',
+            authorId: 'u-vik',
+            headline: null,
+            body: 'Late answer under Arvind.',
+            age: const Duration(minutes: 2),
+          )..['parentId'] = 'r1',
+          replyJson(
+            'p2b',
+            by: 'Karthik S',
+            authorId: 'u-kar',
+            headline: null,
+            body: 'A new root on page two.',
+            age: const Duration(minutes: 1),
+          ),
+        ];
+      // Arvind's comment, hidden by this reader: the forum marks it for them alone, its answers still under it.
+      w.page1.first['hiddenByMe'] = true;
+      await pumpThread(tester, custom: w);
+      expect(find.textContaining('Spot on Priya.'), findsNothing);
+      expect(find.textContaining('Thanks Arvind.'), findsNothing);
+      expect(find.textContaining('Kept the old controllers.'), findsNothing);
+      expect(find.text('Pilot on one floor first.'), findsOneWidget);
+      expect(find.text('Mine: check the PICS.'), findsOneWidget);
+      await tapKey(tester, 'replies-more');
+      expect(find.textContaining('Late answer under Arvind.'), findsNothing, reason: 'it leaves with its parent');
+      expect(find.text('A new root on page two.'), findsOneWidget);
+      expect(controller.totalReplies, 8, reason: "the forum's count, which counts them, as the website's heading does");
     });
   });
 }

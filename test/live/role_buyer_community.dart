@@ -9,9 +9,11 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/features/feed/api_feed_repository.dart';
-import 'package:icr_mobile/features/feed/feed_controller.dart';
 import 'package:icr_mobile/features/feed/feed_models.dart';
-import 'package:icr_mobile/features/feed/home_screen.dart';
+import 'package:icr_mobile/features/timeline/data/api_timeline_repository.dart';
+import 'package:icr_mobile/features/timeline/timeline_controller.dart';
+import 'package:icr_mobile/features/timeline/timeline_scope.dart';
+import 'package:icr_mobile/features/timeline/timeline_screen.dart';
 import 'package:icr_mobile/features/forum/api_forum_repository.dart';
 import 'package:icr_mobile/features/forum/forum_models.dart';
 import 'package:icr_mobile/features/forum/forums_screen.dart';
@@ -21,6 +23,7 @@ import 'package:icr_mobile/features/forum/thread_screen.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/fonts.dart';
+import '../helpers/timeline_harness.dart';
 import 'career_live_support.dart';
 import 'live.dart';
 import 'role_buyer_support.dart';
@@ -148,33 +151,35 @@ void roleBuyerCommunity() {
   });
 
   group('the screens, drawn for every account', () {
-    testWidgets('the Home feed draws with real discussions, the composer line and the chips', tags: const ['live'], (
+    testWidgets("Home draws the account's timeline (LinkedIn's, HOME_TIMELINE.md)", tags: const ['live'], (
       tester,
     ) async {
       if (!await liveScreenReady(tester)) return;
       for (final w in (await tester.runAsync(everyone))!) {
-        final controller = (await tester.runAsync(() async {
-          final c = FeedController(feedsOf(w).feed);
-          await c.start();
-          return c;
-        }))!;
-        expect(controller.error, isNull, reason: '${w.email}: the feed loaded');
+        final controller = TimelineController(
+          ApiTimelineRepository(api: w.api, viewerId: w.id, forum: feedsOf(w).forum),
+          timers: HandTimers(),
+          seen: SeenPosts(),
+        );
+        await tester.runAsync(controller.start);
+        expect(controller.error, isNull, reason: '${w.email}: the timeline loaded');
         await loadScreen(
           tester,
-          HomeScreen(viewer: _viewer(w), onAccount: () {}),
-          providers: [ChangeNotifierProvider.value(value: controller)],
-          size: const Size(390, 1800),
+          TimelineScope(
+            controller: controller,
+            nav: NavSpy().nav,
+            child: TimelineScreen(viewer: _viewer(w)),
+          ),
+          size: const Size(411.43, 1800),
         );
-        final text = expectHealthy(tester, 'Home as ${w.email}');
-        expect(find.byKey(const ValueKey('home-compose')), findsOneWidget, reason: 'the header\'s "+" is the composer');
-        for (final f in ['All Feed', 'Trending Discussions', 'Following', 'Unanswered', 'Polls']) {
-          expect(text, contains(f), reason: '${w.email}: the $f chip');
+        expectHealthy(tester, 'Home as ${w.email}');
+        expect(find.byKey(const ValueKey('home-compose')), findsOneWidget, reason: "the header's + is the post box");
+        if (controller.posts.isNotEmpty) {
+          expect(find.byKey(ValueKey('li-card:${controller.posts.first.id}')), findsOneWidget);
         }
-        expect(controller.posts, isNotEmpty);
-        expect(text, contains(controller.posts.first.title.substring(0, 12)), reason: 'the first discussion is drawn');
         await unmount(tester);
         controller.dispose();
-        record('Home feed: screen', w.person, 'works', 'drawn from the live API');
+        record('Home timeline: screen', w.person, 'works', 'drawn from the live API');
       }
     });
 

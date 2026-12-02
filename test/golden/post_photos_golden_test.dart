@@ -2,7 +2,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/features/feed/feed_models.dart';
@@ -132,16 +131,10 @@ void main() {
     await expectLater(find.byType(PostPhotoViewer), matchesGoldenFile('goldens/post_photo_viewer.png'));
   });
 
-  testWidgets('the post\'s words in their sheet, over the photos', (tester) async {
+  testWidgets("the post's words in their sheet, over the photos", (tester) async {
     await pumpViewer(tester);
-    final cut = find.descendant(
-      of: find.byKey(const ValueKey('viewer-words')),
-      matching: find.byKey(const ValueKey('post-body-more')),
-    );
-    final paragraph = tester.renderObject<RenderParagraph>(find.descendant(of: cut, matching: find.byType(RichText)));
-    final at = paragraph.text.toPlainText().indexOf('…more');
-    final box = paragraph.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at + 5)).first;
-    await tester.tapAt(paragraph.localToGlobal(box.toRect().center));
+    // The line of words under the photo (it ends "… more") opens them whole.
+    await tester.tap(find.byKey(const ValueKey('viewer-words')));
     await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/post_photo_text_sheet.png'));
   });

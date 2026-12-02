@@ -43,6 +43,9 @@ Future<void> repostDiscussion(
   int unread = 0,
   VoidCallback? onReposted,
 }) async {
+  // Only a post open to anyone, outside a private group and not held for review may be reposted: anything else would
+  // publish its words to everyone (review R3). The Forums tab already hides Repost there; this guards every caller.
+  if (!post.repostable) return;
   final choice = await showModalBottomSheet<_RepostChoice>(
     context: context,
     backgroundColor: Colors.white,

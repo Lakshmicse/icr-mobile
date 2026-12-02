@@ -292,7 +292,7 @@ SiteRouteOpener? appSitePage(Uri uri, String path, {required FeedAuthor viewer, 
         if (shell != null) return (ctx) => openJobById(shell, ctx, parts[1]);
       case 'community':
         if (shell != null && parts[1] != 'category') {
-          return (ctx) => openThreadBySlug(shell, ctx, viewer, parts[1], replyId: q['reply']);
+          return (ctx) => openPostBySlug(shell, ctx, parts[1], replyId: q['reply']);
         }
       case 'companies':
         if (shell != null) return (ctx) => openCompanyById(shell, parts[1], tab: _insightsTab(q['tab']));

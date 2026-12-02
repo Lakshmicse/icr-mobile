@@ -14,10 +14,7 @@ import 'features/become_mentor/become_mentor_screen.dart';
 import 'features/career/career_routes.dart';
 import 'features/career/company_insights_controller.dart' show InsightsTab;
 import 'features/career/company_insights_screen.dart' show openCompanyInsightsById;
-import 'features/feed/feed_controller.dart';
 import 'features/feed/feed_models.dart';
-import 'features/forum/forum_callbacks.dart';
-import 'features/forum/thread_screen.dart';
 import 'features/jobs/employer/applicant_detail_screen.dart';
 import 'features/jobs/employer/hiring_routes.dart';
 import 'features/jobs/job_detail_sheet.dart';
@@ -110,7 +107,7 @@ const notificationKindsInWebView = <String>{
 /// Where each kind of notification opens, in the app's own screens (`docs/NOTIFICATION_TARGETS.md` lists every
 /// kind and what it opens, or why it opens the website's page in the app's web view, or nothing).
 ///
-/// [shell] is a context below the signed-in app's providers (`JobsController`, `FeedController`,
+/// [shell] is a context below the signed-in app's providers (`JobsController`, `TimelineController`,
 /// `MarketplaceController`…): the notifications list is a pushed route, above them, so an opener reads the
 /// providers from [shell] and pushes over the context it was handed. A record that is read by id
 /// (`_record`) shows a spinner while it loads and "This is no longer available." when it cannot be read.
@@ -326,23 +323,11 @@ Map<String, NotificationOpener> appNotificationOpeners({required BuildContext sh
       unawaited(openEventBySlug(ctx, id));
       return true;
     },
-    NotificationKinds.forumThread: withId('slug', (ctx, slug, t) {
-      final feed = shell.read<FeedController>();
-      unawaited(
-        openThreadPage(
-          ctx,
-          repository: feed.repository.forum,
-          viewer: viewer,
-          slug: slug,
-          focusReplyId: t['replyId'],
-          unread: feed.unread,
-          callbacks: ForumCallbacks(
-            onBell: () => openNotifications(ctx),
-            onOpenMember: (id) => openMemberProfile(ctx, id),
-          ),
-        ),
-      );
-    }),
+    // A post's page for a timeline post, the discussion page for any other kind (HOME_TIMELINE.md §1.11).
+    NotificationKinds.forumThread: withId(
+      'slug',
+      (ctx, slug, t) => unawaited(openPostBySlug(shell, ctx, slug, replyId: t['replyId'])),
+    ),
     NotificationKinds.forum: plain((ctx, t) => AppShell.goToTab(ctx, AppTab.forums)),
     NotificationKinds.member: withId('userId', (ctx, id, t) => unawaited(openMemberProfile(ctx, id))),
     NotificationKinds.documents: plain(

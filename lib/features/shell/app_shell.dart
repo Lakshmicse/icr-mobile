@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -102,6 +103,12 @@ class AppShell extends StatefulWidget {
   /// The tab on screen (the profile menu marks its row); null outside a shell.
   static AppTab? currentTab(BuildContext context) => _of(context)?._tab;
 
+  /// The tab the reader is looking at, told as it changes: null while the drawer or the Discover sheet covers it.
+  /// Home's timeline counts time on screen and checks for new posts only while it shows (HOME_TIMELINE.md §1.13).
+  /// Null for a context that is not inside a shell (a screen mounted alone, a pushed page).
+  static ValueListenable<AppTab?>? shownTab(BuildContext context) =>
+      context.findAncestorStateOfType<_AppShellState>()?._shown;
+
   /// Goes back to the Home tab from anywhere inside the shell.
   static void selectHome(BuildContext context) {
     context.findAncestorStateOfType<_AppShellState>()?._select(AppTab.home);
@@ -131,7 +138,12 @@ class _AppShellState extends State<AppShell>
     vsync: this,
     duration: const Duration(milliseconds: 260),
     reverseDuration: const Duration(milliseconds: 200),
-  )..addStatusListener((_) => setState(() {}));
+  )..addStatusListener((_) => setState(_updateShown));
+
+  /// [AppShell.shownTab]: the open tab, or null while the drawer or Discover covers it.
+  final _shown = ValueNotifier<AppTab?>(AppTab.home);
+
+  void _updateShown() => _shown.value = _drawerOpen || _discoverOpen ? null : _tab;
 
   static const _tint = AppColors.primary;
 
@@ -201,6 +213,7 @@ class _AppShellState extends State<AppShell>
     WidgetsBinding.instance.removeObserver(this);
     _savedTab.dispose();
     _savedPlace.dispose();
+    _shown.dispose();
     _bar.dispose();
     _discover.dispose();
     super.dispose();
@@ -219,6 +232,7 @@ class _AppShellState extends State<AppShell>
     if (tab != AppTab.discover) {
       _tab = tab;
       _opened.add(tab);
+      _updateShown();
     }
     final place = _savedPlace.value;
     if (place != null) WidgetsBinding.instance.addPostFrameCallback((_) => _reopen(place));
@@ -249,6 +263,7 @@ class _AppShellState extends State<AppShell>
     setState(() {
       _tab = tab;
       _opened.add(tab);
+      _updateShown();
     });
     _savedTab.value = tab;
   }
@@ -304,6 +319,10 @@ class _AppShellState extends State<AppShell>
           _scaffold.currentState?.closeDrawer();
         } else if (_discoverOpen) {
           _discover.reverse();
+        } else if (ModalRoute.of(context)?.willHandlePopInternally ?? false) {
+          // Something drawn over the tab without a route of its own (the reaction picker) holds Back on this page and
+          // is closed by it; switching to Home as well would carry the picker's tab away under it (review R36).
+          Navigator.of(context).pop();
         } else {
           _show(AppTab.home);
         }
@@ -312,7 +331,10 @@ class _AppShellState extends State<AppShell>
         key: _scaffold,
         backgroundColor: Colors.white,
         drawer: widget.drawer,
-        onDrawerChanged: (open) => setState(() => _drawerOpen = open),
+        onDrawerChanged: (open) => setState(() {
+          _drawerOpen = open;
+          _updateShown();
+        }),
         drawerScrimColor: AppColors.scrim,
         body: NotificationListener<ScrollNotification>(
           onNotification: (n) => _discoverOpen ? false : _bar.onScroll(n),

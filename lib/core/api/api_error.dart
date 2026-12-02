@@ -30,7 +30,9 @@ class ApiError implements Exception {
         if (raw is List && raw.isNotEmpty) message = raw.join('\n');
         if (data['code'] is String) code = data['code'] as String;
       }
-      if (response.statusCode == 429) {
+      // The rate limiter's 429 carries no `code`. One that names a code is a refusal of the API's own (the week's
+      // invitations, `NETWORK.WEEKLY_LIMIT`), whose sentence says when to try again; a minute's wait would not do.
+      if (response.statusCode == 429 && code == null) {
         message = 'Too many requests. Wait a minute and try again.';
       }
       return ApiError(

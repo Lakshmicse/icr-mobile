@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text.dart';
@@ -8,6 +9,8 @@ import '../../../core/widgets/detail_sheet.dart';
 import '../../feed/feed_models.dart';
 import '../../feed/widgets/feed_avatar.dart';
 import '../../feed/widgets/post_card.dart';
+import '../../timeline/card/reaction_picker.dart';
+import '../../timeline/timeline_controller.dart';
 import '../forum_models.dart';
 import '../forum_styles.dart';
 import 'forum_bits.dart';
@@ -681,74 +684,34 @@ String _sentence(Object e) {
   return text.isEmpty ? 'Something went wrong. Try again.' : text;
 }
 
-/// The five reactions in a pill above the Like button; [anchor] is the button's place on screen. Returns the
-/// reaction picked, or null when the reader dismissed it.
-Future<ReactionKind?> showReactionPicker(BuildContext context, {required Rect anchor, ReactionKind? current}) {
-  return showGeneralDialog<ReactionKind>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: 'Close reactions',
-    barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 120),
-    transitionBuilder: (context, animation, _, child) => FadeTransition(opacity: animation, child: child),
-    pageBuilder: (dialog, _, _) {
-      final width = MediaQuery.sizeOf(dialog).width;
-      const pillWidth = 5 * 44.0 + 16;
-      final left = (anchor.center.dx - pillWidth / 2).clamp(8.0, width - pillWidth - 8);
-      final top = (anchor.top - 60).clamp(MediaQuery.paddingOf(dialog).top + 8, double.infinity);
-      return Stack(
-        children: [
-          Positioned(
-            left: left,
-            top: top,
-            child: Material(
-              elevation: 6,
-              shadowColor: Colors.black38,
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(28),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final kind in reactionLabels.keys)
-                      Semantics(
-                        button: true,
-                        selected: kind == current,
-                        label: reactionLabels[kind],
-                        excludeSemantics: true,
-                        child: InkResponse(
-                          key: ValueKey('reaction:${reactionKindToApi(kind)}'),
-                          onTap: () => Navigator.pop(dialog, kind),
-                          radius: 24,
-                          child: SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: Center(
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 120),
-                                padding: EdgeInsets.all(kind == current ? 3 : 0),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: kind == current ? AppColors.primary : Colors.transparent,
-                                    width: 2,
-                                  ),
-                                ),
-                                child: ReactionBadge(kind: kind, size: 30),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+/// LinkedIn's reactions in a pill above the Like button ([anchor] is the button's place on the screen), drawn in the
+/// reactions' art: the timeline's picker (`openReactionPicker`), so the Forums tab and the discussion page offer the
+/// same faces as Home. Returns the reaction picked, or null when the reader dismissed it; each face is keyed
+/// `reaction:<API name>`.
+///
+/// Without [kinds] the faces are those the server takes: Love and Funny only where the timeline's server check found
+/// the LinkedIn pass, because portal `main` (dev.icr.org.in, and production) answers 400 to them (HOME_TIMELINE.md
+/// §1.14). Only the timeline's controller knows which server this is, so it is looked up without insisting: a page
+/// pushed over the shell (the discussion page, My Forum) sits above the tabs' providers and offers the four every
+/// server takes rather than a face that would be refused.
+Future<ReactionKind?> showReactionPicker(
+  BuildContext context, {
+  required Rect anchor,
+  ReactionKind? current,
+  Iterable<ReactionKind>? kinds,
+}) {
+  final linkedinPass = context.read<TimelineController?>()?.capabilities.linkedinPass ?? false;
+  return pickReaction(
+    context,
+    anchor: anchor,
+    current: current,
+    kinds:
+        kinds ??
+        [
+          for (final kind in ReactionKind.values)
+            if (linkedinPass || !linkedinOnlyReactions.contains(kind)) kind,
         ],
-      );
-    },
+    keyPrefix: 'reaction',
   );
 }
 

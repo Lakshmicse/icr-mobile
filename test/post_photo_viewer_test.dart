@@ -5,6 +5,7 @@ import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/features/feed/feed_models.dart';
 import 'package:icr_mobile/features/feed/widgets/post_card.dart';
 import 'package:icr_mobile/features/feed/widgets/post_photo_viewer.dart';
+import 'package:icr_mobile/features/timeline/look/li_icons.dart';
 
 import 'helpers/fonts.dart';
 
@@ -25,6 +26,7 @@ void main() {
     ReactionKind? mine,
     bool showFollow = false,
     int reactions = 164,
+    ThreadKind kind = ThreadKind.discussion,
   }) => FeedPost(
     id: 'p1',
     slug: 'p1',
@@ -41,6 +43,7 @@ void main() {
     comments: 46,
     shares: 3,
     showFollow: showFollow,
+    kind: kind,
   );
 
   group('the card', () {
@@ -197,8 +200,12 @@ void main() {
               onShare: (_) => did.add('share'),
               onMore: (_) => did.add('more'),
               onFollow: follow ? (_) => did.add('follow') : null,
-              onOpenAuthor: () => did.add('author'),
-              onOpenMention: profiles.add,
+              // Opened from the viewer's own place, which stays when the screen that opened it is gone.
+              onOpenAuthor: (viewer) =>
+                  did.add(viewer.findAncestorWidgetOfExactType<PostPhotoViewer>() == null ? 'outside' : 'author'),
+              onOpenMention: (viewer, id) {
+                if (viewer.findAncestorWidgetOfExactType<PostPhotoViewer>() != null) profiles.add(id);
+              },
               now: DateTime(2026, 11, 14, 9, 11),
             ),
           ),
@@ -260,6 +267,14 @@ void main() {
       expect(did, ['like', 'comments', 'repost', 'share', 'more']);
     });
 
+    testWidgets('the three dots at the foot are a row, "•••", as LinkedIn\'s viewer draws them (spec §6.1)', (
+      tester,
+    ) async {
+      await pumpViewer(tester, post());
+      final glyph = tester.widget<LiIcon>(find.descendant(of: key('viewer-more'), matching: find.byType(LiIcon)));
+      expect(glyph.glyph, LiGlyph.moreHorizontal);
+    });
+
     testWidgets('a count of nothing is not written', (tester) async {
       await pumpViewer(tester, post(reactions: 0));
       expect(find.descendant(of: key('viewer-like'), matching: find.byType(Text)), findsNothing);
@@ -294,18 +309,22 @@ void main() {
       expect(key('viewer-follow'), findsNothing, reason: 'someone already followed');
     });
 
-    testWidgets('the words are cut at two lines, and "…more" opens them whole in a sheet', (tester) async {
+    testWidgets('one line of the words, cut with "… more" (spec §6.1); a tap opens them whole in a sheet', (
+      tester,
+    ) async {
       await pumpViewer(tester, post());
       final cut = find.descendant(of: key('viewer-words'), matching: key('post-body-more'));
       expect(cut, findsOneWidget);
       final paragraph = tester.renderObject<RenderParagraph>(find.descendant(of: cut, matching: find.byType(RichText)));
-      expect(paragraph.size.height, lessThanOrEqualTo(41), reason: 'two lines of 20');
+      expect(paragraph.size.height, lessThan(19), reason: 'one line of 14 sp');
       final words = paragraph.text.toPlainText();
-      expect(words, startsWith('Importance of Regular Equipment Calibration\n'));
+      // A discussion opens with its title; LinkedIn's "…" + U+00A0 + "more" ends the line.
+      expect(words, startsWith('Importance of Regular Equipment'));
+      expect(words, endsWith('…\u00A0more'));
       expect(key('post-text-sheet'), findsNothing);
 
-      final at = words.indexOf('…more');
-      final box = paragraph.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at + 5)).first;
+      final at = words.indexOf('more');
+      final box = paragraph.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at + 4)).first;
       await tester.tapAt(paragraph.localToGlobal(box.toRect().center));
       await tester.pumpAndSettle();
 
@@ -322,13 +341,17 @@ void main() {
       expect(tester.getTopLeft(key('post-text-sheet')).dy, greaterThan(100));
     });
 
+    testWidgets("a timeline post's sheet holds its words but never its title (its opening line)", (tester) async {
+      await pumpViewer(tester, post(kind: ThreadKind.post, body: 'Rooftop units, before and after.'));
+      await tester.tap(key('viewer-words'));
+      await tester.pumpAndSettle();
+      expect(key('post-text-title'), findsNothing);
+      expect(find.descendant(of: key('post-text-sheet'), matching: key('post-text-body')), findsOneWidget);
+    });
+
     testWidgets('a long post scrolls inside its sheet', (tester) async {
       await pumpViewer(tester, post(body: List.filled(30, long).join('\n\n')));
-      final cut = find.descendant(of: key('viewer-words'), matching: key('post-body-more'));
-      final paragraph = tester.renderObject<RenderParagraph>(find.descendant(of: cut, matching: find.byType(RichText)));
-      final at = paragraph.text.toPlainText().indexOf('…more');
-      final box = paragraph.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at + 5)).first;
-      await tester.tapAt(paragraph.localToGlobal(box.toRect().center));
+      await tester.tap(key('viewer-words'));
       await tester.pumpAndSettle();
       expect(tester.getSize(key('post-text-sheet')).height, closeTo(844 * 0.83, 1));
       final scroll = tester.widget<SingleChildScrollView>(key('post-text-scroll'));
@@ -338,10 +361,10 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('words that fit are drawn whole, with no "…more"', (tester) async {
-      await pumpViewer(tester, post(body: 'Short.'));
+    testWidgets('words that fit are drawn whole, with no "… more"', (tester) async {
+      await pumpViewer(tester, post(kind: ThreadKind.post, body: 'Short.'));
       expect(find.descendant(of: key('viewer-words'), matching: key('post-body-more')), findsNothing);
-      expect(find.textContaining('Short.'), findsOneWidget);
+      expect(find.textContaining('Short.', findRichText: true), findsOneWidget);
     });
 
     testWidgets('the back arrow leaves the photos', (tester) async {

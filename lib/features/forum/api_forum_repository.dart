@@ -321,11 +321,10 @@ class ApiForumRepository implements ForumRepository {
       if (d.categoryKey != null) ...{'topicCategory': d.categoryKey, 'topicSubcategory': d.subcategoryKey},
       'title': d.title.trim(),
       if (creating || html.isNotEmpty) 'bodyHtml': html,
-      'kind': switch (d.kind) {
-        ThreadKind.question => 'QUESTION',
-        ThreadKind.announcement => 'ANNOUNCEMENT',
-        ThreadKind.discussion => 'DISCUSSION',
-      },
+      // An edit keeps the thread's kind: a timeline post stays a POST (the API refuses to turn one into anything else).
+      // A celebration is never named: the form takes only the kinds a member writes (no CELEBRATION, a 400), and the
+      // API keeps a celebration one whatever is sent.
+      if (d.kind != ThreadKind.celebration) 'kind': threadKindToApi(d.kind),
       'tags': d.tags,
       // The post's photos, in order (the forum's `imageIds`); absent, an edit leaves them as they are.
       'imageIds': ?d.imageIds,

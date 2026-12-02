@@ -8,19 +8,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
-import 'package:icr_mobile/features/feed/demo_feed_repository.dart';
-import 'package:icr_mobile/features/feed/feed_controller.dart';
 import 'package:icr_mobile/features/feed/feed_models.dart';
-import 'package:icr_mobile/features/feed/home_screen.dart';
 import 'package:icr_mobile/features/feed/feed_styles.dart';
 import 'package:icr_mobile/features/feed/widgets/comment_widgets.dart';
 import 'package:icr_mobile/features/feed/widgets/reply_widgets.dart';
-import 'package:provider/provider.dart';
+import 'package:icr_mobile/features/timeline/data/demo_timeline_repository.dart';
+import 'package:icr_mobile/features/timeline/look/li_look.dart';
+import 'package:icr_mobile/features/timeline/timeline_controller.dart';
+import 'package:icr_mobile/features/timeline/timeline_screen.dart';
 
 import '../helpers/fonts.dart';
+import '../helpers/li_phone.dart';
+import '../helpers/timeline_harness.dart';
 
-/// The Home feed and its reply section at the design's frame, laid over `docs/designs/hires/forum-replies.png`
-/// and `forums-new-home.png`. Refresh with `flutter test --update-goldens --tags golden test/golden/feed_golden_test.dart`.
+/// Home, LinkedIn's timeline, at LinkedIn's reference frame (1080 x 2400 px at 2.625 px per dp, so the files lay over
+/// `li/home-00.png` and `li/home-01.png`), and the reply section at the design's frame (`docs/designs/hires/
+/// forum-replies.png`). Refresh with `flutter test --update-goldens --tags golden test/golden/feed_golden_test.dart`.
 void main() {
   setUpAll(loadAppFonts);
 
@@ -33,40 +36,63 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> export(WidgetTester tester, Finder finder, String name, double ratio) async {
-    final boundary = tester.renderObject<RenderRepaintBoundary>(
-      finder.evaluate().first.renderObject is RenderRepaintBoundary
-          ? finder
-          : find.ancestor(of: finder, matching: find.byType(RepaintBoundary)).first,
-    );
+  /// Also writes the image to build/screens/, for laying it over a capture.
+  Future<void> exportImage(WidgetTester tester, ui.Image image, String name) async {
     await tester.runAsync(() async {
-      final image = await boundary.toImage(pixelRatio: ratio);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       Directory('build/screens').createSync(recursive: true);
       File('build/screens/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
     });
   }
 
-  testWidgets('home (demo content) at 390 × 1996', (tester) async {
-    tester.view.physicalSize = const Size(780, 3992);
-    tester.view.devicePixelRatio = 2;
-    addTearDown(tester.view.reset);
-
-    final feed = FeedController(DemoFeedRepository());
-    await tester.runAsync(feed.start);
+  /// Home at LinkedIn's frame (1080 x 2400 px, a 24 dp status bar), the demo timeline's first screen; and the same
+  /// after a scroll down, the bar away and the status bar's shadow under it (`li/home-00.png`, `li/home-01.png`).
+  Future<TimelineController> pumpTimeline(WidgetTester tester) async {
+    useLinkedInPhone(tester);
+    tester.view.padding = const FakeViewPadding(top: LiLook.statusBar * LiLook.refDpr);
+    final controller = await startedTimeline(tester, DemoTimelineRepository());
     await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: buildAppTheme(),
-        home: ChangeNotifierProvider.value(
-          value: feed,
-          child: HomeScreen(viewer: DemoFeedRepository.me, onAccount: () {}),
+      timelineApp(
+        controller,
+        NavSpy().nav,
+        RepaintBoundary(
+          key: const ValueKey('frame'),
+          child: TimelineScreen(viewer: DemoTimelineRepository.me),
         ),
+        background: LiLook.canvas,
       ),
     );
     await precacheAll(tester);
-    await export(tester, find.byType(HomeScreen), 'home_demo', 2);
-    await expectLater(find.byType(HomeScreen), matchesGoldenFile('goldens/feed_home_demo.png'));
+    return controller;
+  }
+
+  Future<ui.Image> frameShot(WidgetTester tester) async {
+    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
+    late ui.Image image;
+    await tester.runAsync(() async => image = await boundary.toImage(pixelRatio: LiLook.refDpr));
+    return image;
+  }
+
+  testWidgets("Home (the demo timeline) at LinkedIn's frame", (tester) async {
+    await pumpTimeline(tester);
+    final image = await frameShot(tester);
+    await exportImage(tester, image, 'timeline_home_demo');
+    await expectLater(image, matchesGoldenFile('goldens/timeline_home_demo.png'));
+  });
+
+  testWidgets("Home scrolled down at LinkedIn's frame: the bar away, the status bar's shadow", (tester) async {
+    await pumpTimeline(tester);
+    // A user's scroll down hides the bar; then the list is set on a whole pixel, as Android draws a scrolled list,
+    // so the image lays over a capture without half-pixel edges.
+    await tester.drag(find.byKey(const ValueKey('timeline-list')), const Offset(0, -700));
+    await tester.pumpAndSettle();
+    final list = tester.widget<CustomScrollView>(find.byKey(const ValueKey('timeline-list'))).controller!;
+    list.jumpTo((list.offset * LiLook.refDpr).roundToDouble() / LiLook.refDpr);
+    await tester.pumpAndSettle();
+    await precacheAll(tester);
+    final image = await frameShot(tester);
+    await exportImage(tester, image, 'timeline_home_scrolled');
+    await expectLater(image, matchesGoldenFile('goldens/timeline_home_scrolled.png'));
   });
 
   testWidgets('comments, drawn as LinkedIn draws them, at 360 × 520', (tester) async {

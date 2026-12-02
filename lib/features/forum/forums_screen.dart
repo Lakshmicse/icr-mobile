@@ -365,16 +365,20 @@ class _ForumsScreenState extends State<ForumsScreen> {
           onQuotedVote: (original, option) => _run(f.voteQuoted(original, option)),
           onOpenQuoted: _open,
           onOpenVideo: (url) => openVideo(context, url),
-          onRepost: () => repostDiscussion(
-            context,
-            post: post,
-            link: f.repository.link(post.slug),
-            repository: f.repository,
-            viewer: widget.viewer,
-            callbacks: _threadCallbacks,
-            unread: f.unread,
-            onReposted: f.refresh,
-          ),
+          // Only a post open to anyone may be reposted (the website's rule): the repost of a followers- or
+          // connections-only post, or one in a private group, would publish its words to everyone.
+          onRepost: post.repostable
+              ? () => repostDiscussion(
+                  context,
+                  post: post,
+                  link: f.repository.link(post.slug),
+                  repository: f.repository,
+                  viewer: widget.viewer,
+                  callbacks: _threadCallbacks,
+                  unread: f.unread,
+                  onReposted: f.refresh,
+                )
+              : null,
           onShare: () => _share(post),
           onVote: (option) => _run(f.vote(post, option)),
           onVoters: () => showPollVotersSheet(

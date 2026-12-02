@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'app_records.dart' show openPostBySlug;
 import 'app_screens.dart';
 import 'core/api/api_client.dart';
 import 'core/config.dart';
-import 'core/util/links.dart' show showMessage;
+import 'core/util/links.dart' show SiteRoutes, openUrl, showMessage;
 import 'core/widgets/detail_sheet.dart';
 import 'features/account/companies/create_company_screen.dart';
 import 'features/account/widgets/account_session.dart' show maybeAuth;
@@ -66,6 +67,8 @@ import 'features/search/search_models.dart';
 import 'features/search/search_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'features/shell/icr_bottom_nav.dart' show AppTab;
+import 'features/timeline/timeline_controller.dart' show TimelineController;
+import 'features/timeline/timeline_nav.dart' show TimelineNav;
 
 /// What the global search needs from the rest of the app, in one place so the
 /// search feature itself imports none of the features it opens: the sources
@@ -73,9 +76,11 @@ import 'features/shell/icr_bottom_nav.dart' show AppTab;
 /// record, and the opener for each place in the app the catalogue names.
 ///
 /// Every opener runs with the context the search was opened from, which sits
-/// inside the shell: the providers the screens read (`JobsController`,
-/// `MentorshipLinks`...) are in reach, and a tab or a pushed screen reaches the
-/// shell the way it does from Home.
+/// inside the shell or on a page pushed over it that carries the tabs'
+/// controllers (a workspace's page): the providers the screens read
+/// (`JobsController`, `MentorshipLinks`...) are in reach, and a tab or a pushed
+/// screen reaches the shell the way it does from Home. The timeline's
+/// controller is not carried; `_openThread` says how a post opens without it.
 SearchEnvironment appSearchEnvironment({required FeedAuthor viewer}) => SearchEnvironment(
   sources: _sources,
   offered: (ctx, id) => featureOfferedTo(id, maybeAuth(ctx)?.user),
@@ -160,8 +165,18 @@ Future<void> _openCourse(BuildContext ctx, Course course) async {
   controller.dispose();
 }
 
-/// A discussion's page, as Home opens one.
+/// A discussion's page, as the Forums tab opens one; a timeline post (kind POST) opens the LinkedIn-style post page
+/// instead, as a `/community/<slug>` link does (docs/timeline/HOME_TIMELINE.md §1.11). The post page reads the
+/// timeline's controller and nav: in reach of [ctx] inside the shell, but not from a page pushed above the timeline's
+/// scope (a workspace's Learning page carries the tabs' controllers only). From there the post opens through the site
+/// router, which the shell binds to a context below that scope (`_wireShell` in `app.dart`); with neither (the app not
+/// put together yet), the discussion page shows it, which reads any kind.
 Future<void> _openThread(BuildContext ctx, FeedPost post, FeedAuthor viewer) async {
+  if (post.kind == ThreadKind.post) {
+    if (_timelineInReach(ctx)) return openPostBySlug(ctx, ctx, post.slug);
+    final page = AppConfig.sitePage('/community/${post.slug}');
+    if (SiteRoutes.hasScreen(page) == true) return openUrl(ctx, page);
+  }
   final feed = ctx.read<FeedController>();
   await openThreadPage(
     ctx,
@@ -172,6 +187,17 @@ Future<void> _openThread(BuildContext ctx, FeedPost post, FeedAuthor viewer) asy
     unread: feed.unread,
     callbacks: ForumCallbacks(onBell: () => openNotifications(ctx), onOpenMember: (id) => openMemberProfile(ctx, id)),
   );
+}
+
+/// Whether [ctx] is below the timeline's scope: its controller and nav, which the post page reads, are in reach.
+bool _timelineInReach(BuildContext ctx) {
+  try {
+    ctx.read<TimelineController>();
+    ctx.read<TimelineNav>();
+    return true;
+  } on ProviderNotFoundException {
+    return false;
+  }
 }
 
 Future<void> _openDocument(BuildContext ctx, LibraryDocument doc) =>

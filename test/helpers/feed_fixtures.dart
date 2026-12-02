@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:icr_mobile/core/api/api_client.dart';
 import 'package:icr_mobile/core/auth/token_store.dart';
 import 'package:icr_mobile/features/feed/api_feed_repository.dart';
+import 'package:icr_mobile/features/timeline/data/api_timeline_repository.dart';
 
 /// The Home tests' stand-in for the portal's forum: an adapter that answers each route from a table, records
 /// every call, and a small world (threads, replies, a poll, who the reader follows) the table is built from.
@@ -42,7 +44,9 @@ class FakeForum implements HttpClientAdapter {
     if (handler == null) {
       return ResponseBody.fromString('{"statusCode":404,"message":"Not found"}', 404, headers: _json);
     }
-    final body = handler(options);
+    var body = handler(options);
+    // A handler may answer later (a Future), so a test can hold an answer back while another read overtakes it.
+    if (body is Future) body = await body;
     if (body is (int, String)) return ResponseBody.fromString(body.$2, body.$1, headers: _json);
     return ResponseBody.fromString(body == null ? '{}' : jsonEncode(body), 200, headers: _json);
   }
@@ -420,3 +424,136 @@ class FeedWorld {
     'DELETE /forum/replies/a2': (_) => {'success': true},
   };
 }
+
+// --- the Home timeline (`GET /timeline` and what its rows, degrees and cards call) -------------------------------
+
+/// The live samples captured from the local API on 1 Dec 2026 (`test/fixtures/timeline/`, signed in as the seeded
+/// vendor, [timelineViewerId]).
+Object? timelineFixture(String file) => jsonDecode(File('test/fixtures/timeline/$file').readAsStringSync());
+
+/// The member the samples were read as.
+const timelineViewerId = 'cmuwohhe7000gmyasu76joi1p';
+
+/// The timeline's source over [api], as [viewerId].
+ApiTimelineRepository timelineRepositoryOn(FakeForum api, {String viewerId = timelineViewerId}) =>
+    ApiTimelineRepository(api: clientOn(api), viewerId: viewerId);
+
+/// A timeline item as `GET /timeline` sends it: a forum card (kind POST by default, its words in `postHtml`) with
+/// the reason it was ranked. [extra] adds or replaces any field (`original`, `repostOf`, `commentScope`…).
+Map<String, Object?> timelineCard(
+  String id, {
+  String kind = 'POST',
+  String words = 'A post of a few words.',
+  Map<String, Object?>? author,
+  String source = 'CONNECTION',
+  Map<String, Object?>? reason,
+  List<String> images = const [],
+  List<String> videos = const [],
+  int likes = 0,
+  Map<String, Object?> reactions = const {},
+  String? myReaction,
+  int replyCount = 0,
+  int repostCount = 0,
+  String audience = 'ANYONE',
+  Duration age = const Duration(hours: 1),
+  Map<String, Object?> extra = const {},
+}) => {
+  'id': id,
+  'slug': 'slug-$id',
+  'title': kind == 'POST' ? words.split('.').first : 'Discussion $id',
+  'excerpt': words,
+  'kind': kind,
+  'status': 'OPEN',
+  'moderation': 'APPROVED',
+  'pinned': false,
+  'tags': const <String>[],
+  'category': null,
+  'subcategory': null,
+  'author': author ?? member('u-$id', 'Author $id'),
+  'replyCount': replyCount,
+  'viewCount': 0,
+  'score': likes,
+  'likes': likes,
+  'hasAcceptedAnswer': false,
+  'lastActivityAt': fixtureNow.subtract(age).toIso8601String(),
+  'createdAt': fixtureNow.subtract(age).toIso8601String(),
+  'myVote': myReaction == null ? null : 1,
+  'myReaction': myReaction,
+  'reactions': reactions,
+  'poll': null,
+  'saved': false,
+  'achievement': null,
+  'article': null,
+  'videos': videos,
+  if (kind == 'POST') 'postHtml': '<p>$words</p>',
+  'images': images,
+  'audience': audience,
+  'group': null,
+  'repostOf': null,
+  'repostGone': false,
+  'repostCount': repostCount,
+  'latestReply': null,
+  'myRepostId': null,
+  'timeline':
+      reason ??
+      {
+        'source': source,
+        'actor': null,
+        'action': null,
+        'topic': null,
+        'group': null,
+        'inGroup': false,
+        'degree': null,
+        'mutualCount': 0,
+        'reaction': null,
+        'followedBy': null,
+      },
+  ...extra,
+};
+
+/// A page of `GET /timeline` (`TimelinePageDto`).
+Map<String, Object?> timelinePage(
+  List<Map<String, Object?>> rows, {
+  int page = 1,
+  int limit = 10,
+  bool hasNext = false,
+  int? total,
+  String asOf = '2026-12-01T07:29:49.376Z',
+}) => {
+  'data': rows,
+  'meta': {
+    'page': page,
+    'limit': limit,
+    'total': total ?? rows.length,
+    'totalPages': 1,
+    'hasNext': hasNext,
+    'hasPrev': page > 1,
+  },
+  'asOf': asOf,
+};
+
+/// What every timeline read beside the feed answers, quietly: no rows, no suggestions, nobody followed, the bell at
+/// zero, the batch relations route (the LinkedIn pass) answering each id as a stranger, and no new posts. A test
+/// overrides the ones it is about.
+Map<String, Handler> timelineQuietRoutes() => {
+  'GET /timeline/rails': (_) => const <Object>[],
+  'GET /network/suggestions': (_) => const <Object>[],
+  'GET /groups/suggestions': (_) => const <Object>[],
+  'GET /members/me/following': (_) => page(const []),
+  'GET /notifications/unread-count': (_) => {'unread': 0},
+  'GET /timeline/updates': (_) => {'newPosts': 0},
+  'POST /timeline/signals': (o) => {'recorded': ((o.data as Map)['signals'] as List).length},
+  'GET /network/relations': (o) => {
+    'relations': {
+      for (final id in (o.queryParameters['ids'] as String).split(','))
+        id: {
+          'state': id == timelineViewerId ? 'SELF' : 'NONE',
+          'degree': null,
+          'mutualCount': 0,
+          'mutuals': const <Object>[],
+          'invitationId': null,
+          'connections': 0,
+        },
+    },
+  },
+};

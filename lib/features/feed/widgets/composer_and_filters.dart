@@ -66,58 +66,7 @@ class ComposerBar extends StatelessWidget {
   }
 }
 
-/// All Feed · Trending · Following · Unanswered · Polls, then the topic chips (the tags the discussions carry,
-/// most used first), scrolling sideways. One chip is active at a time.
-class FeedFilterChips extends StatelessWidget {
-  const FeedFilterChips({
-    super.key,
-    required this.selected,
-    required this.selectedTag,
-    required this.onSelected,
-    required this.onTopic,
-    this.topics = const [],
-  });
-
-  final FeedFilter selected;
-  final String? selectedTag;
-
-  /// The topic chips; none, none drawn.
-  final List<FeedTopic> topics;
-  final ValueChanged<FeedFilter> onSelected;
-  final ValueChanged<String> onTopic;
-
-  @override
-  Widget build(BuildContext context) {
-    final chips = <Widget>[
-      for (final filter in FeedFilter.values)
-        FeedChip(
-          label: filter.label,
-          large: filter == FeedFilter.polls,
-          active: selectedTag == null && filter == selected,
-          onTap: () => onSelected(filter),
-        ),
-      for (final topic in topics)
-        FeedChip(
-          label: topic.label,
-          large: true,
-          active: selectedTag?.toLowerCase() == topic.tag.toLowerCase(),
-          onTap: () => onTopic(topic.tag),
-        ),
-    ];
-    return SizedBox(
-      height: FeedChip.height,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: HomeLook.pad),
-        itemCount: chips.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) => chips[i],
-      ),
-    );
-  }
-}
-
-/// One pill of the chip rows (the Home feed's, the Forums tab's), as LinkedIn draws a filter: a small outlined
+/// One pill of the Forums tab's chip rows, as LinkedIn draws a filter: a small outlined
 /// pill in 60 % black, filled near-black when it is on. [large] and [emphasis] are kept for callers; the look
 /// draws every chip the same.
 class FeedChip extends StatelessWidget {

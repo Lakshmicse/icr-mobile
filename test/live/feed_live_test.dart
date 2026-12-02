@@ -30,15 +30,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/api/api_client.dart';
-import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/features/feed/api_feed_repository.dart';
 import 'package:icr_mobile/features/feed/feed_controller.dart';
 import 'package:icr_mobile/features/feed/feed_models.dart';
-import 'package:icr_mobile/features/feed/home_screen.dart';
-import 'package:provider/provider.dart';
+import 'package:icr_mobile/features/timeline/data/api_timeline_repository.dart';
+import 'package:icr_mobile/features/timeline/look/li_look.dart';
+import 'package:icr_mobile/features/timeline/timeline_screen.dart';
 
 import '../helpers/fonts.dart';
+import '../helpers/li_phone.dart';
 import '../helpers/offline_feed.dart';
+import '../helpers/timeline_harness.dart';
 import 'live.dart';
 
 /// The four designed discussions, in the design's order, by slug (`home.ts`).
@@ -627,34 +629,28 @@ void main() {
     }
   });
 
-  group('the screen, drawn from the live API', () {
-    Future<void> pumpLive(WidgetTester tester, {required String shot, double height = 3992}) async {
+  group('Home, drawn from the live API', () {
+    // Home is LinkedIn's timeline now (`GET /timeline`, HOME_TIMELINE.md); this draws it as the seeded buyer reads it.
+    testWidgets("the timeline draws the local database's posts, with the rows between them", tags: const ['live'], (
+      tester,
+    ) async {
+      if (!(await tester.runAsync(liveApiReachable))!) {
+        markTestSkipped('the local API is not running at $liveBaseUrl');
+        return;
+      }
       final person = (await tester.runAsync(_bharat.open))!;
-      // A feed of its own, so the screen starts from a fresh load (and its replies, which open by themselves).
-      final controller = await tester.runAsync(() async {
-        final c = FeedController(OfflineFeed(person.repository, assets: _designPhotos));
-        await c.start();
-        await _repliesRead(c);
-        return c;
-      });
-      if (controller == null || controller.error != null) fail('the feed did not load: ${controller?.error}');
-      tester.view.physicalSize = Size(780, height);
-      tester.view.devicePixelRatio = 2;
-      addTearDown(tester.view.reset);
-      addTearDown(controller.dispose);
+      final repository = ApiTimelineRepository(api: person.api, viewerId: person.id, forum: person.repository.forum);
+      final controller = await startedTimeline(tester, OfflineTimeline(repository, assets: _designPhotos));
+      if (controller.error != null) fail('the timeline did not load: ${controller.error}');
+      useLinkedInPhone(tester);
       await tester.pumpWidget(
-        MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: buildAppTheme(),
-          home: ChangeNotifierProvider.value(
-            value: controller,
-            child: HomeScreen(
-              viewer: const FeedAuthor(
-                id: 'me',
-                name: 'Bharat Buyer',
-                photo: FeedPicture.asset('assets/images/demo/avatar_me.jpg'),
-              ),
-              onAccount: () {},
+        timelineApp(
+          controller,
+          NavSpy().nav,
+          RepaintBoundary(
+            key: const ValueKey('frame'),
+            child: TimelineScreen(
+              viewer: FeedAuthor(id: person.id, name: 'Bharat Buyer'),
             ),
           ),
         ),
@@ -665,57 +661,16 @@ void main() {
         }
       });
       await tester.pumpAndSettle();
-      final boundary = tester.renderObject<RenderRepaintBoundary>(
-        find.ancestor(of: find.byType(HomeScreen), matching: find.byType(RepaintBoundary)).first,
-      );
+      final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
       await tester.runAsync(() async {
-        final image = await boundary.toImage(pixelRatio: 2);
+        final image = await boundary.toImage(pixelRatio: LiLook.refDpr);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
         Directory('build/screens').createSync(recursive: true);
-        File('build/screens/$shot.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+        File('build/screens/home_live.png').writeAsBytesSync(bytes!.buffer.asUint8List());
       });
-    }
-
-    testWidgets('the top of the feed reads as the design, with the local database\'s content', tags: const ['live'], (
-      tester,
-    ) async {
-      if (!(await tester.runAsync(liveApiReachable))!) {
-        markTestSkipped('the local API is not running at $liveBaseUrl');
-        return;
-      }
-      await pumpLive(tester, shot: 'home_live');
       expect(tester.takeException(), isNull);
-      if (find.text('Sarah Jenkins').evaluate().isEmpty) {
-        markTestSkipped('the designed posts are not seeded: run tool/seed/run.ps1');
-        return;
-      }
-
-      // The four posts and the placement, in the design's words.
-      expect(find.text('Sarah Jenkins'), findsOneWidget);
-      expect(find.text('Follow'), findsNWidgets(2), reason: 'Sarah and David are not followed; Marcus and Elena are');
-      expect(find.text('Senior Facilities Manager at Google'), findsOneWidget);
-      // The word beside the time is the category's own label, never a hashtag (a typed #tag sits under the words).
-      expect(find.textContaining('Sustainability', findRichText: true), findsWidgets);
-      expect(find.textContaining('Real Estate Tech', findRichText: true), findsWidgets);
-      expect(find.textContaining('Poll', findRichText: true), findsWidgets);
-      expect(find.textContaining('Site Audit', findRichText: true), findsWidgets);
-      expect(find.text('#HVAC'), findsWidgets);
-      expect(find.text('#SmartBMS'), findsOneWidget);
-      expect(find.text('184'), findsWidgets, reason: "Sarah's reactions, a bare count beside the thumb");
-      expect(find.text('52'), findsWidgets, reason: 'her comments');
-      expect(find.text('BIM Feasibility Lab'), findsOneWidget);
-      expect(find.text('+1'), findsOneWidget, reason: 'four tiles drawn, the fifth photo counted');
-      await tester.scrollUntilVisible(
-        find.text('Archibus (Your vote)'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Archibus (Your vote)'), findsOneWidget);
-      expect(find.textContaining(RegExp(r'^\d+ votes • Open$')), findsOneWidget);
-
-      // Nothing opens inside a card (13 Nov 2026): the comments are in their sheet, which the speech bubble opens.
-      expect(find.textContaining('replies in this thread'), findsNothing);
-      expect(find.text('Add a comment...'), findsNothing);
+      expect(controller.posts, isNotEmpty, reason: 'the seeded posts reach the timeline');
+      expect(find.byKey(ValueKey('li-card:${controller.posts.first.id}')), findsOneWidget);
     });
   });
 }

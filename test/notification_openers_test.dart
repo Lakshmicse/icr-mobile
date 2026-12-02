@@ -24,6 +24,7 @@ import 'package:provider/provider.dart';
 
 import 'helpers/account_harness.dart' show FakeApi;
 import 'helpers/fonts.dart';
+import 'helpers/timeline_harness.dart';
 import 'live/live.dart' show MemoryTokens;
 import 'notifications_fakes.dart';
 
@@ -117,6 +118,8 @@ void main() {
           providers: [
             ChangeNotifierProvider<JobsController>(create: (_) => JobsController(DemoJobsRepository())),
             ChangeNotifierProvider<FeedController>(create: (_) => FeedController(DemoFeedRepository())),
+            // Posts open through the timeline (`openPostBySlug`), as `lib/app.dart` provides it.
+            ...timelineProviders(),
           ],
           child: Builder(
             builder: (shell) {
@@ -240,6 +243,8 @@ void main() {
             Provider<ApiClient>.value(value: api),
             ChangeNotifierProvider<JobsController>(create: (_) => JobsController(DemoJobsRepository())),
             ChangeNotifierProvider<FeedController>(create: (_) => FeedController(DemoFeedRepository())),
+            // Posts open through the timeline (`openPostBySlug`), as `lib/app.dart` provides it.
+            ...timelineProviders(),
           ],
           child: MaterialApp(
             theme: buildAppTheme(),
@@ -387,6 +392,8 @@ void main() {
             providers: [
               ChangeNotifierProvider<JobsController>(create: (_) => JobsController(_GoneJobs())),
               ChangeNotifierProvider<FeedController>(create: (_) => FeedController(DemoFeedRepository())),
+              // Posts open through the timeline (`openPostBySlug`), as `lib/app.dart` provides it.
+              ...timelineProviders(),
             ],
             child: Builder(
               builder: (shell) {
