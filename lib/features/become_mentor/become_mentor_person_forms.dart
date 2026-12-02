@@ -480,7 +480,7 @@ class _ExperienceFormState extends State<ExperienceForm> with SheetState<Experie
 // ---------------------------------------------------------------------------
 
 /// Attaches a document as evidence (a certificate, a proof of employment, a reference). The file is uploaded first,
-/// then attached; ICR's review team reads it.
+/// then attached; ICR staff may check it.
 class DocumentForm extends StatefulWidget {
   const DocumentForm({super.key, required this.pick, required this.onSave});
 
@@ -516,7 +516,7 @@ class _DocumentFormState extends State<DocumentForm> with SheetState<DocumentFor
     return frame(
       title: 'Add a Document',
       subtitle:
-          'Evidence for ICR\'s review team, such as a certificate, proof of employment or a reference. A PDF or an image, under 10 MB.',
+          'A supporting document, such as a certificate, proof of employment or a reference. ICR staff may check it. A PDF or an image, under 10 MB.',
       submitLabel: 'Attach',
       onSubmit: busy
           ? null

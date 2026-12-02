@@ -1,6 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../account/widgets/account_kit.dart' show CoverBand, profileCovers;
@@ -178,10 +177,6 @@ class _Body extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (mentor.approved) ...[
-              const SizedBox(width: 4.5),
-              const Icon(Symbols.verified, fill: 1, size: 14.5, color: AppColors.primary),
-            ],
           ],
         ),
         const SizedBox(height: 2),

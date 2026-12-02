@@ -90,7 +90,7 @@ void main() {
 
     // The hero.
     expect(p.name, 'Srikanth Sriramagiri');
-    expect(p.verified, isTrue, reason: 'Verified Mentor: the profile is APPROVED');
+    expect(p.verified, isTrue, reason: 'ICR Mentor: the profile is listed (APPROVED)');
     expect(p.ratingCount, 42);
     expect(p.rating, 5);
     expect(p.yearsExperience, 15);
@@ -241,7 +241,7 @@ void main() {
     expect(unread, held);
   });
 
-  liveTest("Verified Mentor and Book Trial: Pooja's profile of Srikanth offers the free session", () async {
+  liveTest("ICR Mentor and Book Trial: Pooja's profile of Srikanth offers the free session", () async {
     final c = await loaded(await signedIn(pooja));
     expect(c.profile!.viewer?.canRequest, isTrue);
     expect(c.profile!.viewer?.isOwner, isFalse);

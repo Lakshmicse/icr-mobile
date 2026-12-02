@@ -70,7 +70,7 @@ class ProfileHero extends StatelessWidget {
                     alignment: Alignment.bottomCenter,
                     fallback: p.coverPreset == null ? const NavyFallback() : CoverBand(cover: p.coverPreset),
                   ),
-                  if (p.verified) Positioned(right: 37.5, top: 5.4, child: _VerifiedPill(firstName: p.firstName)),
+                  if (p.verified) Positioned(right: 37.5, top: 5.4, child: _MentorPill(firstName: p.firstName)),
                 ],
               ),
             ),
@@ -95,10 +95,6 @@ class ProfileHero extends StatelessWidget {
                     Flexible(
                       child: Text(p.name, style: MentorText.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
-                    if (p.verified) ...[
-                      const SizedBox(width: 5),
-                      const Icon(Symbols.verified, fill: 1, size: 14, color: AppColors.primary),
-                    ],
                   ],
                 ),
               ),
@@ -213,9 +209,10 @@ List<InlineSpan> roleLineSpans(MentorProfile p) {
   ];
 }
 
-/// "Verified Mentor": tapping it says what the badge stands for.
-class _VerifiedPill extends StatelessWidget {
-  const _VerifiedPill({required this.firstName});
+/// "ICR Mentor": tapping it says what the badge stands for. It read "Verified Mentor", with a tick beside the
+/// name, until mentors began listing themselves (30 Nov 2026): nobody at ICR verifies one before they are listed.
+class _MentorPill extends StatelessWidget {
+  const _MentorPill({required this.firstName});
 
   final String firstName;
 
@@ -223,11 +220,14 @@ class _VerifiedPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Verified Mentor',
+      label: 'ICR Mentor',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () =>
-            showMessage(context, "Verified Mentor: ICR has reviewed and approved $firstName's mentor profile."),
+            showMessage(
+              context,
+              'ICR Mentor: $firstName is listed in the ICR mentor directory and has agreed to the mentor code of conduct.',
+            ),
         child: Container(
           height: 22.6,
           padding: const EdgeInsets.only(left: 7, right: 9.7),
@@ -238,9 +238,9 @@ class _VerifiedPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Symbols.verified, fill: 1, size: 10, color: AppColors.primary),
+              const Icon(Symbols.diversity_3, fill: 1, size: 10, color: AppColors.primary),
               const SizedBox(width: 6.4),
-              Text('Verified Mentor', style: MentorText.verifiedPill),
+              Text('ICR Mentor', style: MentorText.verifiedPill),
             ],
           ),
         ),

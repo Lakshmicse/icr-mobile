@@ -253,7 +253,7 @@ class _FindMentorsScreenState extends State<FindMentorsScreen> {
             title: narrowed ? 'No Matching Mentors' : 'No Mentors Listed Yet',
             body: narrowed
                 ? 'Try other words, or clear the filters.'
-                : 'Mentors will appear here once ICR approves them.',
+                : 'Mentors will appear here as soon as they list themselves.',
             action: narrowed ? 'Clear Filters' : null,
             onAction: narrowed ? () => _c.setFilters(const MentorFilters()) : null,
           ),

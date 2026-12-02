@@ -532,7 +532,7 @@ void main() {
           await settle(tester);
           expect(find.byKey(const ValueKey('banner-PAUSED')), findsOneWidget);
           expect(find.textContaining('hidden from the directory'), findsOneWidget);
-          expect(find.text('Submit for Review'), findsNothing, reason: 'there is nothing to submit');
+          expect(find.text('List My Profile'), findsNothing, reason: 'there is nothing to submit');
         } finally {
           await tester.runAsync(
             () => admin.dio.post<dynamic>('/mentorship/admin/mentors/$srikanthProfileId/unpause', data: {}),
@@ -574,7 +574,8 @@ void main() {
           await settle(tester);
           expect(find.text('You Are Not a Mentor Yet'), findsOneWidget);
 
-          // A complete application goes in (the sheets' own calls), and is in review.
+          // A complete application goes in (the sheets' own calls), and is listed at once: nobody at ICR reviews
+          // it (since 30 Nov 2026; needs an API with the `mentor_auto_listing` migration).
           await tester.runAsync(() async {
             final c = BecomeMentorController(repo);
             await c.start();
@@ -594,14 +595,13 @@ void main() {
           final profileId = (await tester.runAsync(() async => (await repo.mine())!.id))!;
           await pumpAs(tester, bm.kiran, (c) => const BecomeMentorScreen());
           await settle(tester);
-          expect(find.byKey(const ValueKey('banner-PENDING')), findsOneWidget);
-          expect(find.textContaining('A member of the ICR team is reviewing your profile'), findsOneWidget);
-          expect(find.text('Submit for Review'), findsNothing, reason: 'it is already with the team');
+          expect(find.byKey(const ValueKey('banner-APPROVED')), findsOneWidget);
+          expect(find.text('List My Profile'), findsNothing, reason: 'it is already listed');
           await pumpAs(tester, bm.kiran, (c) => const MentorDeskScreen());
           await settle(tester);
-          expect(find.text('Your Application Is in Review'), findsOneWidget);
+          expect(find.text('Active Mentees'), findsOneWidget, reason: 'the desk opens with the listing');
 
-          // ICR sends it back with a note; the page and the desk show the note word for word.
+          // ICR takes the listing down with a note; the page and the desk show the note word for word.
           await tester.runAsync(
             () => admin.dio.post<dynamic>('/mentorship/admin/mentors/$profileId/reject', data: {'reviewNote': note}),
           );
@@ -609,19 +609,24 @@ void main() {
           await settle(tester);
           expect(find.byKey(const ValueKey('banner-REJECTED')), findsOneWidget);
           expect(find.textContaining(note), findsOneWidget, reason: 'the reviewer\'s words, verbatim');
-          expect(find.text('Resubmit for Review'), findsOneWidget);
+          expect(find.text('Submit Again'), findsOneWidget);
           await pumpAs(tester, bm.kiran, (c) => const MentorDeskScreen());
           await settle(tester);
-          expect(find.text('Your Application Was Not Approved'), findsOneWidget);
+          expect(find.text('Your Profile Was Turned Down'), findsOneWidget);
           expect(find.textContaining(note), findsOneWidget);
 
-          // Resubmitted from the page, it is back in review; ICR approves it and the desk opens.
+          // Submitted again from the page, it is held for ICR this time (a turned-down profile is the one ICR
+          // looks at again), and the desk says so; ICR lists it and the desk opens.
           await pumpAs(tester, bm.kiran, (c) => const BecomeMentorScreen());
           await settle(tester);
-          await bringIntoView(tester, find.text('Resubmit for Review'));
-          await tester.tap(find.text('Resubmit for Review'));
+          await bringIntoView(tester, find.text('Submit Again'));
+          await tester.tap(find.text('Submit Again'));
           await settle(tester, ready: () => find.byKey(const ValueKey('banner-PENDING')).evaluate().isNotEmpty);
           expect(find.byKey(const ValueKey('banner-PENDING')), findsOneWidget);
+          expect(find.textContaining('The ICR team is taking a look at your profile'), findsOneWidget);
+          await pumpAs(tester, bm.kiran, (c) => const MentorDeskScreen());
+          await settle(tester);
+          expect(find.text('ICR Is Taking a Look'), findsOneWidget);
 
           final approval = await tester.runAsync(() async {
             try {

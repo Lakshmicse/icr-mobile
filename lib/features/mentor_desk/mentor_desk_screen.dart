@@ -246,23 +246,23 @@ class _NotYet extends StatelessWidget {
     final (title, body, button) = none
         ? (
             'You Are Not a Mentor Yet',
-            'Create a mentor profile. Once ICR approves it, you manage your mentoring here: requests, mentees, calendar, hours and earnings.',
+            'Create a mentor profile. Once it is listed, you manage your mentoring here: requests, mentees, calendar, hours and earnings.',
             'Become a Mentor',
           )
         : switch (status) {
             DeskStatus.pending => (
-              'Your Application Is in Review',
-              'ICR is reviewing your mentor profile. The desk opens when it is approved.',
+              'ICR Is Taking a Look',
+              'ICR is taking a look at your mentor profile. The desk opens when it is listed.',
               'View My Application',
             ),
             DeskStatus.rejected => (
-              'Your Application Was Not Approved',
+              'Your Profile Was Turned Down',
               d.profile?.reviewNote ?? 'You can update your profile and submit it again.',
               'Update My Application',
             ),
             _ => (
               'Complete Your Application',
-              'Your mentor profile is a draft. Complete it and submit it to ICR. The desk opens once it is approved.',
+              'Your mentor profile is a draft. Complete it and submit it. The desk opens once it is listed.',
               'Continue Application',
             ),
           };
