@@ -19,6 +19,9 @@ List<String> _strings(Object? v) => [
 
 Map<String, dynamic> _map(Object? v) => v is Map ? v.cast<String, dynamic>() : const {};
 
+/// "Leave this field as it is", for a `copyWith` whose nullable fields are cleared by passing null.
+const Object _keep = Object();
+
 // --- lookups ---------------------------------------------------------------------------------------------------
 
 /// A city from the masters (`GET /locations/cities`).
@@ -464,6 +467,8 @@ class MyProfile {
     this.skills = const [],
     this.location,
     this.completeness = const Completeness(score: 0),
+    this.preferences = JobPreferences.none,
+    this.declaration = DiversityDeclaration.none,
   });
 
   final String id;
@@ -506,6 +511,12 @@ class MyProfile {
   final String? location;
   final Completeness completeness;
 
+  /// What they want next and "Ready for my next role" (the default résumé's); [JobPreferences.none] without one.
+  final JobPreferences preferences;
+
+  /// The private gender and groups (`User.gender`, `User.diversityIdentities`), never shown to employers.
+  final DiversityDeclaration declaration;
+
   String get fullName {
     final n = '$firstName $lastName'.trim();
     return n.isEmpty ? email : n;
@@ -523,6 +534,62 @@ class MyProfile {
 
   /// "/members/pooja-professional", the public page.
   String get publicPath => '/members/${profileSlug ?? id}';
+
+  /// This profile with the fields given changed (the sample member's writes). A nullable field passed as null is
+  /// cleared; one left out keeps its value.
+  MyProfile copyWith({
+    String? firstName,
+    String? lastName,
+    Object? designation = _keep,
+    Object? yearsExperience = _keep,
+    List<String>? languages,
+    Object? workEmail = _keep,
+    bool? workEmailVerified,
+    Object? phone = _keep,
+    bool? phoneVerified,
+    Object? altPhone = _keep,
+    Object? avatarUrl = _keep,
+    Object? coverImage = _keep,
+    bool? hasResume,
+    Object? jobTitle = _keep,
+    Object? summary = _keep,
+    List<String>? skills,
+    Object? location = _keep,
+    Completeness? completeness,
+    JobPreferences? preferences,
+    DiversityDeclaration? declaration,
+  }) {
+    T? pick<T>(Object? given, T? current) => identical(given, _keep) ? current : given as T?;
+    return MyProfile(
+      id: id,
+      email: email,
+      firstName: firstName ?? this.firstName,
+      lastName: lastName ?? this.lastName,
+      role: role,
+      profileSlug: profileSlug,
+      designation: pick<String>(designation, this.designation),
+      yearsExperience: pick<int>(yearsExperience, this.yearsExperience),
+      languages: languages ?? this.languages,
+      workEmail: pick<String>(workEmail, this.workEmail),
+      workEmailVerified: workEmailVerified ?? this.workEmailVerified,
+      phone: pick<String>(phone, this.phone),
+      phoneVerified: phoneVerified ?? this.phoneVerified,
+      altPhone: pick<String>(altPhone, this.altPhone),
+      birthMonth: birthMonth,
+      birthDay: birthDay,
+      avatarUrl: pick<String>(avatarUrl, this.avatarUrl),
+      coverImage: pick<String>(coverImage, this.coverImage),
+      companyName: companyName,
+      hasResume: hasResume ?? this.hasResume,
+      jobTitle: pick<String>(jobTitle, this.jobTitle),
+      summary: pick<String>(summary, this.summary),
+      skills: skills ?? this.skills,
+      location: pick<String>(location, this.location),
+      completeness: completeness ?? this.completeness,
+      preferences: preferences ?? this.preferences,
+      declaration: declaration ?? this.declaration,
+    );
+  }
 
   factory MyProfile.fromJson(Map<String, dynamic> json) {
     final user = _map(json['user']);
@@ -553,6 +620,8 @@ class MyProfile {
       skills: _strings(resume?['skills']),
       location: _str(resume?['location']),
       completeness: Completeness.fromJson(json['completeness']),
+      preferences: resume == null ? JobPreferences.none : JobPreferences.fromJson(resume),
+      declaration: DiversityDeclaration.fromJson(user),
     );
   }
 }
@@ -572,7 +641,7 @@ class PickedPhoto {
   final List<int> bytes;
   final String name;
 
-  /// `image/jpeg`, `image/png` or `image/webp`; read from [name] when null.
+  /// `image/jpeg`, `image/png`, `image/webp`, a PDF or a Word document; read from [name] when null.
   final String? mimeType;
 
   /// Always explicit: the API refuses `application/octet-stream` for these uploads.
@@ -582,6 +651,8 @@ class PickedPhoto {
     if (lower.endsWith('.png')) return 'image/png';
     if (lower.endsWith('.webp')) return 'image/webp';
     if (lower.endsWith('.pdf')) return 'application/pdf';
+    if (lower.endsWith('.doc')) return 'application/msword';
+    if (lower.endsWith('.docx')) return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     return 'image/jpeg';
   }
 }
@@ -1211,4 +1282,415 @@ class BlockedMember {
     headline: (j['designation'] as String?)?.trim().isEmpty ?? true ? null : (j['designation'] as String).trim(),
     blockedAt: DateTime.tryParse((j['blockedAt'] as String?) ?? ''),
   );
+}
+
+// --- the résumé library, job preferences, the declaration and the side cards (P07) ----------------------------
+
+/// A résumé in the person's library (`GET /users/me/resumes`, the default first). A row with no file is the
+/// résumé ICR writes from sign-up and the profile editor: the card does not list it, but it counts toward the five.
+class ResumeSummary {
+  const ResumeSummary({
+    required this.id,
+    required this.title,
+    this.fileUrl,
+    this.isDefault = false,
+    this.applicationCount = 0,
+    this.updatedAt,
+  });
+
+  final String id;
+  final String title;
+
+  /// The uploaded file, a private `/uploads/...` path; null for the résumé written from the profile.
+  final String? fileUrl;
+  final bool isDefault;
+
+  /// How many applications carry it; one that is carried cannot be deleted.
+  final int applicationCount;
+  final DateTime? updatedAt;
+
+  bool get hasFile => fileUrl != null;
+
+  factory ResumeSummary.fromJson(Map<String, dynamic> json) => ResumeSummary(
+    id: '${json['id'] ?? ''}',
+    title: _str(json['title']) ?? 'Résumé',
+    fileUrl: _str(json['fileUrl']),
+    isDefault: json['isDefault'] == true,
+    applicationCount: _int(json['applicationCount']) ?? 0,
+    updatedAt: json['updatedAt'] is String ? DateTime.tryParse(json['updatedAt'] as String)?.toLocal() : null,
+  );
+
+  ResumeSummary copyWith({
+    String? title,
+    String? fileUrl,
+    bool? isDefault,
+    int? applicationCount,
+    DateTime? updatedAt,
+  }) => ResumeSummary(
+    id: id,
+    title: title ?? this.title,
+    fileUrl: fileUrl ?? this.fileUrl,
+    isDefault: isDefault ?? this.isDefault,
+    applicationCount: applicationCount ?? this.applicationCount,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+}
+
+/// What the person wants next and whether they are "Ready for my next role" (the default résumé's
+/// `nextRole*` and `desired*` fields on `GET /users/me/profile`). Nothing set is [JobPreferences.none].
+class JobPreferences {
+  const JobPreferences({
+    this.status,
+    this.visibility = 'RECRUITERS',
+    this.since,
+    this.roles = const [],
+    this.locations = const [],
+    this.relocate = false,
+    this.workModes = const [],
+    this.employmentTypes = const [],
+    this.industries = const [],
+    this.functions = const [],
+    this.shift,
+    this.noticePeriodDays,
+    this.lastWorkingDay,
+    this.expectedSalary,
+    this.showExpectedSalary = true,
+  });
+
+  static const none = JobPreferences();
+
+  /// `READY_NOW` or `OPEN_TO_OFFERS`; null is not looking.
+  final String? status;
+
+  /// `RECRUITERS` (hiring companies, never their own) or `EVERYONE`.
+  final String visibility;
+
+  /// When the status was switched on (ISO).
+  final String? since;
+  final List<String> roles;
+  final List<String> locations;
+  final bool relocate;
+
+  /// `ONSITE`, `REMOTE`, `HYBRID`.
+  final List<String> workModes;
+
+  /// `FULL_TIME` and the rest.
+  final List<String> employmentTypes;
+
+  /// `JOB_INDUSTRIES` keys, five at most.
+  final List<String> industries;
+
+  /// `JOB_FUNCTIONS` keys, three at most.
+  final List<String> functions;
+
+  /// `DAY`, `NIGHT`, `ROTATIONAL`, `FLEXIBLE`.
+  final String? shift;
+
+  /// 0, 15, 30, 60 or 90: when they can start.
+  final int? noticePeriodDays;
+
+  /// Serving notice: their last day, 'YYYY-MM-DD'.
+  final String? lastWorkingDay;
+
+  /// The expected salary a year, in rupees.
+  final int? expectedSalary;
+  final bool showExpectedSalary;
+
+  bool get looking => status != null;
+
+  /// The green NEXT ROLE band on the photo: only while looking and shown to everyone.
+  bool get ringShown => looking && visibility == 'EVERYONE';
+
+  /// Nothing was ever set: the card offers "Get Started".
+  bool get isEmpty =>
+      !looking &&
+      roles.isEmpty &&
+      locations.isEmpty &&
+      !relocate &&
+      workModes.isEmpty &&
+      employmentTypes.isEmpty &&
+      industries.isEmpty &&
+      functions.isEmpty &&
+      shift == null &&
+      noticePeriodDays == null &&
+      lastWorkingDay == null &&
+      expectedSalary == null;
+
+  /// From the `resume` of `GET /users/me/profile`; every key may be missing.
+  factory JobPreferences.fromJson(Map<String, dynamic>? resume) {
+    final r = resume ?? const <String, dynamic>{};
+    final salary = r['desiredSalaryMin'];
+    return JobPreferences(
+      status: _str(r['nextRoleStatus']),
+      visibility: _str(r['nextRoleVisibility']) ?? 'RECRUITERS',
+      since: _str(r['nextRoleSince']),
+      roles: _strings(r['desiredRoles']),
+      locations: _strings(r['desiredLocations']),
+      relocate: r['willingToRelocate'] == true,
+      workModes: _strings(r['desiredWorkModes']),
+      employmentTypes: _strings(r['desiredEmploymentTypes']),
+      industries: _strings(r['desiredIndustries']),
+      functions: _strings(r['desiredFunctions']),
+      shift: _str(r['preferredShift']),
+      noticePeriodDays: _int(r['noticePeriodDays']),
+      lastWorkingDay: _str(r['lastWorkingDay']),
+      expectedSalary: salary is num ? salary.round() : (salary is String ? num.tryParse(salary)?.round() : null),
+      showExpectedSalary: r['showExpectedSalary'] != false,
+    );
+  }
+
+  /// The body of `PATCH /users/me/resume`, as the website's dialog sends it: serving notice sends the day (the API
+  /// sets the period from it); anything else clears the day and sends the period.
+  Map<String, Object?> toPatch() => {
+    'nextRoleStatus': status,
+    'nextRoleVisibility': visibility,
+    'desiredRoles': roles,
+    'desiredLocations': locations,
+    'willingToRelocate': relocate,
+    'desiredWorkModes': workModes,
+    'desiredEmploymentTypes': employmentTypes,
+    'desiredIndustries': industries,
+    'desiredFunctions': functions,
+    'preferredShift': shift,
+    if (lastWorkingDay != null)
+      'lastWorkingDay': lastWorkingDay
+    else ...{
+      'lastWorkingDay': null,
+      'noticePeriodDays': noticePeriodDays,
+    },
+    'desiredSalaryMin': expectedSalary,
+    'showExpectedSalary': showExpectedSalary,
+  };
+
+  /// These preferences with [patch] (a `PATCH /users/me/resume` body) written over them, as the API writes it:
+  /// switching the status on stamps [since]; a last working day sets the period to the bucket it falls in.
+  JobPreferences applyPatch(Map<String, Object?> patch, {DateTime? now}) {
+    final at = now ?? DateTime.now();
+    List<String> list(String key, List<String> current) =>
+        patch.containsKey(key) ? [for (final s in (patch[key] as List? ?? const [])) '$s'] : current;
+    T? keep<T>(String key, T? current) => patch.containsKey(key) ? patch[key] as T? : current;
+    final nextStatus = keep<String>('nextRoleStatus', status);
+    var day = keep<String>('lastWorkingDay', lastWorkingDay);
+    var notice = keep<int>('noticePeriodDays', noticePeriodDays);
+    if (day != null && patch.containsKey('lastWorkingDay')) {
+      final d = DateTime.tryParse(day);
+      if (d != null) {
+        final today = DateTime(at.year, at.month, at.day);
+        final days = DateTime(d.year, d.month, d.day).difference(today).inDays;
+        notice = const [0, 15, 30, 60, 90].firstWhere((b) => b >= days, orElse: () => 90);
+      } else {
+        day = null;
+      }
+    }
+    final salary = patch['desiredSalaryMin'];
+    return JobPreferences(
+      status: nextStatus,
+      visibility: keep<String>('nextRoleVisibility', visibility) ?? 'RECRUITERS',
+      since: nextStatus == null ? null : (status == null ? at.toUtc().toIso8601String() : since),
+      roles: list('desiredRoles', roles),
+      locations: list('desiredLocations', locations),
+      relocate: keep<bool>('willingToRelocate', relocate) ?? false,
+      workModes: list('desiredWorkModes', workModes),
+      employmentTypes: list('desiredEmploymentTypes', employmentTypes),
+      industries: list('desiredIndustries', industries),
+      functions: list('desiredFunctions', functions),
+      shift: keep<String>('preferredShift', shift),
+      noticePeriodDays: notice,
+      lastWorkingDay: day,
+      expectedSalary: patch.containsKey('desiredSalaryMin') ? (salary is num ? salary.round() : null) : expectedSalary,
+      showExpectedSalary: keep<bool>('showExpectedSalary', showExpectedSalary) ?? true,
+    );
+  }
+
+  JobPreferences copyWith({
+    Object? status = _keep,
+    String? visibility,
+    List<String>? roles,
+    List<String>? locations,
+    bool? relocate,
+    List<String>? workModes,
+    List<String>? employmentTypes,
+    List<String>? industries,
+    List<String>? functions,
+    Object? shift = _keep,
+    Object? noticePeriodDays = _keep,
+    Object? lastWorkingDay = _keep,
+    Object? expectedSalary = _keep,
+    bool? showExpectedSalary,
+  }) => JobPreferences(
+    status: identical(status, _keep) ? this.status : status as String?,
+    visibility: visibility ?? this.visibility,
+    since: since,
+    roles: roles ?? this.roles,
+    locations: locations ?? this.locations,
+    relocate: relocate ?? this.relocate,
+    workModes: workModes ?? this.workModes,
+    employmentTypes: employmentTypes ?? this.employmentTypes,
+    industries: industries ?? this.industries,
+    functions: functions ?? this.functions,
+    shift: identical(shift, _keep) ? this.shift : shift as String?,
+    noticePeriodDays: identical(noticePeriodDays, _keep) ? this.noticePeriodDays : noticePeriodDays as int?,
+    lastWorkingDay: identical(lastWorkingDay, _keep) ? this.lastWorkingDay : lastWorkingDay as String?,
+    expectedSalary: identical(expectedSalary, _keep) ? this.expectedSalary : expectedSalary as int?,
+    showExpectedSalary: showExpectedSalary ?? this.showExpectedSalary,
+  );
+}
+
+/// The genders a posting can be restricted to. Once one of them is on file only ICR support changes it.
+const lockableGenders = {'WOMAN', 'MAN', 'NON_BINARY'};
+
+/// The private diversity declaration (`User.gender` and `User.diversityIdentities`), never shown to employers.
+class DiversityDeclaration {
+  const DiversityDeclaration({this.gender, this.groups = const [], this.genderDeclaredAt, this.groupsDeclaredAt});
+
+  static const none = DiversityDeclaration();
+
+  /// `WOMAN`, `MAN`, `NON_BINARY`, `PREFER_NOT_TO_SAY`; null is not stated.
+  final String? gender;
+
+  /// `WOMEN`, `WOMEN_RETURNING`, `EX_DEFENCE`, `DIFFERENTLY_ABLED`, `LGBTQ`.
+  final List<String> groups;
+  final String? genderDeclaredAt;
+  final String? groupsDeclaredAt;
+
+  bool get isEmpty => gender == null && groups.isEmpty;
+
+  /// A gender a posting can match is locked once set.
+  bool get genderLocked => lockableGenders.contains(gender);
+
+  /// "Last confirmed": the newer of the two stamps.
+  DateTime? get confirmedAt {
+    final stamps = [
+      for (final s in [genderDeclaredAt, groupsDeclaredAt])
+        if (s != null) DateTime.tryParse(s),
+    ].whereType<DateTime>().toList()..sort();
+    return stamps.isEmpty ? null : stamps.last.toLocal();
+  }
+
+  factory DiversityDeclaration.fromJson(Map<String, dynamic> user) => DiversityDeclaration(
+    gender: _str(user['gender']),
+    groups: _strings(user['diversityIdentities']),
+    genderDeclaredAt: _str(user['genderDeclaredAt']),
+    groupsDeclaredAt: _str(user['diversityDeclaredAt']),
+  );
+}
+
+/// Profile views and search appearances (`GET /users/me/profile-performance`), private to the person.
+class ProfileStats {
+  const ProfileStats({
+    this.profileViews30d = 0,
+    this.searchAppearances30d = 0,
+    this.profileViewsTotal = 0,
+    this.searchAppearancesTotal = 0,
+  });
+
+  final int profileViews30d;
+  final int searchAppearances30d;
+  final int profileViewsTotal;
+  final int searchAppearancesTotal;
+
+  factory ProfileStats.fromJson(Map<String, dynamic> json) => ProfileStats(
+    profileViews30d: _int(json['profileViews30d']) ?? 0,
+    searchAppearances30d: _int(json['searchAppearances30d']) ?? 0,
+    profileViewsTotal: _int(json['profileViewsTotal']) ?? 0,
+    searchAppearancesTotal: _int(json['searchAppearancesTotal']) ?? 0,
+  );
+}
+
+/// The AI résumé score and its tips (`GET /users/me/resume/insights`, Career Pro).
+class ResumeTips {
+  const ResumeTips({required this.score, this.tips = const []});
+
+  final int score;
+  final List<String> tips;
+
+  factory ResumeTips.fromJson(Map<String, dynamic> json) =>
+      ResumeTips(score: _int(json['score']) ?? 0, tips: _strings(json['tips']));
+}
+
+/// A mentor on the profile's "Recommended Mentors" card (a `MentorCardDto`, read for what the card shows).
+class ProfileMentor {
+  const ProfileMentor({
+    required this.id,
+    required this.firstName,
+    required this.lastName,
+    this.avatarUrl,
+    this.headline,
+    this.yearsExperience,
+    this.city,
+    this.rating = 0,
+    this.sessionsCompleted = 0,
+    this.competencies = const [],
+  });
+
+  final String id;
+  final String firstName;
+  final String lastName;
+  final String? avatarUrl;
+  final String? headline;
+  final int? yearsExperience;
+  final String? city;
+  final double rating;
+  final int sessionsCompleted;
+  final List<String> competencies;
+
+  String get fullName => '$firstName $lastName'.trim();
+
+  String get initials {
+    final f = firstName.isNotEmpty ? firstName[0] : '';
+    final l = lastName.isNotEmpty ? lastName[0] : '';
+    final both = '$f$l'.toUpperCase();
+    return both.isEmpty ? '?' : both;
+  }
+
+  factory ProfileMentor.fromJson(Map<String, dynamic> json) {
+    final user = _map(json['user']);
+    final rating = json['rating'];
+    return ProfileMentor(
+      id: '${json['id'] ?? ''}',
+      firstName: user['firstName'] as String? ?? '',
+      lastName: user['lastName'] as String? ?? '',
+      avatarUrl: _str(user['avatarUrl']),
+      headline: _str(json['headline']),
+      yearsExperience: _int(json['yearsExperience']),
+      city: _str(json['city']),
+      rating: rating is num ? rating.toDouble() : 0,
+      sessionsCompleted: _int(json['sessionsCompleted']) ?? 0,
+      competencies: _strings(json['competencies']),
+    );
+  }
+}
+
+/// The industries and job functions Master Data offers (`GET /masters`), as key and name.
+class PreferenceMasters {
+  const PreferenceMasters({required this.industries, required this.jobFunctions});
+
+  final List<(String, String)> industries;
+  final List<(String, String)> jobFunctions;
+
+  /// [fallbackIndustries] and [fallbackFunctions] stand in for a list the API sent empty.
+  factory PreferenceMasters.fromJson(
+    Map<String, dynamic> json, {
+    required List<(String, String)> fallbackIndustries,
+    required List<(String, String)> fallbackFunctions,
+  }) {
+    List<(String, String)> read(Object? raw) => [
+      for (final o in raw is List ? raw : const [])
+        if (o is Map && o['key'] != null && o['active'] != false) ('${o['key']}', '${o['name'] ?? o['key']}'),
+    ];
+    final industries = read(json['industries']);
+    final functions = read(json['jobFunctions']);
+    return PreferenceMasters(
+      industries: industries.isEmpty ? fallbackIndustries : industries,
+      jobFunctions: functions.isEmpty ? fallbackFunctions : functions,
+    );
+  }
+
+  /// The name of [key] in [list], else the key as sent.
+  static String nameOf(List<(String, String)> list, String key) {
+    for (final (k, name) in list) {
+      if (k == key) return name;
+    }
+    return key;
+  }
 }

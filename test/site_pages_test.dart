@@ -2,8 +2,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icr_mobile/app_site_pages.dart' show appSitePage;
 import 'package:icr_mobile/core/api/api_error.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
+import 'package:icr_mobile/features/feed/feed_models.dart' show FeedAuthor;
+import 'package:icr_mobile/features/groups/data/group_models.dart';
+import 'package:icr_mobile/features/groups/groups_nav.dart';
 import 'package:icr_mobile/features/site/advertise_screen.dart';
 import 'package:icr_mobile/features/site/blog_screens.dart';
 import 'package:icr_mobile/features/site/html_view.dart';
@@ -11,8 +15,10 @@ import 'package:icr_mobile/features/site/legal_page.dart';
 import 'package:icr_mobile/features/site/legal_page_screen.dart';
 import 'package:icr_mobile/features/site/partner_apply_screen.dart';
 import 'package:icr_mobile/features/site/refer_screen.dart';
+import 'package:provider/provider.dart';
 
 import 'helpers/fonts.dart';
+import 'helpers/groups_harness.dart' show GroupsNavSpy;
 
 /// The website's small pages, drawn by the app itself: nothing here reaches a web view or the browser.
 void main() {
@@ -568,6 +574,63 @@ void main() {
         'Declined',
       );
       expect(chip({}), isNull);
+    });
+  });
+
+  group('member groups (/groups…), the groups feature\'s own pages (GROUPS.md §5.4)', () {
+    const viewer = FeedAuthor(id: 'u1', name: 'Bharat Buyer');
+
+    testWidgets('each page opens its screen through the groups nav on the shell', (tester) async {
+      final spy = GroupsNavSpy();
+      late BuildContext shell;
+      await tester.pumpWidget(
+        Provider<GroupsNav>.value(
+          value: spy.nav,
+          child: Builder(
+            builder: (context) {
+              shell = context;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      Future<void> open(String address) async {
+        final uri = Uri.parse('https://icr.org.in$address');
+        final opener = appSitePage(uri, uri.path, viewer: viewer, shell: shell);
+        expect(opener, isNotNull, reason: address);
+        await opener!(shell);
+      }
+
+      for (final (address, call) in <(String, (String, Object?))>[
+        ('/groups', ('groups', (tab: GroupsTab.mine, search: null, showInvitations: false, replace: false))),
+        (
+          '/groups?tab=requested',
+          ('groups', (tab: GroupsTab.requested, search: null, showInvitations: false, replace: false)),
+        ),
+        (
+          '/groups?tab=invitations',
+          ('groups', (tab: GroupsTab.mine, search: null, showInvitations: true, replace: false)),
+        ),
+        (
+          '/groups?q=hvac',
+          ('groups', (tab: GroupsTab.discover, search: 'hvac', showInvitations: false, replace: false)),
+        ),
+        ('/groups/pune', ('group', (slug: 'pune', seed: null, tab: null, replace: false))),
+        ('/groups/pune?tab=about', ('group', (slug: 'pune', seed: null, tab: GroupLegacyTab.about, replace: false))),
+        ('/groups/pune/members', ('people', (slug: 'pune', list: GroupPeopleList.members))),
+        ('/groups/pune/manage?tab=blocked', ('manage', (slug: 'pune', section: GroupManageSection.blocked))),
+      ]) {
+        spy.calls.clear();
+        await open(address);
+        expect(spy.calls, [call], reason: address);
+      }
+    });
+
+    test('without a shell (signed out, or a screen outside the session) none is taken', () {
+      for (final address in ['/groups', '/groups/pune', '/groups/pune/manage']) {
+        final uri = Uri.parse('https://icr.org.in$address');
+        expect(appSitePage(uri, uri.path, viewer: viewer), isNull, reason: address);
+      }
     });
   });
 }

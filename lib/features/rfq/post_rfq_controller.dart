@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/api/api_error.dart';
+import '../work_email/work_email_controller.dart';
+import '../work_email/work_email_repository.dart';
+import 'rfq_checklist.dart' show RequirementDetails;
 import 'rfq_format.dart';
 import 'rfq_links.dart' show PickedRfqFile, RfqClock;
 import 'rfq_models.dart';
@@ -42,12 +45,16 @@ class PendingUpload {
 /// asks for the sender's mobile (`PHONE_NEEDED`) the form asks for it and the
 /// next send carries it. A refused send keeps every value and shows the API's
 /// own sentence.
+///
+/// Someone acting for no company proves a work email before their requirement goes out ([needsWorkEmail]): the API
+/// refuses it otherwise, and puts that address on it as the one suppliers reply to.
 class PostRfqController extends ChangeNotifier {
   PostRfqController({
     required this.repository,
     this.target,
     this.editingId,
     this.copyFromId,
+    this.workEmail,
     RfqKind? initialKind,
     String? subject,
   }) {
@@ -66,6 +73,9 @@ class PostRfqController extends ChangeNotifier {
   final QuoteTarget? target;
   final String? editingId;
 
+  /// The work email on file and its proof. Without it the form asks for none, and the API decides.
+  final WorkEmailRepository? workEmail;
+
   bool _disposed = false;
 
   /// The pickers' lists load in the background, so a person who leaves the form meanwhile (the notice for an
@@ -73,6 +83,7 @@ class PostRfqController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _email?.dispose();
     super.dispose();
   }
 
@@ -98,6 +109,8 @@ class PostRfqController extends ChangeNotifier {
   bool _askPhone = false;
   bool _titleEdited = false;
   bool _started = false;
+  WorkEmailController? _email;
+  bool _workEmailRefused = false;
 
   /// The service taxonomy is on its way (true from the start until the first answer or refusal), so the picker says
   /// "loading" rather than "could not load" while it waits.
@@ -158,6 +171,23 @@ class PostRfqController extends ChangeNotifier {
   /// `rfqNeedsCompany`); an enquiry needs no company.
   bool get rfqNeedsCompany => personal && draft.isRfq;
 
+  /// Acting for no company (ICR staff aside), editing included: the API takes such a person's requirement only with a
+  /// proven work email, which it puts on the requirement as the address suppliers reply to (the website's
+  /// `needsWorkEmail`). The form then asks for it in place of the account's address.
+  bool get needsWorkEmail {
+    final p = _poster;
+    return workEmail != null && !direct && p != null && p.companyId == null && p.role != 'SUPER_ADMIN';
+  }
+
+  /// The work email field's state, while [needsWorkEmail].
+  WorkEmailController? get workEmailField => _email;
+
+  /// The work email is proven, so the requirement can go out.
+  bool get workEmailVerified => _email?.verified ?? false;
+
+  /// The last send was refused for want of a proven work email: the field says so with the API's sentence.
+  bool get workEmailRefused => _workEmailRefused;
+
   PostingOptions _posting = const PostingOptions();
   String? _postingFor;
 
@@ -211,6 +241,7 @@ class PostRfqController extends ChangeNotifier {
         }
         if (draft.email.isEmpty) draft.email = poster.email;
       }
+      if (needsWorkEmail) await _readWorkEmail();
       if (personal) {
         try {
           _posting = await repository.postingOptions();
@@ -234,6 +265,40 @@ class PostRfqController extends ChangeNotifier {
     if (sub != null) await _loadSpecialisations(sub.id);
   }
 
+  /// The work email on file: the field shows it, and the requirement carries it once it is proven (never the account's
+  /// address). A profile that cannot be read leaves the box open for the person to type one.
+  Future<void> _readWorkEmail() async {
+    SenderProfile? sender;
+    try {
+      sender = await workEmail!.sender();
+    } catch (_) {
+      sender = null;
+    }
+    final field = _email;
+    if (field == null) {
+      _email = WorkEmailController(
+        repository: workEmail!,
+        saved: sender?.workEmail,
+        verified: sender?.workEmailVerified ?? false,
+        onVerified: workEmailConfirmed,
+      )..addListener(notifyListeners);
+    } else if (sender != null) {
+      field.adopt(saved: sender.workEmail, verified: sender.workEmailVerified);
+    }
+    draft.email = workEmailVerified ? _email!.saved : '';
+  }
+
+  /// A code proved [address]: it is the one the requirement carries.
+  void workEmailConfirmed(String address) {
+    draft.email = address;
+    _workEmailRefused = false;
+    _revalidate();
+    notifyListeners();
+  }
+
+  /// The address the requirement carries: the proven work email for someone who needs one, else the account's.
+  String get _contactEmail => needsWorkEmail ? (workEmailVerified ? _email!.saved : '') : (_poster?.email ?? '');
+
   Future<void> retry() async {
     _loadError = null;
     notifyListeners();
@@ -253,6 +318,7 @@ class PostRfqController extends ChangeNotifier {
       ..category = from.category
       ..subcategory = from.subcategory
       ..service = from.service
+      ..details = from.details
       ..text = from.text
       ..budget = from.budget
       ..items = from.items
@@ -348,6 +414,9 @@ class PostRfqController extends ChangeNotifier {
     _revalidate();
     notifyListeners();
   }
+
+  /// One Key Requirement Detail answered (or cleared).
+  void updateDetails(RequirementDetails details) => update((d) => d.details = details);
 
   void setTitle(String title) {
     draft.title = title;
@@ -545,6 +614,7 @@ class PostRfqController extends ChangeNotifier {
       askCompany: askCompany,
       effectiveTitle: effectiveTitle,
       editing: editing,
+      needsVerifiedEmail: needsWorkEmail,
       now: RfqClock.now(),
     );
     // A new requirement is held only to what its form asks (see [_newRequirement]).
@@ -576,6 +646,7 @@ class PostRfqController extends ChangeNotifier {
     if (!review(publish: publish)) return false;
     _sending = true;
     _error = null;
+    _workEmailRefused = false;
     notifyListeners();
     try {
       if (direct) {
@@ -602,8 +673,17 @@ class PostRfqController extends ChangeNotifier {
       }
       return true;
     } catch (e) {
-      final message = ApiError.from(e).message;
-      _error = message;
+      final failure = ApiError.from(e);
+      final message = failure.message;
+      final field = _email;
+      if (failure.code == 'WORK_EMAIL_NEEDED' && field != null) {
+        // The API holds the address unproven: the field comes back with its sentence, and nothing else is said.
+        _workEmailRefused = true;
+        field.markUnverified(message);
+        draft.email = '';
+      } else {
+        _error = message;
+      }
       if (direct && !_askPhone && isPhoneRefusal(message)) _askPhone = true;
       return false;
     } finally {
@@ -649,7 +729,7 @@ class PostRfqController extends ChangeNotifier {
       ..attachments = []
       ..audience = Audience.open
       ..contactName = poster?.name ?? ''
-      ..email = poster?.email ?? ''
+      ..email = _contactEmail
       ..contactPhone = poster?.phone ?? ''
       ..companyName = poster?.companyName ?? '';
     notifyListeners();

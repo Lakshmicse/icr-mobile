@@ -85,12 +85,12 @@ void main() {
     });
 
     test(
-      'the chips follow the role (owner, 6 Nov 2026): a mentor\'s desk, a company\'s hiring, selling and buying',
+      'the chips follow the role (owner, 6 Nov 2026): a mentor\'s My Mentoring, a company\'s hiring, selling and buying',
       () {
         List<String> labels(AssistantContext c) => suggestionsFor(c).map((s) => s.label).toList();
         expect(labels(const AssistantContext(path: '/', signedIn: true, hasCompany: true, mentor: true)), [
           'What can I do on ICR?',
-          'Mentor Dashboard',
+          'My Mentoring',
           'My Offerings',
           'Get Help',
         ]);
@@ -119,17 +119,17 @@ void main() {
           labels(const AssistantContext(path: '/', signedIn: true, hasCompany: true, role: 'RECRUITER')),
           contains('Post a Job'),
         );
-        // A mentor acting as themselves: the desk, then the doors a company opens.
+        // A mentor acting as themselves: My Mentoring, then the doors a company opens.
         expect(
           labels(const AssistantContext(path: '/', signedIn: true, hasCompany: false, mentor: true)).first,
-          'Mentor Dashboard',
+          'My Mentoring',
         );
         // A page a chip opens is the app's own screen.
         expect(
           suggestionsFor(
             const AssistantContext(path: '/', signedIn: true, hasCompany: true, mentor: true),
           ).firstWhere((s) => s.label == 'My Offerings').href,
-          '/mentorship/mentor?tab=services',
+          '/mentorship/my?tab=services',
         );
       },
     );

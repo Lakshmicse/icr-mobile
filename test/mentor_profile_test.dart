@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/api/api_client.dart';
@@ -17,6 +18,8 @@ import 'package:icr_mobile/features/mentor_profile/mentor_profile_navigation.dar
 import 'package:icr_mobile/features/mentor_profile/mentor_profile_repository.dart';
 import 'package:icr_mobile/features/mentor_profile/mentor_profile_screen.dart';
 import 'package:icr_mobile/features/mentor_profile/offering_sheet.dart';
+import 'package:icr_mobile/features/mentor_profile/widgets/overview_sections.dart';
+import 'package:icr_mobile/features/mentor_profile/widgets/profile_bottom_bar.dart';
 import 'package:icr_mobile/features/mentor_profile/widgets/profile_hero.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -256,7 +259,19 @@ class _Hops {
     onConversation: (c, id) => events.add('conversation:$id'),
     onNotifications: (c) => events.add('notifications'),
     onEditMentorProfile: (c) => events.add('editMentorProfile'),
+    onMyRequests: (c) => events.add('myRequests'),
   );
+}
+
+/// Opens a free session's own sheet from the Offerings tab and presses its Book Trial (₹0): the hero no longer
+/// books one (11 Dec 2026, as the website).
+Future<void> _bookTrialFromSheet(WidgetTester tester, String title) async {
+  await tester.tap(find.text('Offerings'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(title));
+  await tester.pumpAndSettle();
+  await tester.tap(find.descendant(of: find.byType(OfferingSheetBar), matching: find.text('Book Trial (₹0)')));
+  await tester.pumpAndSettle();
 }
 
 const _phoneNeeded = (400, '{"message":"Add a mobile number so your mentor can reach you."}');
@@ -443,8 +458,9 @@ void main() {
       final repo = ApiMentorProfileRepository(api: _client(api));
       final profile = await repo.profile('m1');
       final offerings = await repo.offerings(profile);
-      // The programme (1:1 mentoring) leads, a single session follows it.
-      expect(offerings.map((o) => o.id), ['pl2', 's1', 'pl1', 's2', 's3', 'group-g1']);
+      // The programme (1:1 mentoring) leads, a single session follows it; the ongoing (RECURRING) plan pl1 is not
+      // offered, as on the website.
+      expect(offerings.map((o) => o.id), ['pl2', 's1', 's2', 's3', 'group-g1']);
       expect(api.calls, contains('GET /mentorship/group-sessions'));
 
       final call = offerings[1];
@@ -464,14 +480,9 @@ void main() {
       expect(program.roadmap.single.modules.single.badge, 'Months 1-3');
       expect(program.roadmap.single.modules.single.steps, ['Session 1: Diagnose', 'Session 2: Plan']);
 
-      final plan = offerings[2];
-      expect(plan.kind, OfferingKind.plan);
-      expect(plan.perMonthPaisa, 1250000);
-      expect(plan.inclusions, ['Two calls a month', 'Resume review']);
-      expect(plan.seatsNote, 'Only 2 slots left');
-      expect(plan.applyLabel, 'Apply for Pro');
+      expect(offerings.where((o) => o.kind == OfferingKind.plan), isEmpty);
 
-      final guide = offerings[3];
+      final guide = offerings[2];
       expect(guide.kind, OfferingKind.resource);
       expect(guide.pricePaisa, 900);
       expect(guide.compareAtPaisa, 49900);
@@ -479,9 +490,32 @@ void main() {
       expect(guide.tags.map((t) => t.label), ['PDF Guide']);
       expect(guide.ctaLabel, 'Purchase Guide');
 
-      expect(offerings[4].tags.single.label, 'Async Query • 24h Reply');
+      expect(offerings[3].tags.single.label, 'Async Query • 24h Reply');
       expect(offerings.last.kind, OfferingKind.groupSession);
       expect(offerings.last.seatsLeft, 5);
+    });
+
+    test('the ways of meeting read as the request sheet words them, and a 1:1 offering still names one call', () async {
+      ApiMentorProfileRepository meeting(List<String> modes) =>
+          ApiMentorProfileRepository(api: _client(_Api(_routes(profile: {..._profileJson, 'preferredModes': modes}))));
+      for (final (modes, words) in [
+        (['VIDEO', 'PHONE'], ['Video Call', 'Phone']),
+        (['PHONE', 'VIDEO'], ['Phone', 'Video Call']),
+      ]) {
+        final repo = meeting(modes);
+        final profile = await repo.profile('m1');
+        expect(profile.modes, words, reason: 'the website\'s "Video call", in Title Case');
+        expect(profile.modes, [for (final m in modes) modeLabel(m)], reason: 'the words of the request sheet');
+        final offerings = await repo.offerings(profile);
+        final call = offerings.firstWhere((o) => o.id == 's1');
+        final programme = offerings.firstWhere((o) => o.id == 'pl2');
+        expect(call.facts.first.label, '1:1 Video Call', reason: 'never "Video Call Call" ($modes)');
+        expect(programme.facts.first.label, '1:1 Video Call', reason: '$modes');
+        expect(call.details.map((d) => d.title), contains(words.join(' / ')));
+      }
+      final phone = meeting(['PHONE']);
+      final offerings = await phone.offerings(await phone.profile('m1'));
+      expect(offerings.firstWhere((o) => o.id == 's1').facts.first.label, '1:1 Phone Call');
     });
 
     test('a storefront that is not live sells no services', () async {
@@ -489,7 +523,7 @@ void main() {
       routes['GET /mentor-services/mentors/m1'] = (_) => {'live': false, 'services': []};
       final repo = ApiMentorProfileRepository(api: _client(_Api(routes)));
       final offerings = await repo.offerings(await repo.profile('m1'));
-      expect(offerings.map((o) => o.id), ['pl2', 'pl1', 'group-g1']);
+      expect(offerings.map((o) => o.id), ['pl2', 'group-g1']);
     });
 
     test('reviews: named testimonials for this mentor, then written mentee feedback', () async {
@@ -569,7 +603,6 @@ void main() {
       };
       final routes = _routes()
         ..['POST /mentor-services/s2/checkout'] = ((_) => form)
-        ..['POST /mentor-plans/pl1/subscribe'] = ((_) => {...form, 'subscriptionId': 'sub1'})
         ..['POST /mentor-plans/pl2/request'] = ((_) => {
           'ok': true,
           'subscriptionId': 'sub',
@@ -584,13 +617,10 @@ void main() {
       expect(program.state, CheckoutState.requested);
       expect(api.bodies['POST /mentor-plans/pl2/request'], {'phone': '+919811111111'});
 
-      // A paid plan and a paid guide come back as the gateway's form, paid in the app (never the website).
-      final paidPlan = await repo.buy(profile, offerings['pl1']!);
-      expect(paidPlan.state, CheckoutState.pay);
-      expect(paidPlan.payment?.action, 'https://test.payu.in/_payment');
-
+      // A paid guide comes back as the gateway's form, paid in the app (never the website).
       final paidGuide = await repo.buy(profile, offerings['s2']!);
       expect(paidGuide.state, CheckoutState.pay);
+      expect(paidGuide.payment?.action, 'https://test.payu.in/_payment');
       expect(paidGuide.payment?.fields['txnid'], 't1');
 
       final seat = await repo.buy(profile, offerings['group-g1']!);
@@ -618,9 +648,8 @@ void main() {
       return c;
     }
 
-    test('splits the featured plan from the rows and filters them', () async {
+    test('lists every offering as a row and filters them', () async {
       final c = await loaded(DemoMentorProfileRepository());
-      expect(c.featuredPlan?.id, 'demo-pro-tier');
       expect(c.rows.map((o) => o.id), [
         'demo-discovery',
         'demo-interview',
@@ -718,7 +747,9 @@ void main() {
     testWidgets('draws the overview, then the offerings, and opens an offering', (tester) async {
       await pump(tester);
       expect(find.text('Srikanth Sriramagiri'), findsOneWidget);
-      expect(find.text('Book Trial (₹0)'), findsOneWidget);
+      // The hero and the bar ask for free mentoring; the free session is booked from its own sheet.
+      expect(find.text('Request Mentoring'), findsNWidgets(2));
+      expect(find.text('Book Trial (₹0)'), findsNothing);
       expect(find.text('Next Slot: Tomorrow, 7:00 PM'), findsOneWidget);
       expect(find.text('Career Journey'), findsOneWidget);
 
@@ -726,7 +757,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Book Now'), findsNWidgets(2));
       expect(find.text('Purchase Guide'), findsNWidgets(3));
-      expect(find.text('Apply for Pro Mentorship'), findsOneWidget);
+      expect(find.text('Apply for Pro Mentorship'), findsNothing, reason: 'no ongoing plan is offered');
 
       await tester.tap(find.text('"What\'s going wrong?" Discovery Call'));
       await tester.pumpAndSettle();
@@ -737,10 +768,9 @@ void main() {
       expect(find.text('Positioning & Network Leverage'), findsOneWidget);
     });
 
-    testWidgets('the trial button asks for a session and checks the form before sending', (tester) async {
+    testWidgets("the free session's Book Trial asks for a session and checks the form before sending", (tester) async {
       final controller = await pump(tester);
-      await tester.tap(find.text('Book Trial (₹0)'));
-      await tester.pumpAndSettle();
+      await _bookTrialFromSheet(tester, '"What\'s going wrong?" Discovery Call');
       expect(find.text('Discussion Topic'), findsOneWidget);
 
       await tester.tap(find.text('Send Request'));
@@ -752,7 +782,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Discussion Topic'), findsNothing);
       expect(controller.offerings.firstWhere((o) => o.id == 'demo-discovery').myOpenRequestId, isNotNull);
-      expect(find.text('Trial Requested'), findsWidgets);
+      expect(find.text('Requested'), findsWidgets);
+      // The hero still asks for free mentoring.
+      expect(find.descendant(of: find.byType(ProfileHero), matching: find.text('Request Mentoring')), findsOneWidget);
     });
 
     testWidgets('Send message on a profile with no pairing opens the mentoring request', (tester) async {
@@ -785,8 +817,9 @@ void main() {
       VoidCallback? onBack,
       _Api? api,
       MentorProfileNavigation? navigation,
+      Size size = const Size(390, 2300),
     }) async {
-      tester.view.physicalSize = const Size(780, 4600);
+      tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
       final controller = MentorProfileController(
@@ -843,9 +876,7 @@ void main() {
       expect(find.byKey(const ValueKey('role-more-0')), findsNothing);
     });
 
-    testWidgets('Back leaves the page, the bell opens notifications, ICR Mentor says what it means', (
-      tester,
-    ) async {
+    testWidgets('Back leaves the page, the bell opens notifications, ICR Mentor says what it means', (tester) async {
       final urls = _launches(tester);
       final hops = _Hops();
       var back = 0;
@@ -881,6 +912,87 @@ void main() {
     testWidgets('ICR Mentor is drawn only for a listed profile', (tester) async {
       await pumpApi(tester, _routes(profile: _plainProfile({'status': 'PENDING'})));
       expect(find.text('ICR Mentor'), findsNothing);
+    });
+
+    // Meera Krishnan, a listed mentor, on the design's phone (411 × 914).
+    const meera = <String, Object?>{'id': 'u-meera', 'firstName': 'Meera', 'lastName': 'Krishnan', 'avatarUrl': null};
+    const phone = Size(411, 914);
+
+    testWidgets("ICR Mentor's note is drawn above the pinned bar, so both read (design 16)", (tester) async {
+      await pumpApi(tester, _routes(profile: _plainProfile({'user': meera})), size: phone);
+      final bar = tester.getRect(find.byType(ProfileBottomBar));
+      await tester.tap(find.text('ICR Mentor'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'ICR Mentor: Meera is listed in the ICR mentor directory and has agreed to the mentor code of conduct.',
+        ),
+        findsOneWidget,
+      );
+      final note = tester.getRect(find.descendant(of: find.byType(SnackBar), matching: find.byType(Material)).first);
+      expect(note.bottom, lessThanOrEqualTo(bar.top), reason: 'never over the bar and its buttons');
+      expect(bar.top - note.bottom, moreOrLessEquals(10, epsilon: 0.5), reason: 'design 16: 10 dp above the bar');
+      expect(tester.getRect(find.byType(ProfileBottomBar)), bar, reason: 'the bar stays where it was');
+    });
+
+    testWidgets('"Taking new mentees" reads whole beside the languages, on a phone (design 16)', (tester) async {
+      await pumpApi(
+        tester,
+        _routes(
+          profile: _plainProfile({
+            'user': meera,
+            'openSlots': null,
+            'languages': ['English', 'Hindi', 'Tamil'],
+          }),
+        ),
+        size: phone,
+      );
+      final note = find.descendant(of: find.byType(StatsCard), matching: find.text('Taking new mentees'));
+      expect(note, findsOneWidget);
+      expect(find.descendant(of: find.byType(StatsCard), matching: find.text('Tamil')), findsOneWidget);
+      expect(tester.renderObject<RenderParagraph>(note).didExceedMaxLines, isFalse, reason: 'not "Taking new me…"');
+      final cell = tester.getRect(find.ancestor(of: note, matching: find.byType(Container)).first);
+      final words = tester.getRect(note);
+      expect(words.bottom, lessThanOrEqualTo(cell.bottom), reason: 'inside its cell, which clips');
+    });
+
+    Finder inHero(Finder f) => find.descendant(of: find.byType(ProfileHero), matching: f);
+    IconData? glyphBeside(WidgetTester tester, String label) => tester
+        .widget<Icon>(
+          find.descendant(
+            of: find.ancestor(of: inHero(find.text(label)), matching: find.byType(Row)).first,
+            matching: find.byType(Icon),
+          ),
+        )
+        .icon;
+
+    testWidgets('with no city, each way of meeting is its own chip with its own glyph, never the pin', (tester) async {
+      await pumpApi(
+        tester,
+        _routes(
+          profile: _plainProfile({
+            'user': meera,
+            'city': null,
+            'preferredModes': ['VIDEO', 'PHONE', 'CHAT'],
+          }),
+        ),
+        size: phone,
+      );
+      expect(inHero(find.byIcon(LucideIcons.mapPin)), findsNothing, reason: 'the pin is for a place');
+      expect(inHero(find.text('Video Call / Phone / Chat')), findsNothing);
+      // The words the page's request sheet uses (the website's "Video call"), each under its own sign.
+      expect(glyphBeside(tester, 'Video Call'), LucideIcons.video);
+      expect(glyphBeside(tester, 'Phone'), LucideIcons.phone);
+      expect(glyphBeside(tester, 'Chat'), LucideIcons.messageSquare);
+      expect(inHero(find.text('Video')), findsNothing, reason: 'never the short word');
+      expect(glyphBeside(tester, '15+ Yrs Exp'), Symbols.work_history, reason: 'the years chip is unchanged');
+    });
+
+    testWidgets('a city keeps its pin, with how they meet beside it ("Pune (Hybrid)", design 16)', (tester) async {
+      await pumpApi(tester, _routes(profile: _plainProfile({'user': meera, 'city': 'Pune'})), size: phone);
+      expect(glyphBeside(tester, 'Pune (Hybrid)'), LucideIcons.mapPin);
+      expect(inHero(find.byIcon(LucideIcons.mapPin)), findsOneWidget);
+      expect(inHero(find.text('Video Call')), findsNothing, reason: 'the ways of meeting are in the place chip');
     });
 
     testWidgets('the route helper: Back pops the profile', (tester) async {
@@ -977,7 +1089,11 @@ void main() {
       final urls = _launches(tester);
       await pump(tester);
       expect(find.text('...read more'), findsOneWidget, reason: 'the Overview tab shows the About section');
-      await tester.ensureVisible(find.text('View All 42 Verified Reviews'));
+      // Brought clear of the pinned bar (Similar Mentors and the report link now follow it).
+      await tester.runAsync(
+        () => Scrollable.ensureVisible(tester.element(find.text('View All 42 Verified Reviews')), alignment: 0.5),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('View All 42 Verified Reviews'));
       await tester.pumpAndSettle();
       expect(urls, isEmpty);
@@ -986,12 +1102,16 @@ void main() {
 
     testWidgets('the pinned bar and the hero ask the same thing', (tester) async {
       await pump(tester);
-      // The design: "Book Trial (₹0)" in the hero, "Book Free Trial" on the bar, a chat glyph beside it.
-      expect(find.text('Book Trial (₹0)'), findsOneWidget);
-      expect(find.text('Book Free Trial'), findsOneWidget);
-      await tester.tap(find.text('Book Free Trial'));
+      // As the website: the hero and the bar both ask for free mentoring, a chat glyph beside the bar's.
+      expect(find.descendant(of: find.byType(ProfileHero), matching: find.text('Request Mentoring')), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(ProfileBottomBar), matching: find.text('Request Mentoring')),
+        findsOneWidget,
+      );
+      expect(find.text('Book Free Trial'), findsNothing);
+      await tester.tap(find.descendant(of: find.byType(ProfileBottomBar), matching: find.text('Request Mentoring')));
       await tester.pumpAndSettle();
-      expect(find.text('Discussion Topic'), findsOneWidget);
+      expect(find.text('Ask Srikanth to Mentor You'), findsOneWidget);
     });
 
     testWidgets('the chat glyph on the bar opens the same ask as Send message', (tester) async {
@@ -1026,36 +1146,20 @@ void main() {
       await tester.tap(find.text('Purchase Guide').first);
       await tester.pumpAndSettle();
       expect(urls, ['https://icr.org.in/mentorship/mentors/demo-srikanth']);
-
-      // Apply for Pro Mentorship (paid plan): the website as well.
-      urls.clear();
-      await tester.ensureVisible(find.text('Apply for Pro Mentorship'));
-      await tester.tap(find.text('Apply for Pro Mentorship'));
-      await tester.pumpAndSettle();
-      expect(urls, ['https://icr.org.in/mentorship/mentors/demo-srikanth']);
     });
 
-    testWidgets('the preview link and the row open the sheet; its Plans button opens the plan; its button asks', (
-      tester,
-    ) async {
-      final urls = _launches(tester);
+    testWidgets('the preview link opens the sheet, with no Plans button; its own button asks', (tester) async {
       await pump(tester);
       await tester.tap(find.text('Offerings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Inspect 4-week diagnostic preview'));
       await tester.pumpAndSettle();
       expect(find.text('Curriculum Roadmap'), findsOneWidget);
-      expect(find.text('Plans'), findsOneWidget);
-
-      // Plans: the ongoing plan's own sheet, with its own button.
-      await tester.tap(find.text('Plans'));
-      await tester.pumpAndSettle();
-      expect(find.text('Curriculum Roadmap'), findsNothing);
-      expect(find.text('Pro Mentorship Tier'), findsWidgets);
+      // The ongoing plan the Plans button opened is not offered (11 Dec 2026).
       expect(find.text('Plans'), findsNothing);
-      await tester.tap(find.text('Subscribe'));
+      await tester.tap(find.descendant(of: find.byType(OfferingSheetBar), matching: find.text('Book Trial (₹0)')));
       await tester.pumpAndSettle();
-      expect(urls, ['https://icr.org.in/mentorship/mentors/demo-srikanth']);
+      expect(find.text('Discussion Topic'), findsOneWidget);
     });
 
     testWidgets("the sheet's Book Trial asks for the session", (tester) async {
@@ -1088,8 +1192,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Book Trial (₹0)'));
-      await tester.pumpAndSettle();
+      await _bookTrialFromSheet(tester, '"What\'s going wrong?" Discovery Call');
       expect(find.text('Mobile Number'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField).first, 'I want to move from aerospace into cloud logistics.');
@@ -1116,8 +1219,7 @@ void main() {
       final api = _Api(routes);
       await pumpApi(tester, routes, api: api);
       // The profile says a number is on file, so the form does not ask up front.
-      await tester.tap(find.text('Book Trial (₹0)'));
-      await tester.pumpAndSettle();
+      await _bookTrialFromSheet(tester, 'Discovery Call');
       expect(find.text('Mobile Number'), findsNothing);
 
       await tester.enterText(find.byType(TextField).first, 'I want to move from aerospace into cloud logistics.');
@@ -1149,6 +1251,7 @@ void main() {
       await tester.tap(find.text('Send Message'));
       await tester.pumpAndSettle();
       expect(find.text('Ask Srikanth to Mentor You'), findsOneWidget);
+      expect(find.text('My Message'), findsOneWidget);
       expect(find.text('Mobile Number'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField).first, 'Too short');
@@ -1194,7 +1297,7 @@ void main() {
         expect(hops.events, ['conversation:c9'], reason: 'the thread opens in the app');
         expect(urls, isEmpty);
 
-        // Blocked: the sentence is the API's own.
+        // Blocked: the API's own sentence sits under the buttons, and Send Message waits with it.
         routes = _routes(
           profile: _plainProfile({
             'viewer': {
@@ -1206,8 +1309,10 @@ void main() {
           }),
         );
         await pumpApi(tester, routes);
+        expect(find.text('Srikanth is at capacity right now.'), findsOneWidget);
         await tester.tap(find.text('Send Message'));
-        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(find.text('Ask Srikanth to Mentor You'), findsNothing);
         expect(find.text('Srikanth is at capacity right now.'), findsOneWidget);
 
         // The owner: no message button, and the main button edits their profile.
@@ -1248,11 +1353,13 @@ void main() {
       }
 
       await expectLabel({'canRequest': false, 'mentorshipId': 'ms1'}, 'Open Our Mentorship', hop: 'pairing:ms1');
-      await expectLabel({'canRequest': false, 'pendingRequestId': 'r1'}, 'Request Pending');
-      await expectLabel({'canRequest': false, 'blocker': 'AT_CAPACITY'}, 'At Capacity');
+      await expectLabel({'canRequest': false, 'pendingRequestId': 'r1'}, 'Request Pending', hop: 'myRequests');
+      // AT_CAPACITY is retired: Request Mentoring, greyed, opening nothing.
+      await expectLabel({'canRequest': false, 'blocker': 'AT_CAPACITY'}, 'Request Mentoring');
+      expect(find.text('Ask Srikanth to Mentor You'), findsNothing);
       await expectLabel({'canRequest': false, 'blocker': 'PLAN_LIMIT'}, 'View Plans', opens: '/career/plans');
-      // No mentee profile yet: the goals are written in the app (My mentoring, Goals), not on the website.
-      await expectLabel({'canRequest': false, 'blocker': 'NO_MENTEE_PROFILE'}, 'Set Your Goals First', hop: 'goals');
+      // No mentee profile yet: the goals are written in the app (My Mentoring Sessions, Goals), not on the website.
+      await expectLabel({'canRequest': false, 'blocker': 'NO_MENTEE_PROFILE'}, 'Set My Goals First', hop: 'goals');
     });
 
     testWidgets('a free guide is taken in the app; a refusal is shown, not hidden', (tester) async {
@@ -1282,7 +1389,7 @@ void main() {
       await tester.tap(find.text('Get Guide'));
       await tester.pumpAndSettle();
       expect(api.bodies['POST /mentor-services/free1/checkout'], isEmpty);
-      expect(find.textContaining('Added to your purchases'), findsOneWidget);
+      expect(find.text('Added. Find it in My Mentoring Sessions.'), findsOneWidget);
       expect(urls, isEmpty);
 
       // A paid guide is bought through the checkout API and paid in the app's own payment view, never the website.
@@ -1300,7 +1407,7 @@ void main() {
       await tester.tap(find.text('Get Guide'));
       await tester.pumpAndSettle();
       expect(find.text('You cannot buy your own service.'), findsOneWidget);
-      expect(find.textContaining('Added to your purchases'), findsNothing);
+      expect(find.textContaining('Added. Find it in'), findsNothing);
     });
 
     testWidgets('a programme: Book Now sends the request; asking again goes to the website instead', (tester) async {
@@ -1324,11 +1431,11 @@ void main() {
       await tester.tap(find.text('Book Now').first);
       await tester.pumpAndSettle();
       expect(api.calls.where((c) => c == 'POST /mentor-plans/pl2/request'), hasLength(1));
-      expect(find.textContaining('Request sent. Once Srikanth accepts'), findsOneWidget);
+      expect(find.text('Request sent. Once Srikanth accepts, you pay from My Mentoring Sessions.'), findsOneWidget);
       expect(controller.offerings.firstWhere((o) => o.id == 'pl2').myOpenRequestId, isNotNull);
       expect(find.text('Requested'), findsOneWidget);
 
-      // Requested: the row does not ask a second time, it follows the request up in My mentoring's Purchases.
+      // Requested: the row does not ask a second time, it follows the request up in My Mentoring Sessions.
       await tester.tap(find.text('Requested'));
       await tester.pumpAndSettle();
       expect(api.calls.where((c) => c == 'POST /mentor-plans/pl2/request'), hasLength(1));
@@ -1350,7 +1457,7 @@ void main() {
       await pumpApi(tester, routes, tab: ProfileTab.offerings, api: api);
       await tester.tap(find.text('Book Now').first);
       await tester.pumpAndSettle();
-      expect(find.text('Add Your Mobile Number'), findsOneWidget);
+      expect(find.text('Add My Mobile Number'), findsOneWidget);
       expect(api.calls, isNot(contains('POST /mentor-plans/pl2/request')));
 
       await tester.enterText(find.byType(TextField).first, '+919811111111');
@@ -1423,11 +1530,11 @@ void main() {
     );
 
     test('a mentor who meets in person and remotely is Hybrid; otherwise the modes read as they are', () {
-      expect(mentor(city: 'Hyderabad', modes: const ['Video', 'In Person']).placeLabel, 'Hyderabad (Hybrid)');
-      expect(mentor(city: 'Pune', modes: const ['Phone', 'Video', 'In Person']).placeLabel, 'Pune (Hybrid)');
+      expect(mentor(city: 'Hyderabad', modes: const ['Video Call', 'In Person']).placeLabel, 'Hyderabad (Hybrid)');
+      expect(mentor(city: 'Pune', modes: const ['Phone', 'Video Call', 'In Person']).placeLabel, 'Pune (Hybrid)');
       expect(mentor(city: 'Pune', modes: const ['In Person']).placeLabel, 'Pune (In Person)');
-      expect(mentor(city: 'Pune', modes: const ['Video', 'Phone']).placeLabel, 'Pune (Video / Phone)');
-      expect(mentor(modes: const ['Video']).placeLabel, 'Video');
+      expect(mentor(city: 'Pune', modes: const ['Video Call', 'Phone']).placeLabel, 'Pune (Video Call / Phone)');
+      expect(mentor(modes: const ['Video Call']).placeLabel, 'Video Call');
       expect(mentor(city: 'Pune').placeLabel, 'Pune');
       expect(mentor().placeLabel, isNull);
     });
@@ -1523,12 +1630,19 @@ void main() {
       final routes = _routes()
         ..['GET /mentor-plans/subscriptions/mine'] = ((_) => [
           {'id': 'sub1', 'planId': 'pl2', 'status': 'PENDING_MENTOR'},
-          {'id': 'sub0', 'planId': 'pl1', 'status': 'CANCELLED'},
         ]);
       final repo = ApiMentorProfileRepository(api: _client(_Api(routes)));
       final rows = {for (final o in await repo.offerings(await repo.profile('m1'))) o.id: o};
       expect(rows['pl2']!.myOpenRequestId, 'sub1');
-      expect(rows['pl1']!.myOpenRequestId, isNull);
+
+      // A cancelled one is not open.
+      final cancelled = _routes()
+        ..['GET /mentor-plans/subscriptions/mine'] = ((_) => [
+          {'id': 'sub0', 'planId': 'pl2', 'status': 'CANCELLED'},
+        ]);
+      final again = ApiMentorProfileRepository(api: _client(_Api(cancelled)));
+      final rows0 = {for (final o in await again.offerings(await again.profile('m1'))) o.id: o};
+      expect(rows0['pl2']!.myOpenRequestId, isNull);
     });
   });
 
@@ -1546,12 +1660,12 @@ void main() {
         'status': 'PENDING_MENTOR',
       });
 
-    test('the terms are one row, shortest first, and the plan card is the ongoing plan', () async {
+    test('the terms are one row, shortest first, and the ongoing plan is not offered', () async {
       final repo = ApiMentorProfileRepository(api: _client(_Api(termRoutes())));
       final c = MentorProfileController(repository: repo, mentorId: 'm1');
       await c.load();
       expect(c.rows.map((o) => o.id), ['p1m', 's1', 's2', 's3', 'group-g1']);
-      expect(c.featuredPlan?.id, 'pro');
+      expect(c.offerings.map((o) => o.id), isNot(contains('pro')));
       final terms = c.variantsOf(c.offerings.firstWhere((o) => o.id == 'p6m'));
       expect(terms.map((o) => o.id), ['p1m', 'p3m', 'p6m']);
       expect(terms.map((o) => o.termMonths), [1, 3, 6]);
@@ -1599,8 +1713,11 @@ void main() {
       expect(inBar('Trial: ₹0'), findsOneWidget);
       expect(find.text('Week 1: Diagnose'), findsOneWidget);
       expect(find.text('Month 1'), findsOneWidget);
-      expect(inBar('Starts at '), findsOneWidget);
-      expect(inBar('₹12,500'), findsOneWidget);
+      // Its own price: the ongoing plan's "Starts at" went with the plan (11 Dec 2026).
+      expect(inBar('Price '), findsOneWidget);
+      expect(inBar('Free'), findsOneWidget);
+      expect(inBar('Starts at '), findsNothing);
+      expect(inBar('₹12,500'), findsNothing);
 
       await tester.tap(find.text('3 Months'));
       await tester.pumpAndSettle();

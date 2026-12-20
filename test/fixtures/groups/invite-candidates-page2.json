@@ -1,0 +1,242 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/invite-candidates?page=2&limit=20",
+    "viewer": "buyer@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:18:08.779Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmvtc9j9t03hqmyysqs3wmsib",
+        "profileSlug": null,
+        "firstName": "Applicant",
+        "lastName": "Tester",
+        "avatarUrl": null,
+        "headline": null,
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvuvt6c600afmy7ojclt3vlh",
+        "profileSlug": null,
+        "firstName": "Applicant",
+        "lastName": "Tester",
+        "avatarUrl": null,
+        "headline": null,
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvar8d750015mymkh3kcg6wg",
+        "profileSlug": "arjun-bhatt",
+        "firstName": "Arjun",
+        "lastName": "Bhatt",
+        "avatarUrl": "/uploads/seed-avatar-male-07.jpg",
+        "headline": "Capital projects — fit-outs, commissioning and close-out",
+        "company": "Mumbai Facility 100",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "dsgn-mentoring-u-arjun",
+        "profileSlug": null,
+        "firstName": "Arjun",
+        "lastName": "Mehta",
+        "avatarUrl": "/uploads/design-mentoring-face-male-06.jpg",
+        "headline": null,
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmuy2t1lw00fimy1kpeuqchfx",
+        "profileSlug": null,
+        "firstName": "Arjun",
+        "lastName": "Menon",
+        "avatarUrl": "/uploads/seed-avatar-male-02.jpg",
+        "headline": null,
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvf654ny00homyv008dfl39p",
+        "profileSlug": "arjun-menon",
+        "firstName": "Arjun",
+        "lastName": "Menon",
+        "avatarUrl": "/uploads/seed-avatar-male-03.jpg",
+        "headline": null,
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvkdmw45000bmyfgewzfbvi5",
+        "profileSlug": null,
+        "firstName": "Arjun",
+        "lastName": "Pillai",
+        "avatarUrl": null,
+        "headline": null,
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmuwohi7u000pmyas3xd8qgmf",
+        "profileSlug": "arun-supportagent",
+        "firstName": "Arun",
+        "lastName": "SupportAgent",
+        "avatarUrl": null,
+        "headline": null,
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "dsgn-mentorship-u-arvind-pillai",
+        "profileSlug": null,
+        "firstName": "Arvind",
+        "lastName": "Pillai",
+        "avatarUrl": "/uploads/design-mentorship-face-male-06.jpg",
+        "headline": "Managing Director, Integrated FM @ JLL",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "design-home-user-arvind",
+        "profileSlug": null,
+        "firstName": "Arvind",
+        "lastName": "Swamy",
+        "avatarUrl": "/uploads/design-home-avatar_arvind.jpg",
+        "headline": "VP Sustainability at Brookfield Properties",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "design-career-u-asha",
+        "profileSlug": null,
+        "firstName": "Asha",
+        "lastName": "Verma",
+        "avatarUrl": null,
+        "headline": "Facilities Coordinator",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "design-rfq-u-bluedot",
+        "profileSlug": null,
+        "firstName": "Bela",
+        "lastName": "Dot",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "Bluepeak Security",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmupai6id01ehmyzc9q8b4d7c",
+        "profileSlug": "bharat-buyer",
+        "firstName": "Bharat",
+        "lastName": "Buyer",
+        "avatarUrl": "/uploads/066be03694f7de86d61ce48a.jpg",
+        "headline": "Lead Operations Manager at TechCorp",
+        "company": "TechCorp",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "dsgn-mentorship-u-bhavna-trivedi",
+        "profileSlug": "bhavna-trivedi",
+        "firstName": "Bhavna",
+        "lastName": "Trivedi",
+        "avatarUrl": "/uploads/design-mentorship-face-female-23.jpg",
+        "headline": "Director, Asset Services @ Colliers",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "design-rfq-u-sunrise",
+        "profileSlug": "bhavya-buyer",
+        "firstName": "Bhavya",
+        "lastName": "Buyer",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "Sunrise Facilities Pvt Ltd",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "design-career-u-bilal",
+        "profileSlug": "bilal-khan",
+        "firstName": "Bilal",
+        "lastName": "Khan",
+        "avatarUrl": null,
+        "headline": "Helpdesk Lead",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvkf54zg0010myp0a9x28m5b",
+        "profileSlug": null,
+        "firstName": "Charles",
+        "lastName": "Selasie Tuffour",
+        "avatarUrl": null,
+        "headline": "Facilities Manager",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmuwohh48000cmyas7c9xsqb9",
+        "profileSlug": "chetan-companyadmin",
+        "firstName": "Chetan",
+        "lastName": "CompanyAdmin",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "E2E Test Vendor Co",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmupai6v601lqmyzcvh2e9vn7",
+        "profileSlug": "chitra-admin",
+        "firstName": "Chitra",
+        "lastName": "Admin",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "Bengaluru Care 101",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "design-career-u-chitra",
+        "profileSlug": null,
+        "firstName": "Chitra",
+        "lastName": "Nair",
+        "avatarUrl": null,
+        "headline": "Site Supervisor",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      }
+    ],
+    "meta": {
+      "page": 2,
+      "limit": 20,
+      "total": 335,
+      "totalPages": 17,
+      "hasNext": true,
+      "hasPrev": true
+    }
+  }
+}

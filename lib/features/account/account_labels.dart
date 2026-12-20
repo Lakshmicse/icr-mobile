@@ -233,3 +233,115 @@ const maxSkillLength = 80;
 const maxLanguages = 8;
 const maxLanguageLength = 40;
 const maxAboutLength = 2000;
+
+// --- job preferences and the diversity declaration (P07) -------------------------------------------------------
+//
+// P07's own copies of the shared tables (`NEXT_ROLE_STATUS_LABELS`, `WORK_MODE_LABELS`, `SHIFT_PREFERENCE_LABELS`,
+// `NOTICE_PERIOD_LABELS`, `JOB_FUNCTIONS`, `GENDER_LABELS`, `JOB_DIVERSITY_CATEGORY_LABELS`): the talent search and
+// the apply sheet hold theirs, and the words match them.
+
+/// How "Ready for my next role" reads on the card and the header's chip (`NEXT_ROLE_STATUS_LABELS`).
+const nextRoleStatusLabels = <String, String>{
+  'READY_NOW': 'Ready to start now',
+  'OPEN_TO_OFFERS': 'Open to the right offer',
+};
+
+/// The sheet's "Are You Looking?" choices, 'OFF' being not looking.
+const nextRoleStatusOptions = <(String, String)>[
+  ('OFF', 'Not Looking Right Now'),
+  ('READY_NOW', 'Ready to Start Now'),
+  ('OPEN_TO_OFFERS', 'Open to the Right Offer'),
+];
+
+/// The sheet's "Who Can See It?" choices, with their hints.
+const nextRoleVisibilityLabels = <String, (String, String)>{
+  'RECRUITERS': ('Recruiters Only', 'Companies hiring on ICR see it in talent search, never your current company.'),
+  'EVERYONE': (
+    'Everyone',
+    'A green NEXT ROLE ring on your photo and a line on your public profile. Anyone can see it, your current '
+        'company included.',
+  ),
+};
+
+/// Who sees the status, on the card's line.
+const nextRoleSeenBy = <String, String>{'RECRUITERS': 'Seen by recruiters only', 'EVERYONE': 'Seen by everyone'};
+
+/// `WORK_MODE_LABELS`.
+const workModeLabels = <String, String>{'ONSITE': 'On-Site', 'REMOTE': 'Remote', 'HYBRID': 'Hybrid'};
+
+/// `SHIFT_PREFERENCE_LABELS`.
+const shiftLabels = <String, String>{
+  'DAY': 'Day Shift',
+  'NIGHT': 'Night Shift',
+  'ROTATIONAL': 'Rotational Shifts',
+  'FLEXIBLE': 'Flexible Shifts',
+};
+
+/// `NOTICE_PERIOD_LABELS`: when they can start, by notice period in days. Title Case, as every choice in the app's
+/// lists is (the website writes "Within 15 days"), so the Availability list reads in one case with its "No
+/// Preference" and "Serving Notice".
+const noticePeriodLabels = <int, String>{
+  0: 'Immediately',
+  15: 'Within 15 Days',
+  30: 'Within 30 Days',
+  60: 'Within 60 Days',
+  90: 'Within 90 Days',
+};
+
+/// `JOB_FUNCTIONS`, the seed list the website falls back to while Master Data is unread.
+const jobFunctions = <(String, String)>[
+  ('FACILITIES_OPS', 'Facilities operations'),
+  ('HARD_SERVICES', 'Hard services / engineering'),
+  ('SOFT_SERVICES', 'Soft services'),
+  ('PROJECT_MGMT', 'Project & fit-out management'),
+  ('TRANSACTIONS', 'Transactions & leasing'),
+  ('PORTFOLIO_ASSET', 'Portfolio & asset management'),
+  ('WORKPLACE_EXP', 'Workplace experience'),
+  ('HSE_COMPLIANCE', 'Health, safety & compliance'),
+  ('ENERGY_SUSTAIN', 'Energy & sustainability'),
+  ('PROCUREMENT', 'Procurement & vendor management'),
+  ('FINANCE_LEASE_ADMIN', 'Finance & lease administration'),
+  ('TECH_SYSTEMS', 'Technology & building systems'),
+  ('SECURITY', 'Security'),
+  ('HR_ADMIN', 'People & administration'),
+  ('SALES_BD', 'Sales & business development'),
+];
+
+/// `GENDER_LABELS`, in the website's order.
+const genderLabels = <String, String>{
+  'WOMAN': 'Female',
+  'MAN': 'Male',
+  'NON_BINARY': 'Non-Binary',
+  'PREFER_NOT_TO_SAY': 'Prefer Not to Say',
+};
+
+/// The choice that clears the gender.
+const genderNotStated = 'Not Stated';
+
+/// `JOB_DIVERSITY_CATEGORY_LABELS`, in the website's order.
+const diversityGroupLabels = <String, String>{
+  'WOMEN': 'Women',
+  'WOMEN_RETURNING': 'Women Returning to Work',
+  'EX_DEFENCE': 'Ex-Defence Personnel',
+  'DIFFERENTLY_ABLED': 'Persons with Disabilities',
+  'LGBTQ': 'LGBTQ+',
+};
+
+/// Rupees with Indian grouping, as the website's `formatNumber` prints them in English: 1200000 → "12,00,000".
+String rupees(int amount) {
+  final negative = amount < 0;
+  final digits = amount.abs().toString();
+  if (digits.length <= 3) return '${negative ? '-' : ''}$digits';
+  final last3 = digits.substring(digits.length - 3);
+  var rest = digits.substring(0, digits.length - 3);
+  final groups = <String>[];
+  while (rest.length > 2) {
+    groups.insert(0, rest.substring(rest.length - 2));
+    rest = rest.substring(0, rest.length - 2);
+  }
+  if (rest.isNotEmpty) groups.insert(0, rest);
+  return '${negative ? '-' : ''}${groups.join(',')},$last3';
+}
+
+/// Whole numbers with Indian grouping (the analytics figures).
+String groupedNumber(int n) => rupees(n);

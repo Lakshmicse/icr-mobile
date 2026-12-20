@@ -27,6 +27,7 @@ import 'package:icr_mobile/features/marketplace/marketplace_models.dart';
 import 'package:icr_mobile/features/marketplace/quote_controller.dart';
 import 'package:icr_mobile/features/marketplace/quote_models.dart';
 import 'package:icr_mobile/features/marketplace/supplier_controller.dart';
+import 'package:icr_mobile/features/work_email/api_work_email_repository.dart';
 
 import 'live.dart';
 
@@ -348,7 +349,7 @@ void main() {
       );
     });
 
-    liveTest('the tabs read what they show: services, products, compliances', () async {
+    liveTest('the tabs read what they show: services and products', () async {
       final repo = await repoFor();
       final market = MarketplaceController(repo);
       addTearDown(market.dispose);
@@ -379,17 +380,7 @@ void main() {
         {'Housekeeping', 'HVAC', 'Pest Management'},
       );
       expect(c.products.value, isEmpty);
-
-      await c.select(SupplierTab.proofs);
-      final rows = c.compliances.value!;
-      expect(rows.map((r) => r.title), [
-        'DGCA Commercial Drone License',
-        'ISO 9001:2015 Quality Management',
-        'ISO 45001 Occupational Safety',
-        'Escrow & Trade Assurance Policy',
-      ]);
-      expect(rows.map((r) => r.status), ['Active', 'Certified', 'Certified', 'Insured']);
-      expect(rows.first.detail, 'Reg: #DGCA-KA-2024-UAV-781');
+      // The company page has no Compliances tab (the website's has none since Oct 2026).
     });
 
     liveTest('a supplier\'s products: price, stock and terms as the supplier states them', () async {
@@ -526,9 +517,15 @@ void main() {
     });
 
     liveTest('the form\'s controller sends through the API and reports the requirement', () async {
-      final repo = ApiMarketplaceRepository(api: await liveClient(marketBuyer));
+      final api = await liveClient(marketBuyer);
+      final repo = ApiMarketplaceRepository(api: api);
       final supplier = await repo.supplier(sandbox);
-      final controller = QuoteController(repository: repo, supplier: supplier);
+      // Who to call is filled in from the account.
+      final controller = QuoteController(
+        repository: repo,
+        supplier: supplier,
+        workEmail: ApiWorkEmailRepository(api: api),
+      );
       addTearDown(controller.dispose);
       await controller.load();
       expect(controller.needsPhone, isFalse);
@@ -542,7 +539,8 @@ void main() {
     liveTest(
       'a buyer with no number on file is asked for one: refused without it, saved to the profile with it',
       () async {
-        final repo = ApiMarketplaceRepository(api: await liveClient(marketNoPhone));
+        final api = await liveClient(marketNoPhone);
+        final repo = ApiMarketplaceRepository(api: api);
         if (await repo.hasPhone()) {
           // A run saves his number to his profile and the API has no way to take it off: the seed does.
           markTestSkipped('his number is on file from an earlier run; run tool/seed/marketplace.ts to take it off');
@@ -562,10 +560,17 @@ void main() {
           ),
         );
 
-        // The form asks for it up front, refuses a short one itself, and sends a good one.
-        final controller = QuoteController(repository: repo, supplier: supplier);
+        // The product form asks for it up front, refuses a short one itself, and sends a good one (the card asks a
+        // contact number of everyone instead, and the API does not save that one).
+        final controller = QuoteController(
+          repository: repo,
+          supplier: supplier,
+          workEmail: ApiWorkEmailRepository(api: api),
+          itemShape: true,
+        );
         addTearDown(controller.dispose);
         await controller.load();
+        controller.title.text = 'Live test: a quote with the phone saved';
         expect(controller.needsPhone, isTrue);
         expect(await controller.submit(), isFalse);
         expect(controller.phoneProblem, startsWith('Add a mobile number'));
@@ -581,15 +586,26 @@ void main() {
     );
 
     liveTest('a member who is not a company\'s buyer is refused, and the form says what to do', () async {
-      final repo = ApiMarketplaceRepository(api: await liveClient(pooja));
+      final api = await liveClient(pooja);
+      final repo = ApiMarketplaceRepository(api: api);
       final supplier = await repo.supplier(sandbox);
-      final controller = QuoteController(repository: repo, supplier: supplier);
+      final controller = QuoteController(
+        repository: repo,
+        supplier: supplier,
+        workEmail: ApiWorkEmailRepository(api: api),
+      );
       addTearDown(controller.dispose);
       await controller.load();
       controller.notes.text = 'Live test, expected to be refused.';
       expect(await controller.submit(), isFalse);
       expect(controller.sent, isNull);
-      expect(controller.error, isNotEmpty);
+      if (controller.viewer == QuoteViewer.ineligible) {
+        expect(controller.error, quoteIneligibleNote);
+      } else {
+        // Acting for no company: the company and a proven work email are asked before the API is.
+        expect(controller.needsWorkEmail, isTrue);
+        expect(controller.companyProblem ?? controller.emailProblem, isNotNull);
+      }
       expect(controller.notes.text, 'Live test, expected to be refused.', reason: 'what was typed stays');
     });
   });

@@ -1,0 +1,76 @@
+{
+  "relations": {
+    "cmupai6da01efmyzc5m6y03hx": {
+      "state": "NONE",
+      "degree": null,
+      "mutualCount": 0,
+      "mutuals": [],
+      "invitationId": null,
+      "connections": 0
+    },
+    "cmuwohhe7000gmyasu76joi1p": {
+      "state": "SELF",
+      "degree": null,
+      "mutualCount": 0,
+      "mutuals": [],
+      "invitationId": null,
+      "connections": 2
+    },
+    "cmupai6id01ehmyzc9q8b4d7c": {
+      "state": "CONNECTED",
+      "degree": 1,
+      "mutualCount": 0,
+      "mutuals": [],
+      "invitationId": null,
+      "connections": 1
+    },
+    "cmvar8d64000vmymk0l4qsyop": {
+      "state": "NONE",
+      "degree": null,
+      "mutualCount": 0,
+      "mutuals": [],
+      "invitationId": null,
+      "connections": 0
+    },
+    "cmuwohhr2000kmyasfd7mdiss": {
+      "state": "INVITED_ME",
+      "degree": null,
+      "mutualCount": 0,
+      "mutuals": [],
+      "invitationId": "cmwvrfvj000almyf0g23rwi6y",
+      "connections": 0
+    },
+    "cmuwohhij000hmyas5lcsccm4": {
+      "state": "CONNECTED",
+      "degree": 1,
+      "mutualCount": 0,
+      "mutuals": [],
+      "invitationId": null,
+      "connections": 1
+    },
+    "design-home-user-david": {
+      "state": "NONE",
+      "degree": null,
+      "mutualCount": 0,
+      "mutuals": [],
+      "invitationId": null,
+      "connections": 0
+    },
+    "cmuwohhms000imyasn604jbhh": {
+      "state": "NONE",
+      "degree": null,
+      "mutualCount": 0,
+      "mutuals": [],
+      "invitationId": null,
+      "connections": 0
+    },
+    "cmvar8dec002rmymk531fummg": {
+      "state": "NONE",
+      "degree": null,
+      "mutualCount": 0,
+      "mutuals": [],
+      "invitationId": null,
+      "connections": 0
+    }
+  }
+}

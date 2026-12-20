@@ -10,6 +10,7 @@ import '../../core/util/join_window.dart';
 import '../../core/util/links.dart';
 import 'group_session_controller.dart';
 import 'mentoring_clock.dart';
+import 'series_status.dart';
 import 'mentoring_format.dart';
 import 'mentoring_links.dart';
 import 'mentoring_models.dart';
@@ -152,6 +153,7 @@ class _GroupSessionsScreenState extends State<GroupSessionsScreen> {
         final loading = first.loading && !first.loaded;
         final failed = !first.loaded ? first.error : null;
         final items = _c.items;
+        final filtered = _c.search.trim().isNotEmpty || _c.mode != null || _c.availableOnly;
         return MentoringPage(
           title: 'Group Sessions',
           onBack: widget.onBack,
@@ -159,7 +161,7 @@ class _GroupSessionsScreenState extends State<GroupSessionsScreen> {
           body: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: Column(
                   children: [
                     SegmentTabs(
@@ -188,35 +190,37 @@ class _GroupSessionsScreenState extends State<GroupSessionsScreen> {
                               ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final MapEntry(key: key, value: label) in {
-                            'VIDEO': 'Video',
-                            'PHONE': 'Phone',
-                            'IN_PERSON': 'In Person',
-                          }.entries)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: FilterChip(
-                                key: ValueKey('mode-$key'),
-                                label: Text(label),
-                                selected: _c.mode == key,
-                                onSelected: (on) => on ? _c.apply(mode: key) : _c.apply(clearMode: true),
-                              ),
-                            ),
-                          FilterChip(
-                            key: const ValueKey('seats-free'),
-                            label: const Text('Seats Available'),
-                            selected: _c.availableOnly,
-                            onSelected: (on) => _c.apply(availableOnly: on),
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
+                ),
+              ),
+              // The chips scroll from one edge of the phone to the other with the page's 16 dp inside the row, as
+              // Find Mentors' do: a chip that does not fit is cut at the phone's edge, never at the page's margin.
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      // Each in the words the cards below use (`modeLabel`, the website's "Video call").
+                      for (final key in const ['VIDEO', 'PHONE', 'IN_PERSON'])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: FilterChip(
+                            key: ValueKey('mode-$key'),
+                            label: Text(modeLabel(key)),
+                            selected: _c.mode == key,
+                            onSelected: (on) => on ? _c.apply(mode: key) : _c.apply(clearMode: true),
+                          ),
+                        ),
+                      FilterChip(
+                        key: const ValueKey('seats-free'),
+                        label: const Text('Seats Available'),
+                        selected: _c.availableOnly,
+                        onSelected: (on) => _c.apply(availableOnly: on),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               Expanded(
@@ -228,13 +232,21 @@ class _GroupSessionsScreenState extends State<GroupSessionsScreen> {
                   children: loading || failed != null
                       ? const []
                       : [
+                          // With no filter on, nothing is open at all: the website's words. A filter may be why.
                           if (items.isEmpty)
                             EmptyNote(
                               icon: LucideIcons.users,
-                              title: _c.registeredOnly ? 'No Seats Held' : 'No Matching Sessions',
+                              title: _c.registeredOnly
+                                  ? 'No Seats Held'
+                                  : filtered
+                                  ? 'No Matching Sessions'
+                                  : 'Nothing Scheduled Right Now',
                               body: _c.registeredOnly
                                   ? 'Reserve a seat at an open session and it will appear here.'
-                                  : 'Try another filter, or check again later. Hosts add sessions regularly.',
+                                  : filtered
+                                  ? 'Try another filter, or check again later. Hosts add sessions regularly.'
+                                  : 'Mentors announce group sessions as they schedule them. Check back later, or ask a '
+                                        'mentor directly.',
                             ),
                           for (final s in items) GroupSessionCard(session: s, onTap: () => _open(s)),
                           if (_c.hasNext)
@@ -294,8 +306,8 @@ class GroupSessionCard extends StatelessWidget {
                   s.myStatus == 'WAITLISTED' ? 'Waitlisted' : (s.myStatus == 'ATTENDED' ? 'Attended' : 'Seat Held'),
                   tone: s.myStatus == 'WAITLISTED' ? PillTone.amber : PillTone.mint,
                 )
-              else if (s.status != 'SCHEDULED')
-                StatusPill(_statusLabel(s.status), tone: PillTone.grey),
+              else if (_seriesStateOf(s) case final state when state != SeriesState.open)
+                StatusPill(state.label, tone: state.tone),
             ],
           ),
           MetaLine(icon: LucideIcons.calendarClock, text: whenSeries(s)),
@@ -312,8 +324,16 @@ class GroupSessionCard extends StatelessWidget {
   }
 }
 
+/// Where a series stands for the member (`seriesState`): In Progress once a day has begun, Completed when all are done.
+SeriesState _seriesStateOf(GroupSession s) => seriesState(s.status, [
+  if (s.occurrences.isEmpty)
+    (at: s.scheduledAt, status: s.status)
+  else
+    for (final o in s.occurrences) (at: o.scheduledAt, status: o.status),
+], mentoringNow());
+
 String _statusLabel(String s) => switch (s) {
-  'COMPLETED' => 'Held',
+  'COMPLETED' => completedWord,
   'CANCELLED' => 'Cancelled',
   'DRAFT' => 'Draft',
   _ => 'Open',
@@ -429,8 +449,8 @@ class _GroupSessionScreenState extends State<GroupSessionScreen> {
       Row(
         children: [
           Expanded(child: Text(s.title, style: MentoringText.hero)),
-          if (s.status != 'SCHEDULED')
-            StatusPill(_statusLabel(s.status), tone: s.status == 'CANCELLED' ? PillTone.red : PillTone.grey),
+          if (_seriesStateOf(s) case final state when state != SeriesState.open)
+            StatusPill(state.label, tone: state == SeriesState.cancelled ? PillTone.red : state.tone),
         ],
       ),
       const SizedBox(height: 10),
@@ -539,11 +559,11 @@ class _GroupSessionScreenState extends State<GroupSessionScreen> {
   List<Widget> _seatPanel(BuildContext context, GroupSession s, Uri? link) {
     if (s.isHost) {
       return [
-        const SectionTitle(title: 'Your Seat', top: 16),
-        const Callout(tone: PillTone.blue, text: 'You host this session. Manage it from the mentor desk.'),
+        const SectionTitle(title: 'My Seat', top: 16),
+        const Callout(tone: PillTone.blue, text: 'You host this session. Manage it from My Mentoring.'),
       ];
     }
-    final out = <Widget>[const SectionTitle(title: 'Your Seat', top: 16)];
+    final out = <Widget>[const SectionTitle(title: 'My Seat', top: 16)];
     if (s.holdsSeat && s.myStatus != 'WAITLISTED') {
       out.add(
         Callout(
@@ -691,7 +711,7 @@ class _GroupSessionScreenState extends State<GroupSessionScreen> {
     final f = _c.feedback;
     final reviewed = s.paid ? s.myPurchaseHasReview : f != null;
     return [
-      const SectionTitle(title: 'Your Rating', top: 16),
+      const SectionTitle(title: 'My Rating', top: 16),
       if (reviewed)
         MentoringCard(
           key: const ValueKey('my-group-rating'),
@@ -795,7 +815,7 @@ class _SeatFormState extends State<_SeatForm> {
     final q = widget.controller.seatQuote!;
     final onSite = q.chargedPaisa > 0 && _live == true;
     return MentoringForm(
-      title: 'Reserve Your Seat',
+      title: 'Reserve My Seat',
       subtitle: s.title,
       submitLabel: q.chargedPaisa == 0 ? 'Reserve a Seat' : 'Pay ${inr(q.chargedPaisa)}',
       busy: _busy,

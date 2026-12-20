@@ -1,0 +1,483 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/network/suggestions?limit=24&page=1",
+    "viewer": "vendor",
+    "viewerId": "cmuwohhe7000gmyasu76joi1p",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:32Z",
+    "ms": 201,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "117",
+      "X-RateLimit-Reset": "40",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"2244-HTDdNoJ6oxboGr97E4varuK5C78\""
+    },
+    "state": "Page 1 of 24, as the website asks: COMPANY, MUTUAL and GROUP reasons; the MUTUAL card names its first shared connection",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": [
+    {
+      "id": "cmuwohiby000rmyaswygfl99c",
+      "profileSlug": "farah-founder",
+      "firstName": "Farah",
+      "lastName": "Founder",
+      "avatarUrl": null,
+      "headline": null,
+      "company": "E2E Test Vendor Co",
+      "coverImage": null,
+      "nextRole": false,
+      "score": 31,
+      "reason": {
+        "signal": "COMPANY",
+        "name": "E2E Test Vendor Co"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmuy2p1e9005ymy1k7tlg9ytp",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P01",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 31,
+      "reason": {
+        "signal": "COMPANY",
+        "name": "E2E Test Vendor Co"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmuy2r2240087my1ki4puub3m",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P02",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 31,
+      "reason": {
+        "signal": "COMPANY",
+        "name": "E2E Test Vendor Co"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmuwohhms000imyasn604jbhh",
+      "profileSlug": "pooja-professional",
+      "firstName": "Pooja",
+      "lastName": "Professional",
+      "avatarUrl": "/uploads/design-persona-me.jpg",
+      "headline": null,
+      "company": null,
+      "coverImage": "/uploads/1f374a7c2fda594eea30f134.jpg",
+      "nextRole": false,
+      "score": 23,
+      "reason": {
+        "signal": "MUTUAL",
+        "count": 1
+      },
+      "mutualCount": 1,
+      "mutuals": [
+        {
+          "id": "cmupai6id01ehmyzc9q8b4d7c",
+          "profileSlug": "bharat-buyer",
+          "firstName": "Bharat",
+          "lastName": "Buyer",
+          "avatarUrl": "/uploads/066be03694f7de86d61ce48a.jpg",
+          "headline": "Lead Operations Manager at TechCorp",
+          "company": "TechCorp",
+          "coverImage": "/uploads/design-home-cover_town.jpg",
+          "nextRole": false
+        }
+      ]
+    },
+    {
+      "id": "cmuy2rt4s00aymy1k9kslkzdh",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P03",
+      "avatarUrl": null,
+      "headline": "Facility Executive",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 21,
+      "reason": {
+        "signal": "COMPANY",
+        "name": "E2E Test Vendor Co"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmuwohhza000nmyasab0ncr2o",
+      "profileSlug": "gita-guest",
+      "firstName": "Gita",
+      "lastName": "Guest",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "ICR Chennai Chapter"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmuwohi7u000pmyas3xd8qgmf",
+      "profileSlug": "arun-supportagent",
+      "firstName": "Arun",
+      "lastName": "SupportAgent",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "ICR Chennai Chapter"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmuwohi3p000omyasil85e2q7",
+      "profileSlug": "nadia-contentadmin",
+      "firstName": "Nadia",
+      "lastName": "ContentAdmin",
+      "avatarUrl": "/uploads/seed-avatar-female-06.jpg",
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "ICR Chennai Chapter"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmuwohgyr000amyasksjoih2t",
+      "profileSlug": "sana-admin",
+      "firstName": "Sana",
+      "lastName": "Admin",
+      "avatarUrl": null,
+      "headline": "Platform admin",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "ICR Delhi NCR Chapter",
+        "imageUrl": "/uploads/design-chapters-cover-delhi-ncr.jpg"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmupai6da01efmyzc5m6y03hx",
+      "profileSlug": "super-admin",
+      "firstName": "Super",
+      "lastName": "Admin",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmupai6t501lomyzclbfgevs5",
+      "profileSlug": "member-p04",
+      "firstName": "Member",
+      "lastName": "P04",
+      "avatarUrl": "/uploads/member-p04-avatar.jpg",
+      "headline": null,
+      "company": "Bengaluru Care 101",
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmvar8dcp002fmymk66txo2dm",
+      "profileSlug": "member-p05",
+      "firstName": "Member",
+      "lastName": "P05",
+      "avatarUrl": "/uploads/member-p05-avatar.jpg",
+      "headline": null,
+      "company": "Mumbai Facility 100",
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmvar8chn0001mymk9px32tes",
+      "profileSlug": "member-p06",
+      "firstName": "Member",
+      "lastName": "P06",
+      "avatarUrl": "/uploads/member-p06-avatar.jpg",
+      "headline": "Campus FM leader — GCC operations, soft services and SLA design",
+      "company": "Mumbai Facility 100",
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmvf7n914001emyask58wzipm",
+      "profileSlug": "member-p07",
+      "firstName": "Member",
+      "lastName": "P07",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmvf64mlz00g7myv0ul9sg9xo",
+      "profileSlug": "member-p08",
+      "firstName": "Member",
+      "lastName": "P08",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmvf5z81a006mmyv0fjhpuuiv",
+      "profileSlug": "member-p09",
+      "firstName": "Member",
+      "lastName": "P09",
+      "avatarUrl": null,
+      "headline": null,
+      "company": "Starts Selling 1792408896640",
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmvf5evyz0042mytc1qqg65bg",
+      "profileSlug": "member-p10",
+      "firstName": "Member",
+      "lastName": "P10",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmvf4ogo90007mytcilxlygua",
+      "profileSlug": "member-p11",
+      "firstName": "Member",
+      "lastName": "P11",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmvf4bzwq009cmyz4igat5urj",
+      "profileSlug": "member-p12",
+      "firstName": "Member",
+      "lastName": "P12",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmvf4bcay008ymyz4qh5dg6ak",
+      "profileSlug": "member-p13",
+      "firstName": "Member",
+      "lastName": "P13",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmvf4agau008mmyz4vmholjqc",
+      "profileSlug": "member-p14",
+      "firstName": "Member",
+      "lastName": "P14",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmvf49gay0087myz4hz9f60yt",
+      "profileSlug": "member-p15",
+      "firstName": "Member",
+      "lastName": "P15",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmv930wmb005dmylcmyll2x6p",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P16",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmv7oljg9000fmypwgsyfk3a4",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P17",
+      "avatarUrl": "/uploads/member-p17-avatar.jpg",
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 11,
+      "reason": {
+        "signal": "GROUP",
+        "name": "Corporate & Commercial Real Estate Council",
+        "imageUrl": "/uploads/design-councils-photo_real_estate.png"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    }
+  ]
+}

@@ -16,8 +16,6 @@ import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/features/mentorship_my/mentoring_clock.dart';
 import 'package:icr_mobile/features/mentorship_my/mentoring_links.dart';
 import 'package:icr_mobile/features/mentorship_my/mentoring_repository.dart';
-import 'package:icr_mobile/features/mentorship_my/my_mentoring_controller.dart';
-import 'package:icr_mobile/features/mentorship_my/my_mentoring_screen.dart';
 import 'package:icr_mobile/features/mentorship_my/pairing_forms.dart' show SharePicker, pickShareFile;
 import 'package:icr_mobile/features/mentorship_my/pairing_screen.dart';
 
@@ -379,6 +377,10 @@ MentoringRepository repoOf(FakeApi api) => MentoringRepository(api: api.client()
 class LinkRecorder {
   final opened = <String>[];
   final sites = <String>[];
+
+  /// Payment pages of the website (`openPayment`, the phone's browser by default), kept apart from [sites]: inside My
+  /// Mentoring, `openSite` would switch the page's tab instead of paying (T9, 11 Dec 2026).
+  final payments = <String>[];
   final shared = <String>[];
 
   MentorshipLinks get links => MentorshipLinks(
@@ -387,22 +389,9 @@ class LinkRecorder {
     openNotifications: (context) => opened.add('bell'),
     openConversation: (context, id) async => opened.add('conversation:$id'),
     openSite: (context, path) async => sites.add(path),
-    openPayment: (context, path) async => sites.add(path),
+    openPayment: (context, path) async => payments.add(path),
     shareFile: (context, name, bytes) async => shared.add('$name:${bytes.length}'),
   );
-}
-
-Future<(FakeApi, LinkRecorder)> pumpMyMentoring(
-  WidgetTester tester,
-  Map<String, Reply> routes, {
-  MyTab tab = MyTab.mentoring,
-  double height = 2200,
-}) async {
-  phone(tester, height: height);
-  final api = FakeApi(routes);
-  final rec = LinkRecorder();
-  await pumpApp(tester, MyMentoringScreen(repository: repoOf(api), initialTab: tab, links: rec.links));
-  return (api, rec);
 }
 
 Future<(FakeApi, LinkRecorder)> pumpPairingScreen(

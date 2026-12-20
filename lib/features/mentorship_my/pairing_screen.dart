@@ -121,7 +121,7 @@ class _PairingScreenState extends State<PairingScreen> {
       builder: (context, _) {
         final p = _c.pairing;
         return MentoringPage(
-          title: p == null ? 'Mentorship' : (p.viewerIsMentor ? 'Your Mentee' : 'Your Mentor'),
+          title: p == null ? 'Mentorship' : (p.viewerIsMentor ? 'My Mentee' : 'My Mentor'),
           onBack: widget.onBack,
           onBell: () => _links.notifications(context),
           body: LoadedList(

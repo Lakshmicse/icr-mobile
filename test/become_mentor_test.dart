@@ -11,6 +11,13 @@ import 'helpers/fonts.dart';
 import 'mentoring_fakes.dart';
 
 Finder card(String k) => find.byKey(ValueKey('card-$k'));
+
+/// The page's standing: the word beside its dot at the top (since the 7 Dec redesign; the banner is gone).
+Finder statusIs(String word) =>
+    find.descendant(of: find.byKey(const ValueKey('status-line')), matching: find.text(word));
+
+/// No hint under List My Profile but the turned-down one (owner question Q2): the checklist and the held button say it.
+void expectNoSubmitHint() => expect(find.byKey(const ValueKey('submit-hint')), findsNothing);
 Finder inCard(String k, String text) => find.descendant(of: card(k), matching: find.text(text));
 
 Future<void> tapKey(WidgetTester tester, String key) async {
@@ -29,9 +36,14 @@ Future<void> tapText(WidgetTester tester, String text, {int index = 0}) async {
   await settle(tester);
 }
 
-/// Opens a card's sheet from its button.
-Future<void> openCard(WidgetTester tester, String key, String button) async {
-  final f = inCard(key, button);
+/// Opens a section's sheet: its "+ Add" pill while it is empty, else its pencil ([button] names which the old card
+/// carried; the sections since the 7 Dec redesign have one way in at a time).
+Future<void> openCard(WidgetTester tester, String key, [String? button]) async {
+  final f = [
+    find.byKey(ValueKey('add-$key')),
+    find.byKey(ValueKey('edit-$key')),
+    find.byKey(ValueKey('plus-$key')),
+  ].firstWhere((f) => f.evaluate().isNotEmpty, orElse: () => inCard(key, button ?? 'Add'));
   await tester.ensureVisible(f);
   await tester.pumpAndSettle();
   await tester.tap(f);
@@ -170,21 +182,24 @@ void main() {
   });
 
   group('a member with no mentor profile yet', () {
-    testWidgets('sees where to start: the draft banner, three steps, and every line still needed', (tester) async {
+    testWidgets('sees where to start: the draft status, three steps, and every line still needed', (tester) async {
       final (api, _) = await pumpBecomeMentor(tester, MentorWorld());
       expect(find.text('Become a Mentor'), findsOneWidget);
-      expect(find.byKey(const ValueKey('banner-DRAFT')), findsOneWidget);
-      expect(find.textContaining('Draft · not yet visible'), findsOneWidget);
+      expect(find.text('Profile Information'), findsOneWidget);
+      expect(find.text('Mentoring Preferences'), findsOneWidget);
+      expect(find.text('My ICR Profile'), findsNothing, reason: 'the website\'s group titles since 7 Dec');
+      expect(statusIs('Draft'), findsOneWidget);
+      expect(find.byKey(const ValueKey('banner-DRAFT')), findsNothing);
       expect(find.text('Not Started'), findsOneWidget);
-      expect(find.text('0 of 3 steps completed'), findsOneWidget);
+      expect(find.text('0 of 3'), findsOneWidget);
       for (final line in [
         'Add your current role.',
         'Add your years in the profession.',
-        'Add at least one language you mentor in.',
-        'Add at least one role to your career history.',
-        'Describe how you mentor in at least 100 characters.',
-        'Add at least one area of expertise. This is how mentees find you.',
-        'Choose who you want to mentor.',
+        'Add the languages you mentor in.',
+        'Add at least one role to your professional experience.',
+        'Describe your mentoring approach (minimum 100 characters).',
+        'Add your areas of expertise to help mentees discover you.',
+        'Select the types of mentees you’d like to mentor.',
       ]) {
         expect(find.text(line), findsOneWidget, reason: line);
       }
@@ -193,9 +208,9 @@ void main() {
         findsNothing,
         reason: 'there is a photo',
       );
-      expect(find.text('Missing from Your Card'), findsNothing);
-      expect(find.text('Required to Submit'), findsOneWidget);
-      expect(find.text('Complete the items above to submit.'), findsOneWidget);
+      expect(find.text('Still Missing from My Card'), findsNothing);
+      expect(find.text('Still Needed to List My Profile'), findsOneWidget);
+      expectNoSubmitHint();
       expect(tester.widget<SolidButton>(find.byKey(const ValueKey('submit'))).onPressed, isNull);
       // Nothing is read that needs a profile.
       expect(api.count('GET /mentorship/mentors/me/documents'), 0);
@@ -203,27 +218,28 @@ void main() {
       expect(find.byKey(const ValueKey('card-listing')), findsNothing);
     });
 
-    testWidgets('a missing photo is the first thing needed', (tester) async {
+    testWidgets('a missing photo is the first thing needed, and its line opens the profile\'s photo sheet', (
+      tester,
+    ) async {
       await pumpBecomeMentor(tester, MentorWorld(avatar: null));
       expect(find.text('Add a profile photo. It is the first thing a mentee sees.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('photo-line')), findsOneWidget);
-      expect(
-        find.text('No photo yet. It is the first thing a mentee sees, and it is needed to submit.'),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('photo-line')), findsNothing, reason: 'the photo is in the profile\'s head');
+      await tapText(tester, 'Add a profile photo. It is the first thing a mentee sees.');
+      expect(find.byKey(const Key('photo.choose')), findsOneWidget);
     });
 
     testWidgets('a line of the checklist opens the sheet that fixes it', (tester) async {
       await pumpBecomeMentor(tester, MentorWorld());
-      await tapText(tester, 'Describe how you mentor in at least 100 characters.');
+      await tapText(tester, 'Describe your mentoring approach (minimum 100 characters).');
       expect(find.byKey(const ValueKey('bio-text')), findsOneWidget);
       await tester.tapAt(const Offset(20, 20));
       await settle(tester);
       await tapText(tester, 'Add your current role.');
-      expect(find.byKey(const ValueKey('intro-role')), findsOneWidget);
+      expect(find.text('Edit Intro'), findsWidgets, reason: 'the profile\'s own Edit Intro holds the headline');
+      expect(find.byKey(const Key('intro.headline')), findsOneWidget);
       await tester.tapAt(const Offset(20, 20));
       await settle(tester);
-      await tapText(tester, 'Choose who you want to mentor.');
+      await tapText(tester, 'Select the types of mentees you’d like to mentor.');
       expect(find.byKey(const ValueKey('audience-EARLY_CAREER')), findsOneWidget);
     });
 
@@ -235,7 +251,7 @@ void main() {
         w,
         extra: {'GET /mentorship/mentors/me': (_) => fail ? refuse('The mentoring service is down.', status: 500) : ''},
       );
-      expect(find.text('Unable to Load Your Mentor Profile'), findsOneWidget);
+      expect(find.text('Unable to Load My Mentor Profile'), findsOneWidget);
       expect(find.text('The mentoring service is down.'), findsOneWidget);
       fail = false;
       await tester.tap(find.text('Try Again'));
@@ -257,19 +273,25 @@ void main() {
       await settle(tester);
       expect(api.count('GET /mentorship/mentors/me'), 2);
       expect(api.count('GET /mentorship/mentors/me/readiness'), 2);
-      expect(api.count('GET /users/me/profile'), 2);
+      // The checklist's person and the profile's head read it, each once a pull.
+      expect(api.count('GET /users/me/profile'), 4);
+      expect(api.count('GET /profile/education'), 2);
     });
   });
 
-  group('How You Mentor', () {
+  group('Mentoring Approach', () {
     testWidgets('the first save creates the draft, as paragraphs stored as HTML', (tester) async {
       final (api, _) = await pumpBecomeMentor(tester, MentorWorld());
       await openCard(tester, 'bio', 'Add');
-      expect(find.text('0 of the 100 characters needed to submit. Blank lines start a new paragraph.'), findsOneWidget);
+      expect(
+        find.text('Minimum 100 characters required to submit. Use blank lines to separate paragraphs.'),
+        findsOneWidget,
+      );
       await enter(tester, 'bio-text', 'Hello\n\nWorld');
       expect(
-        find.text('11 of the 100 characters needed to submit. Blank lines start a new paragraph.'),
+        find.text('Minimum 100 characters required to submit. Use blank lines to separate paragraphs.'),
         findsOneWidget,
+        reason: 'the running count is the checklist\'s, as on the website',
       );
       await tapSheetButton(tester, 'Save');
       expect(api.bodyOf('PUT /mentorship/mentors/me'), {'bioHtml': '<p>Hello</p><p>World</p>'});
@@ -279,13 +301,13 @@ void main() {
       expect(find.byKey(const ValueKey('card-documents')), findsOneWidget, reason: 'a profile can hold documents');
     });
 
-    testWidgets('a hundred characters turns the counter into the paragraph hint, and the need disappears', (
+    testWidgets('a hundred characters turns the minimum into the paragraph hint, and the need disappears', (
       tester,
     ) async {
       await pumpBecomeMentor(tester, MentorWorld());
       await openCard(tester, 'bio', 'Add');
       await enter(tester, 'bio-text', 'a' * 100);
-      expect(find.text('Blank lines start a new paragraph.'), findsOneWidget);
+      expect(find.text('Use blank lines to separate paragraphs.'), findsOneWidget);
     });
 
     testWidgets('emptying it sends null, and a draft may be saved at any length under the limit', (tester) async {
@@ -303,7 +325,7 @@ void main() {
       await openCard(tester, 'bio', 'Add');
       await enter(tester, 'bio-text', 'a' * 20001);
       await tapSheetButton(tester, 'Save');
-      expect(find.text('“How You Mentor” is too long. Keep it under 20,000 characters.'), findsOneWidget);
+      expect(find.text('Your mentoring approach is too long. Keep it under 20,000 characters.'), findsOneWidget);
       expect(api.count('PUT /mentorship/mentors/me'), 0);
     });
 
@@ -428,7 +450,7 @@ void main() {
   });
 
   group('Availability', () {
-    testWidgets('opened to fix "Add your availability", the page lands on the availability form', (tester) async {
+    testWidgets('opened to fix "Say when you are free", the page lands on the availability form', (tester) async {
       final (api, _) = await pumpBecomeMentor(tester, MentorWorld(withProfile: true), fix: FixTarget.availability);
       expect(find.byKey(const ValueKey('availability-note')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('cadence-WEEKLY')));
@@ -479,7 +501,7 @@ void main() {
       await enter(tester, 'availability-note', 'a' * 281);
       expect(find.text('281 / 280'), findsOneWidget);
       await tapSheetButton(tester, 'Save');
-      expect(find.text('Keep “Availability Note” to 280 characters.'), findsOneWidget);
+      expect(find.text('Keep “Preferred Days & Times” to 280 characters.'), findsOneWidget);
       expect(api.count('PUT /mentorship/mentors/me'), 0);
     });
   });
@@ -576,11 +598,14 @@ void main() {
       'are picked from what the member holds, never typed; a rejected or code-less credential is not offered',
       (tester) async {
         final (api, rec) = await pumpBecomeMentor(tester, withCredentials());
-        expect(
-          find.text('Optional. Show the certifications you hold. Mentees working toward the same ones look for them.'),
-          findsOneWidget,
-        );
+        // Empty, the section shows only its "+ Add" (owner, 7 Dec 2026: one way to add at a time).
+        expect(find.textContaining('Optional. Show the certifications'), findsNothing);
+        expect(find.byKey(const ValueKey('add-certifications')), findsOneWidget);
         await openCard(tester, 'certifications', 'Choose');
+        // The sheet says "My", never "Your", as the same page's "Still Missing from My Card" does.
+        expect(find.text('Featured Certifications'), findsOneWidget);
+        expect(find.text('Certifications on My Card', skipOffstage: false), findsOneWidget);
+        expect(find.textContaining('Your Card', skipOffstage: false), findsNothing);
         expect(find.byKey(const ValueKey('cert-CFMP')), findsOneWidget);
         expect(find.text('CFMP · verified'), findsOneWidget);
         expect(find.byKey(const ValueKey('cert-CCREA')), findsOneWidget);
@@ -591,7 +616,8 @@ void main() {
         expect(api.bodyOf('PUT /mentorship/mentors/me'), {
           'certifications': ['CFMP'],
         });
-        expect(find.text('CFMP'), findsOneWidget);
+        // A credential the member holds reads "CODE · label", as the website's chip does.
+        expect(find.text('CFMP · Certified Facility Management Professional'), findsOneWidget);
         expect(rec.sites, isEmpty);
       },
     );
@@ -602,6 +628,8 @@ void main() {
       await tester.tap(find.text('Manage My Credentials'));
       await tester.pump();
       expect(rec.sites, ['/profile?tab=credentials&code=1']);
+      // Back from that page, the page reads itself again (P01-R2): let it finish.
+      await settle(tester);
     });
 
     testWidgets('a code the member no longer holds stays visible, blocks the save, and is removed first', (
@@ -629,335 +657,6 @@ void main() {
     });
   });
 
-  group('Role and Experience', () {
-    testWidgets('are the person\'s own, written to PATCH /users/me, and read back', (tester) async {
-      final (api, _) = await pumpBecomeMentor(tester, MentorWorld());
-      expect(find.text('Not added yet. Required to submit.'), findsNWidgets(2));
-      await openCard(tester, 'intro', 'Add');
-      await enter(tester, 'intro-role', 'facil');
-      expect(find.byKey(const ValueKey('role-suggest-Facility Manager')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('role-suggest-Facility Manager')));
-      await tester.pump();
-      await enter(tester, 'intro-years', '12');
-      await tapSheetButton(tester, 'Save');
-      expect(api.bodyOf('PATCH /users/me'), {'designation': 'Facility Manager', 'yearsExperience': 12});
-      expect(find.text('Facility Manager'), findsOneWidget);
-      expect(find.text('12 years'), findsOneWidget);
-      expect(find.text('Add your current role.'), findsNothing, reason: 'the need is gone');
-      expect(find.text('Add your years in the profession.'), findsNothing);
-    });
-
-    testWidgets('are checked as the API checks them: two characters at least, whole years 0 to 60', (tester) async {
-      final (api, _) = await pumpBecomeMentor(tester, MentorWorld());
-      await openCard(tester, 'intro', 'Add');
-      await enter(tester, 'intro-role', 'A');
-      await tapSheetButton(tester, 'Save');
-      expect(find.text('A headline needs at least 2 characters.'), findsOneWidget);
-      await enter(tester, 'intro-role', 'Head of Facilities');
-      await enter(tester, 'intro-years', '61');
-      await tapSheetButton(tester, 'Save');
-      expect(find.text('Whole years, 0–60.'), findsNWidgets(2), reason: 'the hint under the field, and the problem');
-      await enter(tester, 'intro-years', '1.5');
-      await tapSheetButton(tester, 'Save');
-      expect(find.text('Whole years, 0–60.'), findsNWidgets(2));
-      expect(api.count('PATCH /users/me'), 0);
-    });
-
-    testWidgets('a blank role and blank years clear them', (tester) async {
-      final (api, _) = await pumpBecomeMentor(tester, MentorWorld(designation: 'Head of Facilities', years: 9));
-      await openCard(tester, 'intro', 'Edit');
-      await enter(tester, 'intro-role', '');
-      await enter(tester, 'intro-years', '');
-      await tapSheetButton(tester, 'Save');
-      expect(api.bodyOf('PATCH /users/me'), {'designation': '', 'yearsExperience': null});
-      expect(find.text('Add your current role.'), findsOneWidget);
-    });
-
-    testWidgets('a refusal from the API stays in the sheet', (tester) async {
-      final w = MentorWorld()..refusals['PATCH me'] = refuse('That role cannot be saved right now.');
-      final (api, _) = await pumpBecomeMentor(tester, w);
-      await openCard(tester, 'intro', 'Add');
-      await enter(tester, 'intro-role', 'Head of Facilities');
-      await tapSheetButton(tester, 'Save');
-      expect(find.text('That role cannot be saved right now.'), findsOneWidget);
-      expect(find.text('Head of Facilities'), findsOneWidget);
-      await tapSheetButton(tester, 'Save');
-      expect(api.count('PATCH /users/me'), 2);
-    });
-  });
-
-  group('Languages', () {
-    testWidgets('are picked from the usual ones or typed, and saved as a list', (tester) async {
-      final (api, _) = await pumpBecomeMentor(tester, MentorWorld());
-      await openCard(tester, 'languages', 'Add');
-      await tester.tap(find.byKey(const ValueKey('suggest-Hindi')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('suggest-English')));
-      await tester.pump();
-      await enter(tester, 'language-text', 'Tulu');
-      await tester.tap(find.text('Add').last);
-      await tester.pump();
-      await enter(tester, 'language-text', 'hindi');
-      await tester.tap(find.text('Add').last);
-      await tester.pump();
-      await tapSheetButton(tester, 'Save');
-      expect(api.bodyOf('PATCH /users/me'), {
-        'languages': ['Hindi', 'English', 'Tulu'],
-      });
-      expect(find.text('Tulu'), findsOneWidget);
-      expect(find.text('Add at least one language you mentor in.'), findsNothing);
-    });
-
-    testWidgets('no more than eight, and one can be taken away', (tester) async {
-      final w = MentorWorld(
-        languages: ['English', 'Hindi', 'Tamil', 'Telugu', 'Kannada', 'Marathi', 'Bengali', 'Odia'],
-      );
-      final (api, _) = await pumpBecomeMentor(tester, w);
-      await openCard(tester, 'languages', 'Edit');
-      expect(find.text('Maximum reached (8).'), findsOneWidget);
-      await tester.tap(find.byTooltip('Remove Odia'));
-      await tester.pump();
-      await tapSheetButton(tester, 'Save');
-      expect((api.bodyOf('PATCH /users/me') as Map)['languages'], hasLength(7));
-    });
-  });
-
-  group('Career History', () {
-    Future<void> fillRole(
-      WidgetTester tester, {
-      String title = 'Facility Manager',
-      String org = 'Prestige Group',
-      String year = '2019',
-    }) async {
-      await enter(tester, 'xp-title', title);
-      await enter(tester, 'xp-org', org);
-      await enter(tester, 'xp-start-year', year);
-    }
-
-    testWidgets('a role is added, and the whole list is saved as the API wants it', (tester) async {
-      final (api, _) = await pumpBecomeMentor(tester, MentorWorld());
-      expect(find.text('Add at least one role to your career history to submit.'), findsOneWidget);
-      await openCard(tester, 'experience', 'Add a Role');
-      await fillRole(tester);
-      await enter(tester, 'xp-city', 'Bengaluru');
-      await tester.tap(find.byKey(const ValueKey('xp-start-month')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Apr').last);
-      await tester.pumpAndSettle();
-      await tapSheetButton(tester, 'Save Role');
-      expect(api.bodyOf('PUT /profile/experience'), {
-        'rows': [
-          {
-            'title': 'Facility Manager',
-            'organisation': 'Prestige Group',
-            'city': 'Bengaluru',
-            'industryKeys': <Object?>[],
-            'startYear': 2019,
-            'startMonth': 4,
-            'isCurrent': true,
-          },
-        ],
-      });
-      expect(find.text('Role added.'), findsOneWidget);
-      expect(find.text('Facility Manager'), findsOneWidget);
-      expect(find.text('Prestige Group · Apr 2019 - Present'), findsOneWidget);
-      expect(find.text('Add at least one role to your career history.'), findsNothing);
-    });
-
-    testWidgets('every rule shows its sentence under the form, and nothing is sent', (tester) async {
-      final (api, _) = await pumpBecomeMentor(tester, MentorWorld());
-      await openCard(tester, 'experience', 'Add a Role');
-      await tapSheetButton(tester, 'Save Role');
-      expect(find.text('Add your role.'), findsWidgets);
-      expect(find.text('Add the organisation.'), findsWidgets);
-      expect(find.text('Add the year you started.'), findsWidgets);
-      await fillRole(tester, year: '2027');
-      await tester.pump();
-      expect(find.text('The start date cannot be in the future.'), findsOneWidget);
-      await fillRole(tester, title: 'F', org: 'P');
-      await tester.pump();
-      expect(find.text('A role needs at least 2 characters.'), findsOneWidget);
-      expect(find.text('An organisation needs at least 2 characters.'), findsOneWidget);
-      await fillRole(tester);
-      await tester.tap(find.byKey(const ValueKey('xp-current')));
-      await tester.pump();
-      expect(find.text('Add when this role ended, or select “I Work Here Now”.'), findsOneWidget);
-      await enter(tester, 'xp-end-year', '2017');
-      await tester.pump();
-      expect(find.text('The end date is before the start date.'), findsOneWidget);
-      await enter(tester, 'xp-end-year', '2027');
-      await tester.pump();
-      expect(
-        find.text('The end date cannot be in the future. If you still work here, select “I Work Here Now”.'),
-        findsOneWidget,
-      );
-      await tapSheetButton(tester, 'Save Role');
-      expect(api.count('PUT /profile/experience'), 0);
-    });
-
-    testWidgets('a role that ended is saved with its end, and a role can be edited without losing what it carried', (
-      tester,
-    ) async {
-      final w = MentorWorld(
-        experience: [
-          {
-            'id': 'xp-0',
-            'title': 'Head of Facilities',
-            'organisation': 'Prestige Group',
-            'company': {'id': 'co-1', 'name': 'Prestige Group'},
-            'employmentType': 'FULL_TIME',
-            'city': 'Bengaluru',
-            'industryKeys': ['real-estate'],
-            'startYear': 2019,
-            'startMonth': 4,
-            'endYear': null,
-            'endMonth': null,
-            'isCurrent': true,
-            'description': null,
-            'sortOrder': 0,
-          },
-          {
-            'id': 'xp-1',
-            'title': 'Site Engineer',
-            'organisation': 'ACME',
-            'company': null,
-            'employmentType': null,
-            'city': null,
-            'industryKeys': <String>[],
-            'startYear': 2012,
-            'startMonth': null,
-            'endYear': 2018,
-            'endMonth': 12,
-            'isCurrent': false,
-            'description': 'Built things.',
-            'sortOrder': 1,
-          },
-        ],
-      );
-      final (api, _) = await pumpBecomeMentor(tester, w);
-      expect(find.text('ACME · 2012 - Dec 2018'), findsOneWidget);
-      await tapKey(tester, 'role-0');
-      expect(find.text('Edit This Role'), findsOneWidget);
-      await enter(tester, 'xp-title', 'Head of Facilities Strategy');
-      await tapSheetButton(tester, 'Save Role');
-      final rows = (api.bodyOf('PUT /profile/experience') as Map)['rows'] as List;
-      expect(rows, hasLength(2));
-      expect(rows[0]['title'], 'Head of Facilities Strategy');
-      expect(
-        rows[0]['companyId'],
-        'co-1',
-        reason: 'the linked company page stays linked while the organisation is unchanged',
-      );
-      expect(rows[0]['employmentType'], 'FULL_TIME');
-      expect(rows[0]['industryKeys'], ['real-estate']);
-      expect(rows[1]['endYear'], 2018);
-      expect(rows[1]['endMonth'], 12);
-      expect(rows[1]['description'], 'Built things.');
-    });
-
-    testWidgets('changing the organisation unlinks the company page, and a role can be removed', (tester) async {
-      final w = MentorWorld(
-        experience: [
-          {
-            'id': 'xp-0',
-            'title': 'Head of Facilities',
-            'organisation': 'Prestige Group',
-            'company': {'id': 'co-1'},
-            'industryKeys': <String>[],
-            'startYear': 2019,
-            'isCurrent': true,
-            'sortOrder': 0,
-          },
-        ],
-      );
-      final (api, _) = await pumpBecomeMentor(tester, w);
-      await tapKey(tester, 'role-0');
-      await enter(tester, 'xp-org', 'Brigade Group');
-      await tapSheetButton(tester, 'Save Role');
-      expect(((api.bodyOf('PUT /profile/experience') as Map)['rows'] as List).first.containsKey('companyId'), isFalse);
-      await tapKey(tester, 'role-0');
-      await tapSheetButton(tester, 'Remove This Role');
-      expect(api.bodyOf('PUT /profile/experience'), {'rows': <Object?>[]});
-      expect(find.text('Add at least one role to your career history to submit.'), findsOneWidget);
-    });
-
-    testWidgets('a refusal stays in the sheet with what was typed', (tester) async {
-      final w = MentorWorld()
-        ..refusals['PUT experience'] = refuse('title must be longer than or equal to 2 characters');
-      final (api, _) = await pumpBecomeMentor(tester, w);
-      await openCard(tester, 'experience', 'Add a Role');
-      await fillRole(tester);
-      await tapSheetButton(tester, 'Save Role');
-      expect(find.text('title must be longer than or equal to 2 characters'), findsOneWidget);
-      expect(tester.widget<TextField>(find.byKey(const ValueKey('xp-title'))).controller!.text, 'Facility Manager');
-      await tapSheetButton(tester, 'Save Role');
-      expect(api.count('PUT /profile/experience'), 2);
-    });
-  });
-
-  group('The photo', () {
-    final small = PickedFile(bytes: [1, 2, 3], name: 'me.jpg');
-
-    testWidgets('a chosen photo is uploaded and saved as the member\'s photo', (tester) async {
-      var picked = 0;
-      final (api, _) = await pumpBecomeMentor(
-        tester,
-        MentorWorld(avatar: null),
-        pickPhoto: () async {
-          picked++;
-          return small;
-        },
-      );
-      await openCard(tester, 'photo', 'Add');
-      await tapSheetButton(tester, 'Choose a Photo');
-      expect(picked, 1);
-      expect(api.queryOf('POST /uploads'), {'purpose': 'avatar'});
-      expect(api.bodyOf('PATCH /users/me'), {'avatarUrl': '/uploads/abc123.pdf'});
-      expect(find.text('Photo saved.'), findsOneWidget);
-      expect(find.text('Mentees see this first.'), findsOneWidget);
-      expect(find.text('Add a profile photo. It is the first thing a mentee sees.'), findsNothing);
-    });
-
-    testWidgets('backing out of the picker sends nothing', (tester) async {
-      final (api, _) = await pumpBecomeMentor(tester, MentorWorld(avatar: null), pickPhoto: () async => null);
-      await openCard(tester, 'photo', 'Add');
-      await tapSheetButton(tester, 'Choose a Photo');
-      expect(api.count('POST /uploads'), 0);
-      expect(api.count('PATCH /users/me'), 0);
-    });
-
-    testWidgets('a photo over 5 MB is refused before it is sent', (tester) async {
-      final big = PickedFile(bytes: List.filled(5 * 1024 * 1024 + 1, 0), name: 'big.jpg');
-      final (api, _) = await pumpBecomeMentor(tester, MentorWorld(avatar: null), pickPhoto: () async => big);
-      await openCard(tester, 'photo', 'Add');
-      await tapSheetButton(tester, 'Choose a Photo');
-      expect(find.text('The file is too large. Choose one under 5 MB.'), findsOneWidget);
-      expect(api.count('POST /uploads'), 0);
-    });
-
-    testWidgets('a photo can be changed and removed (an empty address clears it)', (tester) async {
-      final (api, _) = await pumpBecomeMentor(tester, MentorWorld(), pickPhoto: () async => small);
-      await openCard(tester, 'photo', 'Change');
-      expect(find.text('Change Photo'), findsOneWidget);
-      await tester.tap(find.text('Remove Photo'));
-      await settle(tester);
-      expect(api.bodyOf('PATCH /users/me'), {'avatarUrl': ''});
-      expect(find.text('Add a profile photo. It is the first thing a mentee sees.'), findsOneWidget);
-    });
-
-    testWidgets('an upload the API refuses says why', (tester) async {
-      final (_, _) = await pumpBecomeMentor(
-        tester,
-        MentorWorld(avatar: null),
-        pickPhoto: () async => small,
-        extra: {'POST /uploads': (_) => refuse('image/gif is not an accepted file type for this upload.')},
-      );
-      await openCard(tester, 'photo', 'Add');
-      await tapSheetButton(tester, 'Choose a Photo');
-      expect(find.text('image/gif is not an accepted file type for this upload.'), findsOneWidget);
-    });
-  });
-
   group('The code of conduct', () {
     const declaration =
         'I confirm these details are true, and I have read and accepted the ICR Mentor Code of Conduct (version 2026.1) and agree to comply with applicable ICR mentoring policies.';
@@ -972,7 +671,7 @@ void main() {
         final (api, _) = await pumpBecomeMentor(tester, MentorWorld());
         expect(find.text(declaration), findsOneWidget);
         expect(box(tester).onChanged, isNull, reason: 'a role, a bio and more are still needed');
-        expect(find.text('Complete the items above to submit.'), findsOneWidget);
+        expectNoSubmitHint();
         await tapKey(tester, 'conduct-check');
         expect(box(tester).value, isFalse);
         expect(api.count('POST /mentorship/mentors/me/code-of-conduct'), 0);
@@ -986,18 +685,15 @@ void main() {
       final (api, _) = await pumpBecomeMentor(tester, completeWorld());
       expect(box(tester).onChanged, isNotNull);
       expect(box(tester).value, isFalse);
-      expect(find.text('Select the declaration to submit.'), findsOneWidget);
+      expectNoSubmitHint();
       await tapKey(tester, 'conduct-check');
       expect(box(tester).value, isTrue);
-      expect(
-        find.text('Your profile goes live as soon as you submit. Your acceptance is recorded with it.'),
-        findsOneWidget,
-      );
+      expectNoSubmitHint();
       expect(api.count('POST /mentorship/mentors/me/code-of-conduct'), 0, reason: 'nothing is written until Submit');
       expect(api.count('PUT /mentorship/mentors/me'), 0);
       await tapKey(tester, 'conduct-check');
       expect(box(tester).value, isFalse, reason: 'it can be taken back before sending');
-      expect(find.text('Select the declaration to submit.'), findsOneWidget);
+      expectNoSubmitHint();
     });
 
     testWidgets('the whole code can be read, and "I agree" ticks the same declaration (nothing is written)', (
@@ -1006,16 +702,14 @@ void main() {
       final (api, _) = await pumpBecomeMentor(tester, MentorWorld(withProfile: true));
       await tapKey(tester, 'read-conduct');
       expect(find.text('ICR Mentor Code of Conduct · version 2026.1'), findsOneWidget);
+      expect(find.text('My Commitment as an ICR Mentor'), findsOneWidget);
+      expect(find.text('Your Commitment as an ICR Mentor'), findsNothing);
       expect(find.text('1. I am volunteering'), findsOneWidget);
       expect(find.text('3. I will keep it confidential'), findsOneWidget);
       await tapSheetButton(tester, 'I Agree');
       expect(api.count('POST /mentorship/mentors/me/code-of-conduct'), 0);
       expect(box(tester).value, isTrue);
-      expect(
-        find.text('1 of 3 steps completed'),
-        findsOneWidget,
-        reason: 'the declaration is given; the profile is not done',
-      );
+      expect(find.text('1 of 3'), findsOneWidget, reason: 'the declaration is given; the profile is not done');
       expect(
         tester.widget<SolidButton>(find.byKey(const ValueKey('submit'))).onPressed,
         isNull,
@@ -1079,16 +773,16 @@ void main() {
       tester,
     ) async {
       final (api, _) = await pumpBecomeMentor(tester, completeWorld());
-      expect(find.text('Required to Submit'), findsNothing);
+      expect(find.text('Still Needed to List My Profile'), findsNothing);
       expect(
-        find.text('1 of 3 steps completed'),
+        find.text('1 of 3'),
         findsOneWidget,
         reason: 'the profile is done; the declaration and the listing are not',
       );
-      expect(find.text('Select the declaration to submit.'), findsOneWidget);
+      expectNoSubmitHint();
       expect(tester.widget<SolidButton>(find.byKey(const ValueKey('submit'))).onPressed, isNull);
       await tapKey(tester, 'conduct-check');
-      expect(find.text('2 of 3 steps completed'), findsOneWidget);
+      expect(find.text('2 of 3'), findsOneWidget);
       expect(tester.widget<SolidButton>(find.byKey(const ValueKey('submit'))).onPressed, isNotNull);
       await tapKey(tester, 'submit');
       expect(api.count('POST /mentorship/mentors/me/submit'), 1);
@@ -1101,32 +795,60 @@ void main() {
         findsOneWidget,
         reason: 'nobody at ICR reviews it first',
       );
-      expect(find.byKey(const ValueKey('banner-APPROVED')), findsOneWidget);
+      expect(statusIs('Listed'), findsOneWidget);
       expect(find.byKey(const ValueKey('submit')), findsNothing, reason: 'it is listed');
       expect(find.text('Listed in the Directory'), findsOneWidget);
       expect(find.textContaining('ICR Review'), findsNothing, reason: 'there is no review step');
       expect(find.text('Accepted · 2026.1'), findsOneWidget, reason: 'the submission recorded the acceptance');
     });
 
-    testWidgets('a submission ICR holds says only that the team is taking a look, never why', (tester) async {
+    testWidgets('the application is the member\'s own: My Application, My Profile (no Check and List)', (tester) async {
+      await pumpBecomeMentor(tester, completeWorld());
+      expect(find.text('Check and List'), findsNothing, reason: 'the website removed it on 10 Dec');
+      expect(find.text('Check and Submit'), findsNothing);
+      expect(find.text('My Application'), findsOneWidget);
+      expect(find.text('Your Application'), findsNothing);
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('application')), matching: find.text('My Profile')),
+        findsOneWidget,
+      );
+      expect(find.text('Your Profile'), findsNothing);
+      // The fields' own lines keep the website's words.
+      expect(find.text('List My Profile'), findsOneWidget);
+    });
+
+    testWidgets('a listed profile missing something on its card says so as "Missing from My Card"', (tester) async {
+      final w = completeWorld(status: 'APPROVED')
+        ..conductAccepted = true
+        ..conductVersion = '2026.1'
+        ..languages = [];
+      await pumpBecomeMentor(tester, w);
+      expect(find.text('Still Missing from My Card'), findsOneWidget);
+      expect(find.text('Still Missing from Your Card'), findsNothing);
+      expect(
+        find.text('Still Needed to List My Profile'),
+        findsNothing,
+        reason: 'there is no submit on a listed profile',
+      );
+      expect(find.text('Add the languages you mentor in.'), findsOneWidget);
+    });
+
+    testWidgets('a submission ICR holds says only that it is not listed yet, never why', (tester) async {
       final (api, _) = await pumpBecomeMentor(tester, completeWorld()..heldByIcr = true);
       expect(find.text('List My Profile'), findsOneWidget);
       await tapKey(tester, 'conduct-check');
-      expect(
-        find.text('Your profile goes live as soon as you submit. Your acceptance is recorded with it.'),
-        findsOneWidget,
-      );
+      expectNoSubmitHint();
       await tapKey(tester, 'submit');
       expect(api.count('POST /mentorship/mentors/me/submit'), 1);
       expect(
-        find.text('Thank you. The ICR team is taking a look before your profile goes live, and we will let you know.'),
+        find.text('Thank you. Your profile is not listed yet. We will let you know as soon as it is.'),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('banner-PENDING')), findsOneWidget);
-      expect(find.textContaining('The ICR team is taking a look at your profile before it goes live.'), findsOneWidget);
+      expect(statusIs('Being Checked'), findsOneWidget);
+      expect(find.textContaining('taking a look'), findsNothing, reason: 'nobody at ICR reviews a profile');
       expect(find.byKey(const ValueKey('submit')), findsNothing, reason: 'it is with ICR');
-      expect(find.text('Being Checked'), findsOneWidget);
-      expect(find.text('ICR Is Taking a Look'), findsOneWidget);
+      expect(find.text('Being Checked'), findsNWidgets(2), reason: 'the head and the application');
+      expect(find.text('Not Listed Yet'), findsOneWidget);
       expect(find.textContaining('safeguarding'), findsNothing, reason: 'the person a concern is about is never told');
       expect(find.textContaining('turned'), findsNothing);
     });
@@ -1140,7 +862,7 @@ void main() {
       await tapKey(tester, 'conduct-check');
       await tapKey(tester, 'submit');
       expect(find.text('Add your current role. Say a little more about how you mentor.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('banner-DRAFT')), findsOneWidget);
+      expect(statusIs('Draft'), findsOneWidget);
       expect(tester.widget<SolidButton>(find.byKey(const ValueKey('submit'))).onPressed, isNotNull);
       expect(
         tester.widget<CheckboxListTile>(find.byKey(const ValueKey('conduct-check'))).value,
@@ -1158,7 +880,7 @@ void main() {
       await tapKey(tester, 'conduct-check');
       await tapKey(tester, 'submit');
       expect(find.text('That is not the current code of conduct (2026.2). Reload and read it again.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('banner-DRAFT')), findsOneWidget);
+      expect(statusIs('Draft'), findsOneWidget);
     });
 
     testWidgets('saving what the checklist names makes the line go away and the application ready to tick', (
@@ -1169,18 +891,18 @@ void main() {
         ..conductVersion = '2026.1'
         ..profile!['targetAudiences'] = <String>[];
       await pumpBecomeMentor(tester, w);
-      expect(find.text('Choose who you want to mentor.'), findsOneWidget);
+      expect(find.text('Select the types of mentees you’d like to mentor.'), findsOneWidget);
       expect(tester.widget<SolidButton>(find.byKey(const ValueKey('submit'))).onPressed, isNull);
       expect(
         tester.widget<CheckboxListTile>(find.byKey(const ValueKey('conduct-check'))).onChanged,
         isNull,
         reason: 'the declaration waits for the profile',
       );
-      await tapText(tester, 'Choose who you want to mentor.');
+      await tapText(tester, 'Select the types of mentees you’d like to mentor.');
       await tester.tap(find.byKey(const ValueKey('audience-WORKING_PROFESSIONAL')));
       await tester.pump();
       await tapSheetButton(tester, 'Save');
-      expect(find.text('Choose who you want to mentor.'), findsNothing);
+      expect(find.text('Select the types of mentees you’d like to mentor.'), findsNothing);
       expect(tester.widget<SolidButton>(find.byKey(const ValueKey('submit'))).onPressed, isNull, reason: 'untick');
       await tapKey(tester, 'conduct-check');
       expect(tester.widget<SolidButton>(find.byKey(const ValueKey('submit'))).onPressed, isNotNull);
@@ -1201,7 +923,7 @@ void main() {
       await tapKey(tester, 'submit');
       expect(api.bodyOf('POST /mentorship/mentors/me/submit'), {'conductVersion': '2026.1'});
       // A turned-down profile's resubmission is the one ICR looks at again before it is listed.
-      expect(find.byKey(const ValueKey('banner-PENDING')), findsOneWidget);
+      expect(statusIs('Being Checked'), findsOneWidget);
     });
   });
 
@@ -1212,9 +934,12 @@ void main() {
         ..conductVersion = '2026.1'
         ..profile!['reviewNote'] = 'Please add a recent photo and say more about the sectors you know best.';
       await pumpBecomeMentor(tester, w);
-      expect(find.byKey(const ValueKey('banner-REJECTED')), findsOneWidget);
+      expect(statusIs('Turned Down'), findsOneWidget);
       expect(
-        find.textContaining('Please add a recent photo and say more about the sectors you know best.'),
+        find.descendant(
+          of: find.byKey(const ValueKey('review-note')),
+          matching: find.textContaining('Please add a recent photo and say more about the sectors you know best.'),
+        ),
         findsOneWidget,
       );
       expect(find.text('Turned Down'), findsWidgets);
@@ -1231,9 +956,8 @@ void main() {
         ..conductAccepted = true
         ..conductVersion = '2026.1';
       final (_, rec) = await pumpBecomeMentor(tester, w);
-      expect(find.byKey(const ValueKey('banner-APPROVED')), findsOneWidget);
-      expect(find.textContaining('Members can find you in the directory.'), findsOneWidget);
-      expect(find.text('3 of 3 steps completed'), findsOneWidget);
+      expect(statusIs('Listed'), findsOneWidget);
+      expect(find.text('3 of 3'), findsOneWidget);
       expect(find.text('Listed in the Directory'), findsOneWidget);
       expect(find.byKey(const ValueKey('submit')), findsNothing);
       await tapText(tester, 'View Public Profile');
@@ -1245,11 +969,7 @@ void main() {
         ..conductAccepted = true
         ..conductVersion = '2026.1';
       await pumpBecomeMentor(tester, w);
-      expect(find.byKey(const ValueKey('banner-PAUSED')), findsOneWidget);
-      expect(
-        find.textContaining('Your profile is hidden from the directory and is not taking new requests.'),
-        findsOneWidget,
-      );
+      expect(statusIs('Paused'), findsOneWidget);
       expect(find.text('View Public Profile'), findsNothing, reason: 'it is not on the directory');
     });
 
@@ -1260,16 +980,18 @@ void main() {
         ..renewalDue = true;
       await pumpBecomeMentor(tester, w);
       expect(find.byKey(const ValueKey('renewal')), findsOneWidget);
-      expect(find.textContaining('Your listing is due for renewal'), findsOneWidget);
+      // A heading, so Title Case and the member's own "My" (the review of 9 Dec 2026, afternoon).
+      expect(find.textContaining('My Listing Is Due for Renewal\n'), findsOneWidget);
+      expect(find.textContaining('Your listing'), findsNothing);
       expect(
         find.textContaining(
-          'A mentor listing runs for two years. Select the code of conduct agreement in Your Application to stay listed in the directory. It expires on 10 Nov 2026.',
+          'Your mentor listing remains active for two years. Please ensure you have reviewed and agreed to the Code of Conduct as part of your application. It expires on 10 Nov 2026.',
         ),
         findsOneWidget,
       );
     });
 
-    testWidgets('a renewal with no date says only to stay on the directory', (tester) async {
+    testWidgets('a renewal with no date leaves out when it runs out', (tester) async {
       final w = completeWorld(status: 'APPROVED')
         ..conductAccepted = true
         ..conductVersion = '2026.1'
@@ -1283,7 +1005,7 @@ void main() {
       );
       expect(
         find.textContaining(
-          'A mentor listing runs for two years. Select the code of conduct agreement in Your Application to stay on the directory.',
+          'Your mentor listing remains active for two years. Please ensure you have reviewed and agreed to the Code of Conduct as part of your application.',
         ),
         findsOneWidget,
       );
@@ -1327,7 +1049,7 @@ void main() {
       (tester) async {
         await pumpBecomeMentor(tester, completeWorld()..requiredCourses = courses());
         expect(find.byKey(const ValueKey('card-training')), findsOneWidget);
-        expect(find.text('1 of 3 complete'), findsOneWidget);
+        expect(find.text('1 of 3 Complete'), findsOneWidget);
         expect(find.text('2 hours · Not Started'), findsOneWidget);
         expect(find.text('Enrolment Confirmed'), findsOneWidget);
         expect(find.text('Complete'), findsOneWidget);
@@ -1335,7 +1057,7 @@ void main() {
         expect(find.text('Finish mentor training (1 of 3 modules).'), findsOneWidget);
         expect(find.text('Enrol'), findsOneWidget);
         expect(find.text('Open'), findsOneWidget);
-        expect(find.text('1 of 4 steps completed'), findsOneWidget);
+        expect(find.text('1 of 4'), findsOneWidget);
       },
     );
 
@@ -1364,7 +1086,7 @@ void main() {
       await tapSheetButton(tester, 'I Agree');
       expect(tester.widget<CheckboxListTile>(find.byKey(const ValueKey('conduct-check'))).value, isTrue);
       expect(tester.widget<SolidButton>(find.byKey(const ValueKey('submit'))).onPressed, isNull);
-      expect(find.text('Complete the items above to submit.'), findsOneWidget);
+      expectNoSubmitHint();
     });
 
     testWidgets('finished training lets it through', (tester) async {
@@ -1372,7 +1094,7 @@ void main() {
         for (final c in courses()) {...c, 'completed': true, 'status': 'COMPLETED'},
       ];
       await pumpBecomeMentor(tester, completeWorld()..requiredCourses = done);
-      expect(find.text('3 of 3 complete'), findsOneWidget);
+      expect(find.text('3 of 3 Complete'), findsOneWidget);
       expect(find.text('Enrol'), findsNothing);
       await tapKey(tester, 'conduct-check');
       expect(tester.widget<SolidButton>(find.byKey(const ValueKey('submit'))).onPressed, isNotNull);
@@ -1416,6 +1138,8 @@ void main() {
       });
       expect(find.text('Letter from Prestige'), findsOneWidget);
       expect(find.text('Not Checked Yet'), findsWidgets);
+      // Grey, as design 15 draws it: a plain state, since no ICR review is promised for a mentor's documents.
+      expect(tester.widget<StatusPill>(find.widgetWithText(StatusPill, 'Not Checked Yet').first).tone, PillTone.grey);
     });
 
     testWidgets('a file over 10 MB is refused before it is sent', (tester) async {
@@ -1477,10 +1201,13 @@ void main() {
     });
   });
 
-  group('Your Listing', () {
+  group('My Listing', () {
     testWidgets('"Accepting New Requests" is switched on its own', (tester) async {
       final (api, _) = await pumpBecomeMentor(tester, completeWorld());
-      expect(find.text('Mentees can find you and ask.'), findsOneWidget);
+      expect(find.text('My Listing'), findsOneWidget);
+      expect(find.text('Your Listing'), findsNothing);
+      // A draft is not listed yet: the switch says when it takes effect (design 15).
+      expect(find.text('Mentees can find you and ask once your profile is listed.'), findsOneWidget);
       await tapKey(tester, 'visibility');
       expect(api.bodyOf('PATCH /mentorship/mentors/me/visibility'), {'discoverable': false});
       expect(find.text('Hidden. You are not taking new requests.'), findsOneWidget);
@@ -1488,11 +1215,50 @@ void main() {
       await tapKey(tester, 'visibility');
       expect(api.bodyOf('PATCH /mentorship/mentors/me/visibility'), {'discoverable': true});
       expect(find.text('You are taking new requests.'), findsOneWidget);
+      expect(find.text('Mentees can find you and ask once your profile is listed.'), findsOneWidget);
+    });
+
+    testWidgets('a listed profile\'s switch says mentees can find them now', (tester) async {
+      final w = completeWorld(status: 'APPROVED')
+        ..conductAccepted = true
+        ..conductVersion = '2026.1';
+      await pumpBecomeMentor(tester, w);
+      expect(find.text('Mentees can find you and ask.'), findsOneWidget);
+      expect(find.text('Mentees can find you and ask once your profile is listed.'), findsNothing);
+    });
+
+    testWidgets('the switch row\'s words start at the same place under the title, whether its sentence takes one line '
+        'or two (design 15)', (tester) async {
+      final w = completeWorld(status: 'APPROVED')
+        ..conductAccepted = true
+        ..conductVersion = '2026.1';
+      await pumpBecomeMentor(tester, w);
+      double gap() =>
+          tester.getRect(find.text('Accepting New Requests')).top - tester.getRect(find.text('My Listing')).top;
+      bool switchedOn() => tester
+          .widget<Switch>(find.descendant(of: find.byKey(const ValueKey('visibility')), matching: find.byType(Switch)))
+          .value;
+      // A listed profile: one line, in the design's 64 dp row.
+      final one = tester.getRect(find.text('Mentees can find you and ask.')).height;
+      final gaps = {'one line': gap()};
+      final rowHeight = tester.getSize(find.byKey(const ValueKey('visibility'))).height;
+      expect(switchedOn(), isTrue);
+      // Hidden: the sentence takes two lines at a phone's width, and the words stay where they were.
+      await tapKey(tester, 'visibility');
+      expect(switchedOn(), isFalse);
+      final two = tester.getRect(find.text('Your profile is hidden. Existing mentorships are unaffected.')).height;
+      expect(two, greaterThan(one * 1.5), reason: 'two lines');
+      gaps['two lines'] = gap();
+      // The group's title row (16 + 24 + 12), its hairline, then the switch row's own inset: 52 dp since the 7 Dec
+      // redesign drew My Listing as a group like the others.
+      expect(gaps, {'one line': moreOrLessEquals(52, epsilon: 0.5), 'two lines': moreOrLessEquals(52, epsilon: 0.5)});
+      expect(rowHeight, moreOrLessEquals(64, epsilon: 0.5));
     });
 
     testWidgets('withdrawing asks first, then the profile is gone and the page starts again', (tester) async {
       final (api, _) = await pumpBecomeMentor(tester, completeWorld());
       await tapText(tester, 'Withdraw My Profile');
+      expect(find.text('Withdraw My Mentor Profile?'), findsOneWidget);
       await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Keep It')));
       await tester.pumpAndSettle();
       expect(api.count('DELETE /mentorship/mentors/me'), 0);

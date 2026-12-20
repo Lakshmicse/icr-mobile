@@ -1,0 +1,98 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/night-shift-engineers-0c4f7e",
+    "viewer": "companyadmin@icr.test",
+    "status": 200,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §2.3 (Outsider of an unlisted PRIVATE group), §4.1"
+  },
+  "body": {
+    "id": "cmx2unlisted001myunlisted1",
+    "slug": "night-shift-engineers-0c4f7e",
+    "name": "Night Shift Engineers",
+    "description": "For engineers on the night shift at data centres and hospitals.",
+    "logoUrl": null,
+    "coverUrl": null,
+    "visibility": "PRIVATE",
+    "listed": false,
+    "topics": [],
+    "industries": [
+      "DATA_CENTRE",
+      "HEALTHCARE"
+    ],
+    "location": null,
+    "memberCount": 7,
+    "joinApproval": "ADMIN",
+    "viewerRole": null,
+    "viewerStatus": null,
+    "rules": null,
+    "postApproval": false,
+    "memberInvites": true,
+    "createdAt": "2026-11-28T10:00:00.000Z",
+    "owner": {
+      "id": "cmuwohh9p000emyasx14j5xth",
+      "profileSlug": "bina-branchadmin",
+      "firstName": "Bina",
+      "lastName": "BranchAdmin",
+      "avatarUrl": null,
+      "headline": null,
+      "company": "E2E Test Vendor Co"
+    },
+    "admins": [
+      {
+        "id": "cmuwohh9p000emyasx14j5xth",
+        "profileSlug": "bina-branchadmin",
+        "firstName": "Bina",
+        "lastName": "BranchAdmin",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "E2E Test Vendor Co",
+        "role": "OWNER",
+        "status": "ACTIVE",
+        "note": null,
+        "since": "2026-11-03T06:49:47.794Z"
+      },
+      {
+        "id": "cmuwohhe7000gmyasu76joi1p",
+        "profileSlug": "vivek-vendor",
+        "firstName": "Vivek",
+        "lastName": "Vendor",
+        "avatarUrl": null,
+        "headline": "Hard services and vendor management across mixed-use portfolios",
+        "company": "E2E Test Vendor Co",
+        "role": "MANAGER",
+        "status": "ACTIVE",
+        "note": null,
+        "since": "2026-11-13T06:49:47.794Z"
+      }
+    ],
+    "viewer": {
+      "role": null,
+      "status": null,
+      "canReadPosts": false,
+      "canPost": false,
+      "canSeeMembers": false,
+      "canInvite": false,
+      "canManage": false,
+      "canAdminister": false,
+      "postsHeld": false,
+      "postNotices": false
+    },
+    "waiting": null,
+    "connections": {
+      "count": 0,
+      "people": []
+    },
+    "joinRules": null,
+    "welcomeNote": null,
+    "activity": {
+      "earned": false,
+      "posts": 3,
+      "contributors": 3,
+      "days": 30,
+      "targetPosts": 5,
+      "targetContributors": 3
+    }
+  }
+}

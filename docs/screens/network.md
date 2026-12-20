@@ -1,0 +1,97 @@
+# Network: invitations, connections and a member's network on their page
+
+The website's connections (`/network?tab=invitations`, `components/network/*`, `features/members/components/FollowLists.tsx`, and the network parts of `PublicMemberProfile`) in the app, against the real API. Built in packet P08 (11 Dec 2026) for COMM-1, COMM-2, COMM-20 and ASSOC-2. The words are the website's (`community.json`, `common.json`), in the app's Title Case on buttons, tabs, headings and chips.
+
+**Since 15-17 Dec 2026 this is part of My Network** (`docs/network/NETWORK.md`, the full contract): a bottom-bar tab (Home · Learning · Mentorship · **My Network** · Jobs · Discover) with the landing, the Invitation manager (this page's Manage Invitations, re-dressed as LinkedIn's), Connections, Following & followers and Manage my network. Connecting and the Invitation manager are worded in LinkedIn's sentence case there (the app's Title Case pass does not apply to My Network): "Invite Asha to connect", "Send without a note", "Withdraw invitation?", "Remove Asha from your connections?", "Remove connection". The titles of a member's own lists on member pages (**240 Connections**, **3 Mutual Connections**, **Network**) keep Title Case. The sections below are updated where My Network changed them.
+
+Files: `lib/features/network/connections/` (models, words, repositories, `ConnectController`, `ConnectPills`, the invite sheet, `InvitationRow`, `InvitationsController`, `ManageInvitationsScreen`, `ConnectionPeopleScreen`), My Network's pages in `lib/features/network/my_network/` (below), and in `lib/features/account/members/`: `member_hero.dart`, `member_career.dart`, `follow_lists_screen.dart`, `member_extras_repository.dart`, `member_offerings_card.dart`, `more_profiles_card.dart`, with the member page and its controller. A photo or cover opens in the app's one picture viewer, `lib/core/widgets/picture_viewer.dart` (`showPictureViewer`, keys `picture.viewer` and `picture.viewer.close`; the mentor's page opens it too), which replaced the member page's own `member_photo_viewer.dart`.
+Tests: `test/connections_models_test.dart`, `connections_invitations_test.dart`, `connections_profile_test.dart`, `connections_follow_lists_test.dart`, `connections_career_test.dart`, `connections_member_extras_test.dart` (widget, against `DemoConnectionsRepository` and `DemoMemberExtrasRepository`, which log every call, and `FakeApi` for the API calls), and `test/golden/connections_golden_test.dart` (three goldens, not yet generated).
+
+Where no repository is handed in, each screen finds its own: the demo one in demo mode, the API through the app's `ApiClient`, and **none where no client is provided** (a test of another screen), which leaves the network's parts off so the member page is the page it was.
+
+## The Invitation manager: `ManageInvitationsScreen` (`connections/manage_invitations_screen.dart`)
+
+P08's Manage Invitations (the website's `ManageInvitations`, `InvitationsPanel.tsx`), re-dressed on 15-17 Dec 2026 as LinkedIn's Invitation manager (captures n19, n20; NETWORK.md D6). Opened with `MyNetworkNav.openInvitationManager(context, {sent, focusId})` (= `openManageInvitations(context, {direction, focusId})`); as a route standing for `/network?tab=invitations[&direction=sent][&focus=<id>]` with `manageInvitationsRoute(...)`.
+
+- Bar: LinkedIn's toolbar (`LiToolbar`, the back arrow) titled **Invitation manager**, with the gear at the bar's end: the kit's cog (`LiGlyph.settings`, 24 dp) in a 48 dp box, spoken "Notification settings" (key `invitations.settings`). It opens `onSettings`, else Notifications on its Preferences tab, opened where the bell's counts are, so a notice read there moves every bell. The title runs up to the gear's box and is drawn smaller only where it would not fit whole (a 320 dp phone with large text). No chip: LinkedIn's "Focused" and the website's green **People N** are not drawn.
+- Tabs **Received** · **Sent** (`MnTabs`: the words centred in 236 px tabs, the chosen one green over its underline); `direction: sent` opens Sent. Each tab keeps its own list once read, 20 at a time, the next page read as the list nears its end; a next page that failed says so with **Try again** at the foot. Pull to refresh reads every page shown again. The list is read again when the bell's count changes, as the website's follows the bell.
+- A received row (`InvitationRow` on the kit's `MnPersonRow`): the 72 dp photo, the name, the headline (else the company) in two lines, "4 mutual connections" (else when it came, "5d ago"), the note in its warm grey box, then LinkedIn's circled **Ignore** (grey X) and **Accept** (blue tick) at the end (spoken "Ignore Name's invitation" / "Accept Name's invitation"; both wait while either runs). Accept keeps the row as "You and **Name** are now connected" with **Message** (`MnAcceptedRow`; key `invitation.message.<id>`), and says "You and Name are now connected."; Ignore drops the row and says "Invitation ignored.". Either moves the My Network tab's badge and the landing's preview at once.
+- A sent row: the name, the headline, "Sent 3d ago", **Withdraw**, which asks "Withdraw invitation?" / "If you withdraw your invitation to Vikram, you cannot invite them again for 21 days." and says "Invitation to Vikram Shah withdrawn. You can invite them again in 21 days." (the days from the answer).
+- Under Received, once its list has ended: **Suggestions for you** (LinkedIn's n19 and the website's `SuggestionsForYou`): up to 20 people from the suggestions' page 1, read once, with Connect (sent at once, no note; Pending asks before withdrawing) and no X. A failed read draws nothing; `withSuggestions: false` leaves it out.
+- A row's photo or name opens the member's page.
+- A refusal shows the API's sentence and keeps the buttons; an invitation answered elsewhere (`NETWORK.INVITATION_CLOSED`, `ALREADY_CONNECTED`, a 404) leaves the list and the badge is read again. Accept, Ignore and Withdraw are counted once although the repository's `NetworkEvents` and the step both report them.
+- Empty: the groups' requests picture and **No new invitations**, or the invited picture and **No sent invitations** (LinkedIn's words). A failed read: "We could not load your invitations. Try again." and **Try again**.
+- A notification's invitation (`focusId`) is scrolled into view and drawn in LinkedIn's light unread tint (#F2F7FD, no longer P08's blue ring), and its notices are read (`PATCH /notifications/seen`, kind `network`). The list builds only the rows near the screen, so for a row further down page 1 it is moved down a screen at a time until the row exists, then brought into view. A focus the pages read do not hold is looked for on the next received pages, up to five more (`_focusPagesMax`); past them, at the list's end or at a next page that fails (read once, then left to the reader's Try again) it is taken to be gone and nothing more is read for it (Codex's paging, kept with a cap by the merge of 18 Dec 2026).
+
+## My Network's own pages (15-17 Dec 2026)
+
+The rest of NETWORK.md's "Screens" section, in brief (the contract, the measurements, the keys and the tests are there):
+
+- **The My Network tab** (`my_network/landing/my_network_screen.dart`, `MyNetworkScreen`): Home's top bar (sliding away as LinkedIn's does); **Manage my network**; **Invites received (N)** with the first three invitations (Ignore, Accept); People you may know in the website's sections of LinkedIn's two-column cards (cover, photo, the X, name, headline, the reason, Connect), each running on in place as its foot nears, then **Suggestions for you** to 50 pages. Connect on a card sends at once (no note) and turns Pending. The tab's glyph carries the count of invitations waiting.
+- **Connections** (`my_network/connections/`, `MyConnectionsScreen`): the reader's own connections, "24 connections" with search and sort (Recently added, First name, Last name), "Connected 2 weeks ago", Message and ⋮ → **Remove connection**. A member's connections and mutual connections stay `ConnectionPeopleScreen` (below).
+- **Following & followers** (`my_network/follow/`, `MyFollowScreen`): titled "Asha's Network", tabs **Following** (outside one's connections) and **Followers**, LinkedIn's Following and Follow pills, "Unfollow Name?" first. A member's own followers and following stay `FollowListsScreen` (below).
+- **Manage my network** (`my_network/manage/`, `ManageMyNetworkScreen`): rows Connections, Following & followers, Invites sent (the Invitation manager on Sent), Groups, Events, Chapters, Councils, each with its figure from `GET /network/summary`.
+
+## A member's page: the network's parts (`members/member_profile_screen.dart`)
+
+The head is `MemberHero` (`members/member_hero.dart`), the look of `ProfileHeader` (108 dp cover, 84 dp photo, the same card and type) with what `ProfileHeader` has no slot for:
+
+| Part | What it does |
+|---|---|
+| Degree | " · 2nd" after the name in the meta grey, spoken "2nd-degree connection: you share a connection" (1st, 2nd, 3rd); none on one's own page, before the relation is read, or beyond the third. |
+| Follow line | "41 followers · 12 following · Member since Mar 2026", one run of text; each count is a link that opens `FollowListsScreen` on its tab, and the page reads the member again when it closes. Words only where no network repository exists. |
+| Network line | "128 connections · Meera Iyer, Kavya Rao and 1 other mutual connection", with up to three 24 dp faces of the shared connections before it; hidden when both are 0; shown signed out too. The count opens one's own connections on one's own page (`onOpenMyConnections`, else the list here), a connection's connections on a connection's page (**240 Connections**), and is words for anyone else. The mutual part opens **3 Mutual Connections**. The names are the members' full names, as the website's `MutualConnections` uses `personName`. |
+| Buttons | A connection: **Message** (outlined, send icon), **Connected**, **Follow** / **Following**, **Mentor Profile**. Where the network's button is drawn it is the one filled pill and Follow is outlined (LinkedIn's one filled action; the website fills Follow too: listed for the owner). Anyone else: **Connect** (or **Pending**, or **Accept** + **Ignore**), **Follow** / **Following**, **Mentor Profile**; no Message (owner's choice Q1). While the relation is read: Follow and Mentor Profile. Signed out, no repository, or a relation that could not be read: Follow, Message, Mentor Profile, as before. Blocked: **Unblock** only. One's own page: **Edit Profile**. Share and Block stay in the bar. |
+| Connect | Opens "Invite Asha to connect" (a sheet): "You can add a note to say how you know each other. It is optional.", the note field ("Add a note (optional)", placeholder "For example: we met at the Bengaluru chapter meet.", "12 of 300 characters"), **Cancel** and **Send without a note** / **Send** (sentence case since 15 Dec 2026, My Network's words). The people search's Connect opens the same sheet. The note is trimmed and sent only when there is one. "Invitation sent to Asha." and Pending; or, when Asha had invited the reader, "You and Asha are now connected." and Message moves first. |
+| Pending | "Withdraw invitation?" → **Withdraw** → "Invitation withdrawn." and Connect again. |
+| Accept / Ignore | "You and Asha are now connected." (Message moves first) / "Invitation ignored." (Connect). |
+| Connected | "Remove Asha from your connections?" / "Asha will not be told. You will each stop following the other, and you can connect again later." → **Remove connection** → "Asha is no longer a connection." and Connect. |
+| Refusals | The API's sentence as a toast (`NETWORK.COOLDOWN`, `WEEKLY_LIMIT`, `YOUR_LIMIT`, `THEIR_LIMIT`, `PROFILE_PRIVATE`, `NOT_CONNECTABLE`); after any refusal the relation is read again. `ALREADY_INVITED`, `ALREADY_CONNECTED` and `INVITATION_CLOSED` only mean the page was stale: the relation is read again and nothing is said. Connecting or removing reads the member again (both follows change). |
+| Photo and cover | The photo opens full size when there is one (spoken "View Asha Verma’s photo"), a cover the member chose too ("View Asha Verma’s cover image"); the default band and the initials are not buttons. The viewer is the whole screen in `#1B1F23`, the photo a circle of up to 500 dp, the cover 4:1 across the screen with 4 dp corners, a white 28 dp cross (Close) top right; Back closes it. |
+
+While the page is read, its top is `MemberHero.preview` from what the opener handed over (`MemberPreview.mine`: My Profile's name, photo, cover, headline, place, years and, given its Experience and Education, the intro line), line for line as the page draws it: the follow line, which only the page knows, is held by a grey bar of its height (`member.followLine.pending`). So nothing under the head moves when the page arrives; only the network line, read after the page, comes in later.
+
+The relation is held by `ConnectController` (`connections/connect_controller.dart`), built by `MemberProfileController` once the page is read (the page may be opened by slug; the relation needs the account id) and read for every reader; its changes reach the page through the page's controller. Its failure never fails the page. Since 15 Dec 2026 both follow `NetworkEvents` (NETWORK.md D10): an invitation sent, withdrawn, accepted, ignored or a connection removed anywhere else in the app (My Network, the search, Home's people) moves the buttons with no new read, and an accept or a removal reads the member again (their counts and follows changed).
+
+### Experience (`members/member_career.dart`)
+
+Roles and career breaks in one list, newest first (`memberCareer`, the app's `newerFirst` / `experienceKeys`, the website's `experienceTimeline`). Several roles in a row at one company (`companyKey`: the linked company's page, else the name trimmed and in lower case; only neighbours group) are one block, `CompanyRolesTile`: the logo, the company (opening its page when linked), the time there (`companyTenure`: overlaps counted once, a current role to today, a year-only end to its December but never past today, "Less than a month" at 0), then each role on a dot and a line: title, employment type, "Mar 2019 — Present · 3 yrs 2 mos", city, two lines of description. A lone role is the `ExperienceTile` row it was; a break is `CareerBreakTile` ("Career break · Caring for family"). Keys: `exp.<id>` per role, `expGroup.<first id>` and `expCompany.<first id>` for a block, `break.<id>`.
+
+### The side cards
+
+- **Mentor Offerings** (`member_offerings_card.dart`), after Chapters & Councils, for a member who mentors with something live: "3 Available", the first three (kind chip **1:1 Session**, **Group Session** or **Resources**; the title; **Free** or "₹1,500"), and **Mentor Profile**. Every row and the button open the mentor's page, where booking and paying already are (owner's choice Q2). Read as the website reads them (`member_extras_repository.dart`).
+- **More Profiles for You** (`more_profiles_card.dart`), last, signed in only (one's own page too): five people (seven are asked for, so that leaving out the member and the reader still leaves five), each with the photo, name, company (else the reason) and **Follow**, which turns to a waiting **Following**. A row opens that member. Hidden when empty or when the read fails.
+
+## The lists
+
+- `FollowListsScreen` (`members/follow_lists_screen.dart`): **Network** with **Followers (41)** · **Following (12)**, opened on the tapped count; rows of a 48 dp photo, name and headline (designation, else company) and **Follow** (primary) / **Following** (secondary) for a signed-in reader on everyone but themselves, changed at once and back with the API's sentence when refused; "No followers yet." / "Not following anyone yet."; "Could not load this list. Try again." with **Try Again**; 20 at a time as it scrolls.
+- `ConnectionPeopleScreen` (`connections/people_list_screen.dart`): `.memberConnections` (**240 Connections**, newest first) and `.mutual` (**3 Mutual Connections**); rows open the member; 20 at a time as it scrolls.
+
+## API
+
+| Call | Used by |
+|---|---|
+| `GET /network/relation/:userId` (404: hidden, no relation) | `ConnectController` |
+| `GET /network/invitations?direction=received\|sent&page&limit=20` | `InvitationsController`, the My Network landing's first three |
+| `POST /network/invitations {userId, note?}` → `{outcome: SENT\|CONNECTED, relation?}` | Connect |
+| `POST /network/invitations/:id/accept` / `…/ignore`, `DELETE /network/invitations/:id` → `{reinviteInDays}` | the invitations and the head |
+| `DELETE /network/connections/:userId` | Connected → Remove connection, and My Network's Connections (⋮ → Remove connection) |
+| `GET /network/members/:userId/connections?page&limit=20&sort=recent`, `GET /network/mutual/:userId?page&limit=20` | `ConnectionPeopleScreen` |
+| `GET /members/:id/followers` / `following?page&limit=20`, `POST` / `DELETE /members/:id/follow` | `FollowListsScreen` |
+| `GET /mentor-services/mentors/:mentorProfileId`, `GET /mentor-plans/by-mentor/:id`, `GET /mentorship/group-sessions?hostId&limit=12&sortDir=asc` | Mentor Offerings |
+| `GET /members/me/suggestions?limit=7`, `POST /members/:id/follow` | More Profiles for You |
+| `GET /network/summary` | My Network: the tab's badge (`invitationsReceived`), the drawer's connections, Manage my network's figures |
+| `GET /network/suggestions?limit=24&page=` (to 50 pages), `GET /network/suggestions/cohort?signal=&name=&limit=24&page=`, `POST /network/suggestions/:userId/dismiss` | My Network's People you may know (sections and Suggestions for you), the Invitation manager's Suggestions for you |
+| `GET /network/people?search=&page=&limit=10` | the app's search (People) |
+| `GET /network/connections?page=&limit=20&sort=recent\|name\|lastName&search=` | My Network's Connections |
+| `GET /members/me/following?outside=connections&page=&limit=20`, `GET /members/<my id>/followers?page=&limit=20` | My Network's Following & followers |
+
+## My Network (built 15-17 Dec 2026)
+
+My Network was built on these pieces (NETWORK.md): `ConnectionsRepository` grew the summary, suggestions, cohorts, dismiss, people search and one's own lists; the Invitation manager is this page's screen re-dressed; the member page's `onOpenMyConnections` is wired, so one's own connection count opens My Network's Connections. `InvitationRow` is drawn on the kit's `MnPersonRow` / `MnAcceptedRow` now.
+
+## Wiring
+
+- Every `/network` link goes through `MyNetworkNav.openPath` (NETWORK.md D13): `/network` and `?tab=grow` the My Network tab, `?tab=invitations[&direction=sent][&focus=<id>]` the Invitation manager, `?tab=connections` Connections, `?tab=following[&list=followers]` Following & followers, the app's own `?tab=manage` Manage my network.
+- The `network` notice (`{kind: 'network', tab: 'invitations', invitationId, direction?}`) → `MyNetworkNav.openInvitationManager(context, sent:, focusId: invitationId)`, after `MyNetworkController.current?.noteNetworkNotice()` reads the badge again; any other network notice opens what its `tab` names, else the tab. "Accepted your invitation" is a `member` notice: the profile.
+- `memberProfileScreen`'s builder passes `onOpenMember` (a row opens `/members/<id>` through the app's own routes) and `onOpenMyConnections` (`MyNetworkNav.openConnections`).

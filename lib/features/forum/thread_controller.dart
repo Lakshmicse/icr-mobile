@@ -77,7 +77,17 @@ class ThreadController extends ChangeNotifier {
   /// The discussion is gone, or never was (404): the page says so instead of offering a retry.
   bool get notFound => _notFound;
 
-  List<FeedReply> get replies => _replies;
+  /// The replies to draw: without the ones the reader hid ("I don't want to see this", from the timeline's comments)
+  /// and the answers under them, as the website's discussion page (`ReplyTree`) and the timeline leave them out. The
+  /// list read keeps them, so an answer on a later page still finds its hidden parent and leaves with it.
+  List<FeedReply> get replies => _visible(_replies);
+
+  static List<FeedReply> _visible(List<FeedReply> replies) => [
+    for (final r in replies)
+      if (!r.hiddenByMe) r.children.isEmpty ? r : r.copyWith(children: _visible(r.children)),
+  ];
+
+  /// The forum's count, which counts hidden replies too, as the website's heading does.
   int get totalReplies => _totalReplies;
   bool get repliesLoading => _repliesLoading;
   bool get loadingMoreReplies => _loadingMoreReplies;

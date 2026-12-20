@@ -1,0 +1,22 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/network/suggestions/cohort?signal=SCHOOL&name=Anna+University&limit=24&page=1",
+    "viewer": "vendor",
+    "viewerId": "cmuwohhe7000gmyasu76joi1p",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:36Z",
+    "ms": 94,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "114",
+      "X-RateLimit-Reset": "59",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"2-l9Fw4VUO7kr8CvBlt4zaMCqXZ0w\""
+    },
+    "state": "A school nobody shares with Vivek: an empty array",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": []
+}

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -25,6 +26,8 @@ class AppShell extends StatefulWidget {
     this.drawer,
     this.learning,
     this.mentorship,
+    this.network,
+    this.networkBadge,
     this.forums,
     this.marketplace,
     this.jobs,
@@ -38,9 +41,21 @@ class AppShell extends StatefulWidget {
   /// one is not given.
   final Widget? learning;
   final Widget? mentorship;
+
+  /// My Network, the bar's fourth tab, where Marketplace was (owner, 15 Dec 2026: "Remove the Marketplace from the
+  /// Bottom Navigation bar and Replce it with the My Network .").
+  final Widget? network;
+
+  /// Forums and Marketplace are tabs with no slot in the bar ([IcrBottomNav.tabs]): [goToTab] opens them (the
+  /// website's `/community` and `/vendors` links, the app's search, Home's rails, the drawer), no bar item is lit
+  /// while one shows, and Back from it goes Home.
   final Widget? forums;
   final Widget? marketplace;
   final Widget? jobs;
+
+  /// The invitations waiting for the reader, drawn as a red count on My Network in the bar (`MyNetworkController.badge`);
+  /// null draws none.
+  final ValueListenable<int>? networkBadge;
 
   /// The profile menu, opened from the Home header's photo.
   final Widget? drawer;
@@ -53,30 +68,24 @@ class AppShell extends StatefulWidget {
   /// to them after Android ended it in the background (owner, 14 Nov 2026). Null keeps nothing (tests).
   final String? restorationId;
 
-  /// The shell a context belongs to: the one it is inside, or the one a screen
-  /// pushed with [push] sits over.
-  static _AppShellState? _of(BuildContext context) =>
-      context.findAncestorStateOfType<_AppShellState>() ??
-      context.getInheritedWidgetOfExactType<_ShellScope>()?.shell ??
-      _live;
+  /// The shell a context belongs to: the one it is inside, else the shell on screen ([_live]).
+  ///
+  /// A screen pushed over the shell is not inside it, and the shell on screen need not be the one it was opened from:
+  /// a company switch (in My Companies, or on the website, read again when the menu opens or the app comes back) builds
+  /// the app again under an open page, and the shell the page was opened from fades out once the page is left. So a
+  /// tab or the menu opened from the page is the new company's, and no page is closed under the member. Until 18 Dec
+  /// 2026 a page kept the shell it was opened from, and the member landed on the new company's Home with the menu
+  /// closed.
+  static _AppShellState? _of(BuildContext context) => context.findAncestorStateOfType<_AppShellState>() ?? _live;
 
-  /// The shell on screen. A route that is not a child of the shell and was not pushed with [push] (the
-  /// notifications list, a sheet) still reaches its tabs through it: "open the Jobs tab" from anywhere.
+  /// The shell on screen: the one built last, until it is disposed. Every route above it (a pushed page, the
+  /// notifications list, a sheet) reaches its tabs and menu through it: "open the Jobs tab" from anywhere. Two shells
+  /// are mounted at once only while a company switch's old one fades out, which a page over both holds still.
   static _AppShellState? _live;
 
-  /// Pushes a screen over the shell. A screen pushed any other way cannot reach
-  /// the shell's menu or tabs, because a route sits above it.
+  /// Pushes a screen over the shell. From it, [goToTab] and [openDrawer] reach the shell on screen.
   static Future<T?> push<T>(BuildContext context, WidgetBuilder builder) =>
-      Navigator.of(context).push(_route<T>(_of(context), builder));
-
-  static MaterialPageRoute<T> _route<T>(_AppShellState? shell, WidgetBuilder builder) => MaterialPageRoute<T>(
-    builder: (_) => shell == null
-        ? Builder(builder: builder)
-        : _ShellScope(
-            shell: shell,
-            child: Builder(builder: builder),
-          ),
-  );
+      Navigator.of(context).push(MaterialPageRoute<T>(builder: builder));
 
   /// Leaves every screen pushed over the shell, so the shell shows again.
   static void _backToShell(BuildContext context) => Navigator.of(context).popUntil((route) => route.isFirst);
@@ -91,7 +100,8 @@ class AppShell extends StatefulWidget {
   }
 
   /// Opens a tab from a screen pushed over the shell, the way its bottom bar
-  /// does: the screen is left and the tab shows.
+  /// does: the screen is left and the tab shows. A tab with no slot in the bar
+  /// (Forums, Marketplace) opens only this way.
   static void goToTab(BuildContext context, AppTab tab) {
     final shell = _of(context);
     if (shell == null) return;
@@ -101,6 +111,16 @@ class AppShell extends StatefulWidget {
 
   /// The tab on screen (the profile menu marks its row); null outside a shell.
   static AppTab? currentTab(BuildContext context) => _of(context)?._tab;
+
+  /// The count of invitations waiting that the shell's bar draws on My Network, for a bar drawn under a screen pushed
+  /// over the shell ([ShellPage]); null outside a shell or when the shell was given none.
+  static ValueListenable<int>? networkBadgeOf(BuildContext context) => _of(context)?.widget.networkBadge;
+
+  /// The tab the reader is looking at, told as it changes: null while the drawer or the Discover sheet covers it.
+  /// Home's timeline counts time on screen and checks for new posts only while it shows (HOME_TIMELINE.md §1.13).
+  /// Null for a context that is not inside a shell (a screen mounted alone, a pushed page).
+  static ValueListenable<AppTab?>? shownTab(BuildContext context) =>
+      context.findAncestorStateOfType<_AppShellState>()?._shown;
 
   /// Goes back to the Home tab from anywhere inside the shell.
   static void selectHome(BuildContext context) {
@@ -131,7 +151,12 @@ class _AppShellState extends State<AppShell>
     vsync: this,
     duration: const Duration(milliseconds: 260),
     reverseDuration: const Duration(milliseconds: 200),
-  )..addStatusListener((_) => setState(() {}));
+  )..addStatusListener((_) => setState(_updateShown));
+
+  /// [AppShell.shownTab]: the open tab, or null while the drawer or Discover covers it.
+  final _shown = ValueNotifier<AppTab?>(AppTab.home);
+
+  void _updateShown() => _shown.value = _drawerOpen || _discoverOpen ? null : _tab;
 
   static const _tint = AppColors.primary;
 
@@ -152,6 +177,13 @@ class _AppShellState extends State<AppShell>
               'Finding a mentor, booking a session and following a programme are currently available on the website.',
           sitePath: '/mentorship',
         ),
+    widget.network ??
+        UpcomingTab(
+          title: 'My Network',
+          icon: Transform.scale(scale: 1.6, child: const NavIcon(NavGlyph.network, color: _tint)),
+          summary: 'Your connections, invitations and people you may know are currently available on the website.',
+          sitePath: '/network',
+        ),
     widget.forums ??
         const UpcomingTab(
           title: 'Forums',
@@ -170,12 +202,14 @@ class _AppShellState extends State<AppShell>
     widget.jobs ??
         UpcomingTab(
           title: 'Jobs',
-          icon: Transform.scale(scale: 1.45, child: const BriefcaseIcon(color: _tint)),
+          icon: Transform.scale(scale: 1.45, child: const NavIcon(NavGlyph.jobs, color: _tint)),
           summary: 'Job search, application tracking and job alerts are currently available on the website.',
           sitePath: '/jobs',
         ),
   ];
 
+  /// The Discover sheet is opening or open. The bar lights Discover then, as the website lights its Discover tile while
+  /// its panel is open; [_tab] stays the tab underneath, which Back, the saved tab and [AppShell.currentTab] read.
   bool get _discoverOpen => _discover.isForwardOrCompleted;
 
   /// The profile menu. Back has to close it before anything else: left to the
@@ -201,6 +235,7 @@ class _AppShellState extends State<AppShell>
     WidgetsBinding.instance.removeObserver(this);
     _savedTab.dispose();
     _savedPlace.dispose();
+    _shown.dispose();
     _bar.dispose();
     _discover.dispose();
     super.dispose();
@@ -219,6 +254,7 @@ class _AppShellState extends State<AppShell>
     if (tab != AppTab.discover) {
       _tab = tab;
       _opened.add(tab);
+      _updateShown();
     }
     final place = _savedPlace.value;
     if (place != null) WidgetsBinding.instance.addPostFrameCallback((_) => _reopen(place));
@@ -249,6 +285,7 @@ class _AppShellState extends State<AppShell>
     setState(() {
       _tab = tab;
       _opened.add(tab);
+      _updateShown();
     });
     _savedTab.value = tab;
   }
@@ -269,6 +306,7 @@ class _AppShellState extends State<AppShell>
     AppTab.home || AppTab.discover => '/',
     AppTab.learning => '/learning',
     AppTab.mentorship => '/mentorship',
+    AppTab.network => '/network',
     AppTab.forums => '/community',
     AppTab.marketplace => '/vendors',
     AppTab.jobs => '/jobs',
@@ -286,12 +324,7 @@ class _AppShellState extends State<AppShell>
       openSitePage(context, door.sitePath);
       return;
     }
-    unawaited(
-      ScreenTrail.instance.opening(
-        door.sitePath,
-        () => Navigator.of(context).push(AppShell._route<void>(this, screen)),
-      ),
-    );
+    unawaited(ScreenTrail.instance.opening(door.sitePath, () => AppShell.push<void>(context, screen)));
   }
 
   @override
@@ -304,6 +337,10 @@ class _AppShellState extends State<AppShell>
           _scaffold.currentState?.closeDrawer();
         } else if (_discoverOpen) {
           _discover.reverse();
+        } else if (ModalRoute.of(context)?.willHandlePopInternally ?? false) {
+          // Something drawn over the tab without a route of its own (the reaction picker) holds Back on this page and
+          // is closed by it; switching to Home as well would carry the picker's tab away under it (review R36).
+          Navigator.of(context).pop();
         } else {
           _show(AppTab.home);
         }
@@ -312,7 +349,10 @@ class _AppShellState extends State<AppShell>
         key: _scaffold,
         backgroundColor: Colors.white,
         drawer: widget.drawer,
-        onDrawerChanged: (open) => setState(() => _drawerOpen = open),
+        onDrawerChanged: (open) => setState(() {
+          _drawerOpen = open;
+          _updateShown();
+        }),
         drawerScrimColor: AppColors.scrim,
         body: NotificationListener<ScrollNotification>(
           onNotification: (n) => _discoverOpen ? false : _bar.onScroll(n),
@@ -340,19 +380,13 @@ class _AppShellState extends State<AppShell>
         bottomNavigationBar: HidingBar(
           controller: _bar,
           barHeight: IcrBottomNav.height,
-          child: IcrBottomNav(current: _tab, onSelect: _select),
+          child: IcrBottomNav(
+            current: _discoverOpen ? AppTab.discover : _tab,
+            onSelect: _select,
+            networkBadge: widget.networkBadge,
+          ),
         ),
       ),
     );
   }
-}
-
-/// Lets a screen pushed over the shell reach the shell's menu.
-class _ShellScope extends InheritedWidget {
-  const _ShellScope({required this.shell, required super.child});
-
-  final _AppShellState shell;
-
-  @override
-  bool updateShouldNotify(_ShellScope oldWidget) => shell != oldWidget.shell;
 }

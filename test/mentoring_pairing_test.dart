@@ -56,7 +56,7 @@ void main() {
   group('the page', () {
     testWidgets('a mentee sees who it is with, what needs attention first, and every section', (tester) async {
       await pump(tester);
-      expect(find.text('Your Mentor'), findsOneWidget);
+      expect(find.text('My Mentor'), findsOneWidget);
       expect(find.text('Anand Iyer'), findsWidgets);
       expect(find.textContaining('Mentor since'), findsOneWidget);
       // Only the mentor can mark an hour held, so a mentee is told who closes it, not asked to.
@@ -80,7 +80,7 @@ void main() {
 
     testWidgets('a mentor sees Book a session, and Mark held on the session that slipped', (tester) async {
       await pump(tester, world: PairingWorld(side: 'MENTOR'));
-      expect(find.text('Your Mentee'), findsOneWidget);
+      expect(find.text('My Mentee'), findsOneWidget);
       expect(find.textContaining('Mentee since'), findsOneWidget);
       expect(find.text('Book a Session'), findsOneWidget);
       expect(find.text('Mark as Held'), findsWidgets);
@@ -100,7 +100,7 @@ void main() {
       fail = false;
       await tester.tap(find.text('Try Again'));
       await settle(tester);
-      expect(find.text('Your Mentor'), findsOneWidget);
+      expect(find.text('My Mentor'), findsOneWidget);
       expect(api.count('GET /mentorship/pair-anand'), 2);
     });
 
@@ -216,6 +216,7 @@ void main() {
         ..modes = ['PHONE'];
       final (api, _, _) = await pump(tester, world: w);
       await tapText(tester, 'Book a Session');
+      expect(find.text('Free Times in My Hours'), findsOneWidget);
       expect(find.text('Video Call'), findsNothing, reason: 'the mentor does not meet by video');
       expect(find.text('Phone'), findsOneWidget);
       await tester.tap(find.text('6:00 PM'));
@@ -792,7 +793,7 @@ void main() {
   group('the plan behind it', () {
     testWidgets('an ongoing plan shows what is left of it, and its buyer may stop it renewing', (tester) async {
       final (api, _, w) = await pump(tester, world: PairingWorld(withPlan: true));
-      expect(find.text('Your Plan'), findsOneWidget);
+      expect(find.text('My Plan'), findsOneWidget);
       expect(find.text('Monthly leadership coaching'), findsOneWidget);
       expect(find.text('1 of 2 sessions left'), findsOneWidget);
       await tapText(tester, 'Do Not Renew');
@@ -812,7 +813,7 @@ void main() {
       final w = PairingWorld(withPlan: true, programme: true)..slots = [DateTime(2026, 10, 28, 18)];
       final (api, _, _) = await pump(tester, world: w);
       expect(find.text('Programme'), findsOneWidget);
-      expect(find.text('Held'), findsWidgets);
+      expect(find.text('Completed'), findsWidgets);
       expect(find.text('Next to Book'), findsOneWidget);
       expect(find.text('No goals yet. A goal is what you both work towards.'), findsNothing);
       await tapText(tester, 'Request a Time');
@@ -869,9 +870,9 @@ void main() {
       await tester.tap(inDialog('Mark Complete'));
       await settle(tester);
       expect(api.bodyOf('PATCH /mentorship/pair-anand'), {'status': 'COMPLETED'});
-      expect(find.text('Your Review'), findsOneWidget);
+      expect(find.text('My Review'), findsOneWidget);
       expect(find.text('Rate This Mentorship'), findsOneWidget);
-      expect(find.text('Your Certificate'), findsOneWidget);
+      expect(find.text('My Certificate'), findsOneWidget);
       expect(find.text('Mentoring completion certificate'), findsOneWidget);
       await tapKey(tester, 'certificate-card');
       expect(find.text('ICR-MENTEE-2026-BHARATXX'), findsOneWidget);
@@ -881,6 +882,8 @@ void main() {
       final w = PairingWorld(status: 'COMPLETED');
       final (api, _, _) = await pump(tester, world: w);
       await tapText(tester, 'Rate This Mentorship');
+      expect(find.text('Rate My Mentorship with Anand'), findsOneWidget);
+      expect(find.text('My Rating'), findsOneWidget);
       await tester.tap(find.text('Send Review'));
       await tester.pump();
       expect(find.text('Select a rating from one to five stars.'), findsOneWidget);

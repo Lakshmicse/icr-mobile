@@ -20,6 +20,7 @@ import 'package:provider/provider.dart';
 
 import 'helpers/feed_fixtures.dart';
 import 'helpers/fonts.dart';
+import 'helpers/timeline_harness.dart';
 import 'notifications_fakes.dart';
 
 /// What a member is told when someone reacts to, reposts or tags them in a discussion (the portal's
@@ -218,6 +219,8 @@ void main() {
             providers: [
               ChangeNotifierProvider<JobsController>(create: (_) => JobsController(DemoJobsRepository())),
               ChangeNotifierProvider<FeedController>(create: (_) => FeedController(DemoFeedRepository())),
+              // Posts open through the timeline (`openPostBySlug`), as `lib/app.dart` provides it.
+              ...timelineProviders(),
             ],
             child: Builder(
               builder: (shell) {

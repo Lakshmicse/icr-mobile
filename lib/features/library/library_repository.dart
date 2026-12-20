@@ -14,6 +14,11 @@ abstract class LibraryRepository {
   /// How many documents the signed-in person shared; 0 signed out.
   Future<int> myUploadCount();
 
+  /// The signed-in person's own documents, in any status, as My Contributions' chips: their categories, their
+  /// formats with how many of their documents hold each, and how many they shared (read from
+  /// `GET /documents?mine=true`, since the facet routes take no "mine"). Empty signed out.
+  Future<LibraryFacets> myFacets();
+
   /// One document by id. The API has no `GET /documents/:id`, so a screen opened by id alone has the
   /// library read for it; throws a 404-style `ApiError` when it is no longer there.
   Future<LibraryDocument> document(String id);

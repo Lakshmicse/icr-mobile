@@ -6,6 +6,7 @@ import '../../account/widgets/account_kit.dart' show CoverBand, profileCovers;
 import '../../feed/widgets/feed_avatar.dart';
 import '../mentorship_models.dart';
 import '../mentorship_styles.dart';
+import 'mentor_save_button.dart';
 
 /// One mentor in the grid: a landscape cover with a round photo centred over
 /// its lower edge, then, centred, the name with its seal, the role line and
@@ -13,8 +14,21 @@ import '../mentorship_styles.dart';
 /// Message button at the foot (owner, 12 Nov 2026: "connect to message them and
 /// click on the other space it will goes to profile"). The rest of the card
 /// opens the profile.
+///
+/// Two parts are opt-in, so a card drawn without them (My Mentoring's) is as it always was: [showStanding] adds the
+/// website's ribbon ("FEATURED" or "TOP MENTOR", on the photo's lower edge) and the standing line under the role ("★
+/// 4.8 (12 reviews)", "3 sessions delivered", "New to the directory"); [onSave] adds the save heart at the cover's
+/// top-left.
 class MentorCard extends StatelessWidget {
-  const MentorCard({super.key, required this.mentor, required this.onTap, this.onMessage, this.bottomPad = 8.0});
+  const MentorCard({
+    super.key,
+    required this.mentor,
+    required this.onTap,
+    this.onMessage,
+    this.bottomPad = 8.0,
+    this.showStanding = false,
+    this.onSave,
+  });
 
   /// The cover and the photo that stands centred over its lower edge (owner's reference, 12 Nov 2026: the
   /// "people you may know" card — photo in the middle, the words centred under it, one pill button at the foot).
@@ -22,6 +36,17 @@ class MentorCard extends StatelessWidget {
   static const _photo = 68.0;
   static const _photoTop = 10.0;
   static const _headHeight = _photoTop + _photo + 3;
+
+  /// The ribbon: a 16 dp pill centred on the photo's ring's lower edge, so it covers the photo's last 6 dp (LinkedIn's
+  /// badge on a photo). The website pins it to the cover's top-right, which at 360 dp leaves it no room beside the
+  /// centred photo.
+  static const ribbonHeight = 16.0;
+  static const _ringBottom = _photoTop - 2 + _photo + 4;
+  static const ribbonTop = _ringBottom - ribbonHeight / 2;
+
+  /// The head is this much taller on every card that shows the standing line, so the ribbon clears the name and the
+  /// names stay level across a row.
+  static const standingHeadGrowth = 8.0;
 
   final Mentor mentor;
   final VoidCallback onTap;
@@ -31,6 +56,12 @@ class MentorCard extends StatelessWidget {
 
   /// Under the last chip. The landing's cards stand a little taller than Find Mentors'.
   final double bottomPad;
+
+  /// The ribbon and the standing line.
+  final bool showStanding;
+
+  /// Saves the mentor, or takes the save back; null draws no heart.
+  final VoidCallback? onSave;
 
   @override
   Widget build(BuildContext context) {
@@ -52,12 +83,12 @@ class MentorCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
-                  height: _headHeight,
-                  child: _Head(mentor: mentor),
+                  height: showStanding ? _headHeight + standingHeadGrowth : _headHeight,
+                  child: _Head(mentor: mentor, showRibbon: showStanding, onSave: onSave),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 9.5),
-                  child: _Body(mentor: mentor),
+                  child: _Body(mentor: mentor, showStanding: showStanding),
                 ),
                 if (onMessage != null) ...[
                   // The cards of a row stand as tall as the taller; the button keeps to the foot of each.
@@ -78,12 +109,15 @@ class MentorCard extends StatelessWidget {
 }
 
 class _Head extends StatelessWidget {
-  const _Head({required this.mentor});
+  const _Head({required this.mentor, this.showRibbon = false, this.onSave});
 
   final Mentor mentor;
+  final bool showRibbon;
+  final VoidCallback? onSave;
 
   @override
   Widget build(BuildContext context) {
+    final ribbon = showRibbon ? mentor.ribbon : null;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -106,7 +140,54 @@ class _Head extends StatelessWidget {
             ),
           ),
         ),
+        if (ribbon != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: MentorCard.ribbonTop,
+            height: MentorCard.ribbonHeight,
+            child: Center(child: _Ribbon(ribbon: ribbon)),
+          ),
+        if (onSave != null)
+          Positioned(
+            left: 0,
+            top: 0,
+            child: MentorSaveButton(saved: mentor.saved, onTap: onSave!),
+          ),
       ],
+    );
+  }
+}
+
+/// "FEATURED" or "TOP MENTOR" in a white pill with navy words; a long press (and a screen reader) gives the website's
+/// sentence for it.
+class _Ribbon extends StatelessWidget {
+  const _Ribbon({required this.ribbon});
+
+  final MentorRibbon ribbon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: ribbon.title,
+      excludeFromSemantics: true,
+      child: Semantics(
+        container: true,
+        label: ribbon.title,
+        excludeSemantics: true,
+        child: Container(
+          key: const ValueKey('mentor-card-ribbon'),
+          height: MentorCard.ribbonHeight,
+          padding: const EdgeInsets.symmetric(horizontal: 7),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(MentorCard.ribbonHeight / 2),
+            boxShadow: const [BoxShadow(color: Color(0x2E0F2A4A), blurRadius: 3, offset: Offset(0, 1))],
+          ),
+          child: Text(ribbon.label, maxLines: 1, softWrap: false, style: MentorshipText.ribbon),
+        ),
+      ),
     );
   }
 }
@@ -154,9 +235,10 @@ class _Band extends StatelessWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.mentor});
+  const _Body({required this.mentor, this.showStanding = false});
 
   final Mentor mentor;
+  final bool showStanding;
 
   @override
   Widget build(BuildContext context) {
@@ -188,6 +270,7 @@ class _Body extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
+        if (showStanding) ...[const SizedBox(height: 4), _Standing(mentor: mentor)],
         if (expertise.isNotEmpty) ...[
           const SizedBox(height: 5),
           Text(
@@ -198,6 +281,37 @@ class _Body extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// The standing line (the website's `MentorShelfCard`): with reviews, a gold star, the rating to one place and "(12
+/// reviews)"; else "3 sessions delivered"; else "New to the directory".
+class _Standing extends StatelessWidget {
+  const _Standing({required this.mentor});
+
+  static const star = Color(0xFFF5A623);
+
+  final Mentor mentor;
+
+  @override
+  Widget build(BuildContext context) {
+    final standing = mentor.standing;
+    final rating = standing.rating;
+    return Row(
+      key: const ValueKey('mentor-card-standing'),
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (rating != null) ...[
+          const Icon(Icons.star_rounded, size: 14, color: star),
+          const SizedBox(width: 2),
+          Text(rating, style: MentorshipText.standingRating),
+          const SizedBox(width: 3),
+        ],
+        Flexible(
+          child: Text(standing.text, style: MentorshipText.standing, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
       ],
     );
   }
@@ -252,6 +366,8 @@ class MentorRow extends StatelessWidget {
     this.viewerId,
     this.gap = 6.5,
     this.bottomPad = 8.0,
+    this.showStanding = false,
+    this.onSave,
   });
 
   final Mentor left;
@@ -265,6 +381,19 @@ class MentorRow extends StatelessWidget {
   final String? viewerId;
   final double gap;
   final double bottomPad;
+
+  /// As [MentorCard.showStanding].
+  final bool showStanding;
+
+  /// Saves a mentor from their card's heart. Null: no card has a heart.
+  final void Function(Mentor)? onSave;
+
+  /// The card's heart: never on the viewer's own card.
+  VoidCallback? _saveFor(Mentor m) {
+    final save = onSave;
+    if (save == null || (m.userId != null && m.userId == viewerId)) return null;
+    return () => save(m);
+  }
 
   /// The card's Message: only for a mentor with an account to reach who is not the viewer.
   VoidCallback? _messageFor(Mentor m) {
@@ -285,6 +414,8 @@ class MentorRow extends StatelessWidget {
               onTap: () => onOpen(left),
               onMessage: _messageFor(left),
               bottomPad: bottomPad,
+              showStanding: showStanding,
+              onSave: _saveFor(left),
             ),
           ),
           SizedBox(width: gap),
@@ -296,6 +427,8 @@ class MentorRow extends StatelessWidget {
                     onTap: () => onOpen(right!),
                     onMessage: _messageFor(right!),
                     bottomPad: bottomPad,
+                    showStanding: showStanding,
+                    onSave: _saveFor(right!),
                   ),
           ),
         ],
@@ -316,6 +449,8 @@ class MentorGrid extends StatelessWidget {
     this.rowGap = 5,
     this.bottomPad = 8.0,
     this.firstRowTrim = firstRowTrimDefault,
+    this.showStanding = false,
+    this.onSave,
   });
 
   /// The design's first row stands 3 dp shorter than the rows below it (its two
@@ -335,6 +470,10 @@ class MentorGrid extends StatelessWidget {
   /// Taken from the first row's bottom padding.
   final double firstRowTrim;
 
+  /// As [MentorRow.showStanding] and [MentorRow.onSave].
+  final bool showStanding;
+  final void Function(Mentor)? onSave;
+
   @override
   Widget build(BuildContext context) {
     final rows = (mentors.length + 1) ~/ 2;
@@ -351,6 +490,8 @@ class MentorGrid extends StatelessWidget {
               onMessage: onMessage,
               viewerId: viewerId,
               bottomPad: i == 0 ? bottomPad - firstRowTrim : bottomPad,
+              showStanding: showStanding,
+              onSave: onSave,
             ),
           ],
         ],

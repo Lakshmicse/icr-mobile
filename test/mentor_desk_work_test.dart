@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icr_mobile/core/theme/app_colors.dart';
+import 'package:icr_mobile/features/mentor_desk/desk_people_tabs.dart' show DeskEarningsTab, DeskReviewsTab;
 import 'package:icr_mobile/features/mentor_desk/desk_setup_tabs.dart';
 import 'package:icr_mobile/features/mentor_desk/mentor_desk_controller.dart';
 import 'package:icr_mobile/features/mentor_desk/mentor_desk_models.dart';
 import 'package:icr_mobile/features/mentor_desk/mentor_desk_repository.dart';
 import 'package:icr_mobile/features/mentorship_my/mentoring_clock.dart';
-import 'package:icr_mobile/features/mentorship_my/pairing_screen.dart';
 import 'package:icr_mobile/features/mentorship_my/widgets/kit.dart';
 
 import 'helpers/fonts.dart';
@@ -101,28 +102,6 @@ void main() {
       expect(weekdayNames[b.weekday], 'Tuesday');
     });
 
-    test('what needs the mentor is derived from the sales, the terms and the pairings, on the pinned clock', () async {
-      final w = DeskWorld();
-      final c = MentorDeskController(MentorDeskRepository(api: w.api().client()), nowFn: () => _now);
-      await c.start();
-      await c.mentoring.received.load();
-      expect(c.gate, DeskGate.ready);
-      expect(c.freeRequests.map((r) => r.id), containsAll(['r-isha', 'r-vikram']));
-      expect(c.sessionRequests.map((r) => r.id), ['p-req', 'p-free', 'p-asked-again']);
-      expect(c.heldTimes.map((r) => r.id), ['p-held']);
-      expect(c.programmeRequests.map((t) => t.id), ['t-prog']);
-      expect(c.unpaidTerms.map((t) => t.id), ['t-unpaid']);
-      expect(c.activeTerms.map((t) => t.id), ['t-run']);
-      expect(c.requestCount, 6);
-      expect(c.issues.map((r) => r.id), ['p-issue']);
-      expect(c.endedCalls.map((r) => r.id), ['p-ended']);
-      expect(c.moveRequests.map((r) => r.id), ['p-move']);
-      expect(c.upcomingCalls.map((r) => r.id), ['p-ahead']);
-      expect(c.waiting.map((r) => r.id), containsAll(['p-held', 'p-mine']));
-      expect(c.workCount, 3);
-      c.dispose();
-    });
-
     test('the gate tells no profile from a profile in review from the desk', () async {
       Future<DeskGate> gate(DeskWorld w) async {
         final c = MentorDeskController(MentorDeskRepository(api: w.api().client()), nowFn: () => _now);
@@ -141,183 +120,12 @@ void main() {
     });
   });
 
-  group('Work', () {
-    testWidgets('sorts the paid work into what needs the mentor, what is ahead, what waits and what runs', (
-      tester,
-    ) async {
-      await pumpDesk(tester, DeskWorld(), tab: DeskTab.work);
-      expect(find.text('ACTION NEEDED'), findsOneWidget);
-      for (final k in ['issue-p-issue', 'ended-p-ended', 'move-p-move']) {
-        expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
-      }
-      expect(find.text('UPCOMING CALLS'), findsOneWidget);
-      expect(find.byKey(const ValueKey('call-p-ahead')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('call-p-mine')),
-        findsNothing,
-        reason: 'a move the mentor asked for waits on the mentee',
-      );
-      expect(find.text('WAITING FOR OTHERS'), findsOneWidget);
-      expect(find.byKey(const ValueKey('waiting-p-mine')), findsOneWidget);
-      expect(find.byKey(const ValueKey('waiting-p-held')), findsOneWidget);
-      expect(find.text('ACTIVE PROGRAMMES AND PLANS'), findsOneWidget);
-      expect(find.byKey(const ValueKey('running-t-run')), findsOneWidget);
-      expect(find.textContaining('1 of 2 sessions left'), findsOneWidget);
-    });
-
-    testWidgets('nothing owed says so', (tester) async {
-      final w = DeskWorld()
-        ..sold = []
-        ..terms = [];
-      await pumpDesk(tester, w, tab: DeskTab.work);
-      expect(find.text('No Paid Work at Present'), findsOneWidget);
-    });
-
-    testWidgets('a problem a buyer reported is answered (ten characters at least), and the reply shows', (
-      tester,
-    ) async {
-      final (api, _) = await pumpDesk(tester, DeskWorld(), tab: DeskTab.work);
-      expect(find.text('"The file would not open on my phone."'), findsOneWidget);
-      await tapIn(tester, 'issue-p-issue', 'Reply');
-      await tester.enterText(find.byKey(const ValueKey('form-text')), 'Sorry');
-      await tester.tap(find.text('Send Reply'));
-      await tester.pump();
-      expect(find.text('Enter at least 10 characters.'), findsOneWidget);
-      await tester.enterText(find.byKey(const ValueKey('form-text')), 'I have sent the file again as a PDF.');
-      await tester.tap(find.text('Send Reply'));
-      await settle(tester);
-      expect(api.bodyOf('POST /mentor-services/purchases/p-issue/respond-issue'), {
-        'note': 'I have sent the file again as a PDF.',
-      });
-      expect(find.textContaining('You replied 26 Oct: I have sent the file again as a PDF.'), findsOneWidget);
-      expect(find.text('Reply Again'), findsOneWidget);
-    });
-
-    testWidgets('a call that ended is confirmed held', (tester) async {
-      final (api, _) = await pumpDesk(tester, DeskWorld(), tab: DeskTab.work);
-      await tapIn(tester, 'ended-p-ended', 'Mark as Held');
-      expect(api.count('POST /mentor-services/purchases/p-ended/complete'), 1);
-      expect(find.text('Marked as held.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('ended-p-ended')), findsNothing);
-    });
-
-    testWidgets('a call can be cancelled with a reason of five characters', (tester) async {
-      final (api, _) = await pumpDesk(tester, DeskWorld(), tab: DeskTab.work);
-      await tapIn(tester, 'ended-p-ended', 'Cancel Call');
-      await tester.enterText(find.byKey(const ValueKey('form-text')), 'Sick');
-      await tester.tap(find.text('Cancel Call').last);
-      await tester.pump();
-      expect(find.text('Enter at least 5 characters.'), findsOneWidget);
-      await tester.enterText(find.byKey(const ValueKey('form-text')), 'I was unwell that day');
-      await tester.tap(find.text('Cancel Call').last);
-      await settle(tester);
-      expect(api.bodyOf('POST /mentor-services/purchases/p-ended/cancel'), {'reason': 'I was unwell that day'});
-      expect(find.byKey(const ValueKey('ended-p-ended')), findsNothing);
-    });
-
-    testWidgets('a move the mentee asked for is accepted, or the booked time is kept', (tester) async {
-      final (api, _) = await pumpDesk(tester, DeskWorld(), tab: DeskTab.work);
-      expect(find.text('"A site visit that day"'), findsOneWidget);
-      await tapIn(tester, 'move-p-move', 'Accept New Time');
-      expect(api.count('POST /mentor-services/purchases/p-move/reschedule/accept'), 1);
-      expect(find.text('Moved to the new time.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('move-p-move')), findsNothing);
-    });
-
-    testWidgets('keeping the booked time declines the move', (tester) async {
-      final (api, _) = await pumpDesk(tester, DeskWorld(), tab: DeskTab.work);
-      await tapIn(tester, 'move-p-move', 'Keep the Booked Time');
-      expect(api.count('POST /mentor-services/purchases/p-move/reschedule/decline'), 1);
-      expect(find.text('Kept the booked time.'), findsOneWidget);
-    });
-
-    testWidgets(
-      'another time is offered from the mentor\'s free hours, with a note, and the call waits on the mentee',
-      (tester) async {
-        final (api, _) = await pumpDesk(tester, DeskWorld(), tab: DeskTab.work);
-        await tapIn(tester, 'move-p-move', 'Offer Another Time');
-        expect(find.text('Free Times in Your Hours'), findsOneWidget);
-        await tester.tap(find.text('Send New Time'));
-        await tester.pump();
-        expect(find.text('Select a time first.'), findsOneWidget);
-        await tester.tap(find.text('7:00 PM'));
-        await tester.pump();
-        await tester.enterText(find.byKey(const ValueKey('move-note')), 'Mornings are free');
-        await tester.tap(find.text('Send New Time'));
-        await settle(tester);
-        expect(api.queryOf('GET /mentorship/mentors/mp-anand/slots'), {'durationMin': 45, 'days': 14});
-        expect(api.bodyOf('POST /mentor-services/purchases/p-move/reschedule'), {
-          'scheduledAt': iso(DateTime(2026, 10, 28, 19)),
-          'note': 'Mornings are free',
-        });
-        expect(find.text('Sent. The call stays as booked until they accept.'), findsOneWidget);
-        expect(find.byKey(const ValueKey('waiting-p-move')), findsOneWidget);
-      },
-    );
-
-    testWidgets('the meeting link of a call is set, checked as the API checks it, and Join then opens it', (
-      tester,
-    ) async {
-      // p-ahead is at 10:00 five days on; ten minutes before it, its room is open.
-      mentoringNow = () => _now.add(const Duration(days: 5, minutes: -10));
-      final (api, _) = await pumpDesk(tester, DeskWorld(), tab: DeskTab.work);
-      final urls = launches(tester);
-      expect(find.text('No meeting link yet'), findsOneWidget);
-      await tapIn(tester, 'call-p-ahead', 'Meeting Link');
-      await tester.enterText(find.byKey(const ValueKey('call-link')), 'not a link');
-      await tester.tap(find.text('Save Link'));
-      await tester.pump();
-      expect(find.textContaining('Enter a full web address'), findsOneWidget);
-      await tester.enterText(find.byKey(const ValueKey('call-link')), 'meet.google.com/abc-defg-hij');
-      await tester.tap(find.text('Save Link'));
-      await settle(tester);
-      expect(api.bodyOf('PATCH /mentor-services/purchases/p-ahead/meeting-link'), {
-        'meetingLink': 'https://meet.google.com/abc-defg-hij',
-      });
-      expect(find.text('Link saved.'), findsOneWidget);
-      expect(find.text('No meeting link yet'), findsNothing);
-      await tapIn(tester, 'call-p-ahead', 'Join');
-      expect(urls, ['https://meet.google.com/abc-defg-hij']);
-    });
-
-    testWidgets('a call ahead can be cancelled, and a message opens through the purchase', (tester) async {
-      final (api, rec) = await pumpDesk(
-        tester,
-        DeskWorld(),
-        tab: DeskTab.work,
-        extra: {
-          'POST /mentor-services/purchases/p-ahead/conversation': (_) => {'conversationId': 'conv-ahead'},
-        },
-      );
-      await tapIn(tester, 'call-p-ahead', 'Message');
-      expect(rec.opened, ['conversation:conv-ahead']);
-      await tapIn(tester, 'call-p-ahead', 'Cancel');
-      await tester.enterText(find.byKey(const ValueKey('form-text')), 'A site shutdown came up');
-      await tester.tap(find.text('Cancel Call').last);
-      await settle(tester);
-      expect(api.bodyOf('POST /mentor-services/purchases/p-ahead/cancel'), {'reason': 'A site shutdown came up'});
-      expect(find.byKey(const ValueKey('call-p-ahead')), findsNothing);
-    });
-
-    testWidgets('an offer to move can be withdrawn', (tester) async {
-      final (api, _) = await pumpDesk(tester, DeskWorld(), tab: DeskTab.work);
-      await tapIn(tester, 'waiting-p-mine', 'Withdraw Offer');
-      expect(api.count('POST /mentor-services/purchases/p-mine/reschedule/decline'), 1);
-      expect(find.text('Offer withdrawn.'), findsOneWidget);
-    });
-
-    testWidgets('a running programme or plan opens its mentorship', (tester) async {
-      await pumpDesk(tester, DeskWorld(), tab: DeskTab.work);
-      await tester.ensureVisible(find.byKey(const ValueKey('running-t-run')));
-      await tester.tap(find.byKey(const ValueKey('running-t-run')));
-      await settle(tester);
-      expect(find.byType(PairingScreen), findsOneWidget);
-    });
-  });
-
-  group('Hours', () {
+  // The tab read "Hours" until 7 Dec 2026; it is Availability, the website's name (decision 11). My Mentoring's Settings
+  // took its place, and the Dashboard's Settings', on 10 Dec 2026 (the website's MentorSettings); both are read here on
+  // their own, as their rules and pieces are the new tab's.
+  group('Availability', () {
     testWidgets('shows the week in the mentor\'s own timezone, Monday first', (tester) async {
-      await pumpDesk(tester, DeskWorld(), tab: DeskTab.hours);
+      await pumpDeskTab(tester, DeskWorld(), DeskTab.availability);
       expect(find.textContaining('in Asia/Kolkata'), findsOneWidget);
       for (final d in [1, 2, 3, 4, 5, 6, 0]) {
         expect(find.byKey(ValueKey('day-$d')), findsOneWidget);
@@ -338,7 +146,7 @@ void main() {
 
     testWidgets('a window is added on several days at once, and the API gets the whole week, replaced', (tester) async {
       final w = DeskWorld();
-      final (api, _) = await pumpDesk(tester, w, tab: DeskTab.hours);
+      final (api, _) = await pumpDeskTab(tester, w, DeskTab.availability);
       await tapKey(tester, 'add-window');
       await tester.tap(find.text('Add Window'));
       await tester.pump();
@@ -366,18 +174,18 @@ void main() {
     });
 
     testWidgets('a window on top of another is refused before it is added', (tester) async {
-      await pumpDesk(tester, DeskWorld(), tab: DeskTab.hours);
+      await pumpDeskTab(tester, DeskWorld(), DeskTab.availability);
       await tapKey(tester, 'add-window');
       await tester.tap(find.byKey(const ValueKey('pick-day-2')));
       await tester.pump();
       await tester.tap(find.text('Add Window'));
       await tester.pump();
       expect(find.text('Windows on the same day must not overlap.'), findsOneWidget);
-      expect(find.text('Add a Window'), findsWidgets);
+      expect(find.text('Add Hours'), findsWidgets);
     });
 
     testWidgets('a window is removed, saved, and Discard puts the saved week back', (tester) async {
-      final (api, _) = await pumpDesk(tester, DeskWorld(), tab: DeskTab.hours);
+      final (api, _) = await pumpDeskTab(tester, DeskWorld(), DeskTab.availability);
       await tester.tap(find.byTooltip('Remove Tuesday 18:00 to 20:30'));
       await tester.pump();
       expect(find.byKey(const ValueKey('window-2-1080-1230')), findsNothing);
@@ -392,10 +200,10 @@ void main() {
     });
 
     testWidgets('an API refusal on save is shown and the edit is kept', (tester) async {
-      final (_, _) = await pumpDesk(
+      final (_, _) = await pumpDeskTab(
         tester,
         DeskWorld(),
-        tab: DeskTab.hours,
+        DeskTab.availability,
         extra: {'PUT /mentorship/mentors/me/availability': (_) => refuse('Each window must end after it starts.')},
       );
       await tester.tap(find.byTooltip('Remove Tuesday 18:00 to 20:30'));
@@ -408,7 +216,7 @@ void main() {
 
     testWidgets('with no hours the tab says members can still ask for a time', (tester) async {
       final w = DeskWorld()..blocks = [];
-      await pumpDesk(tester, w, tab: DeskTab.hours);
+      await pumpDeskTab(tester, w, DeskTab.availability);
       expect(find.textContaining('No hours set.'), findsOneWidget);
     });
   });
@@ -416,12 +224,14 @@ void main() {
   group('Settings', () {
     testWidgets('only what changed is sent, and a bio left alone keeps its formatting', (tester) async {
       final w = DeskWorld();
-      final (api, _) = await pumpDesk(tester, w, tab: DeskTab.settings);
+      final (api, _) = await pumpDeskTab(tester, w, DeskTab.settings);
       expect(find.byKey(const ValueKey('capacity-value')), findsNothing, reason: 'no mentee limit since 27 Oct');
       await tapKey(tester, 'mode-IN_PERSON');
       await tapKey(tester, 'cadence-MONTHLY');
       await tester.enterText(find.byKey(const ValueKey('timezone')), 'Asia/Dubai');
       await tester.enterText(find.byKey(const ValueKey('standing-link')), 'meet.google.com/new-room');
+      expect(find.text('My Time Zone'), findsOneWidget);
+      expect(find.text('My Standing Meeting Link'), findsOneWidget);
       await tester.enterText(find.byKey(const ValueKey('availability-note')), 'Weekday evenings');
       await tapText(tester, 'Save Settings');
       expect(api.bodyOf('PUT /mentorship/mentors/me'), {
@@ -436,7 +246,7 @@ void main() {
     });
 
     testWidgets('a bio that was edited is sent as escaped paragraphs', (tester) async {
-      final (api, _) = await pumpDesk(tester, DeskWorld(), tab: DeskTab.settings);
+      final (api, _) = await pumpDeskTab(tester, DeskWorld(), DeskTab.settings);
       await tester.enterText(find.byKey(const ValueKey('bio')), 'I help people grow.\n\nSites & portfolios');
       await tapText(tester, 'Save Settings');
       expect(api.bodyOf('PUT /mentorship/mentors/me'), {
@@ -445,13 +255,13 @@ void main() {
     });
 
     testWidgets('saving with nothing changed sends nothing', (tester) async {
-      final (api, _) = await pumpDesk(tester, DeskWorld(), tab: DeskTab.settings);
+      final (api, _) = await pumpDeskTab(tester, DeskWorld(), DeskTab.settings);
       await tapText(tester, 'Save Settings');
       expect(api.count('PUT /mentorship/mentors/me'), 0);
     });
 
     testWidgets('the form checks what the API checks, before it sends', (tester) async {
-      final (api, _) = await pumpDesk(tester, DeskWorld(), tab: DeskTab.settings);
+      final (api, _) = await pumpDeskTab(tester, DeskWorld(), DeskTab.settings);
       await tapKey(tester, 'mode-VIDEO');
       await tapKey(tester, 'mode-PHONE');
       await tapText(tester, 'Save Settings');
@@ -468,17 +278,17 @@ void main() {
     });
 
     testWidgets('a standing link can be cleared', (tester) async {
-      final (api, _) = await pumpDesk(tester, DeskWorld(), tab: DeskTab.settings);
+      final (api, _) = await pumpDeskTab(tester, DeskWorld(), DeskTab.settings);
       await tester.enterText(find.byKey(const ValueKey('standing-link')), '');
       await tapText(tester, 'Save Settings');
       expect(api.bodyOf('PUT /mentorship/mentors/me'), {'meetingLink': ''});
     });
 
     testWidgets('an API refusal keeps what was typed', (tester) async {
-      final (_, _) = await pumpDesk(
+      final (_, _) = await pumpDeskTab(
         tester,
         DeskWorld(),
-        tab: DeskTab.settings,
+        DeskTab.settings,
         extra: {'PUT /mentorship/mentors/me': (_) => refuse('That note is too long.')},
       );
       await tester.enterText(find.byKey(const ValueKey('availability-note')), 'Evenings');
@@ -489,26 +299,166 @@ void main() {
   });
 
   group('Earnings', () {
-    testWidgets('reads what was earned and what is paid out, and changes nothing', (tester) async {
+    testWidgets('DC1-8: the statement first, then what awaits settlement and what was settled, in the website\'s '
+        'words, and changes nothing', (tester) async {
       await pumpDesk(tester, DeskWorld(), tab: DeskTab.earnings);
       expect(find.text('₹8,796'), findsOneWidget);
-      expect(find.text('Awaiting Payout'), findsOneWidget);
+      expect(find.text('Awaiting Settlement'), findsOneWidget);
       expect(find.text('₹1,997.60'), findsOneWidget);
-      expect(find.text('Paid Out'), findsOneWidget);
+      expect(find.text('Settled to You'), findsOneWidget);
+      expect(find.text('Awaiting Payout'), findsNothing);
+      expect(find.text('Paid Out'), findsNothing);
       expect(find.text('₹1,199.20'), findsOneWidget);
       expect(find.text('Facilities leadership strategy session'), findsOneWidget);
-      expect(find.text('Meera Nair · 23 Oct · awaiting payout'), findsOneWidget);
+      expect(find.text('Meera Nair · 23 Oct · awaiting settlement'), findsOneWidget);
       expect(find.text('Monthly leadership coaching'), findsOneWidget);
-      expect(find.text('Meera Nair · 16 Oct · paid out 21 Oct (NEFT-DEMO-0042)'), findsOneWidget);
-      expect(find.byType(SolidButton), findsNothing);
-      expect(find.byType(QuietButton), findsNothing);
-      expect(find.textContaining('This page cannot be edited'), findsOneWidget);
+      expect(find.text('Meera Nair · 16 Oct · settled 21 Oct (NEFT-DEMO-0042)'), findsOneWidget);
+      // The website's order on a phone: the statement's lines, then the two figures under them.
+      final firstLine = tester.getTopLeft(find.byKey(const ValueKey('earning-led-1'))).dy;
+      final lastLine = tester.getBottomLeft(find.byKey(const ValueKey('earning-led-2'))).dy;
+      final figures = tester.getTopLeft(find.text('₹8,796')).dy;
+      expect(firstLine, lessThan(figures));
+      expect(lastLine, lessThanOrEqualTo(figures));
+      // Nothing here moves money: no button of its own but the note's way to Mentor Engagements.
+      expect(find.descendant(of: find.byType(DeskEarningsTab), matching: find.byType(SolidButton)), findsNothing);
+      final quiet = tester.widgetList<QuietButton>(
+        find.descendant(of: find.byType(DeskEarningsTab), matching: find.byType(QuietButton)),
+      );
+      expect(quiet.map((b) => b.label), everyElement('Open Engagements'));
     });
 
-    testWidgets('a mentor with no sales yet is told when earnings appear', (tester) async {
+    testWidgets('RL-1: a refund reads as a refund reversal, its amount and the figure with a minus sign, in red', (
+      tester,
+    ) async {
+      final w = DeskWorld()
+        ..earnings = {
+          'unsettledPaisa': -119920,
+          'settledPaisa': 119920,
+          'entries': [
+            {
+              'id': 'led-rev',
+              'kind': 'REFUND_REVERSAL',
+              'amountPaisa': -119920,
+              'purchaseId': 'p-ended',
+              'subscriptionId': null,
+              'settledAt': null,
+              'settlementRef': null,
+              'createdAt': iso(DateTime(2026, 10, 24)),
+            },
+            {
+              'id': 'led-1',
+              'kind': 'EARNING',
+              'amountPaisa': 119920,
+              'purchaseId': 'p-ended',
+              'subscriptionId': null,
+              'settledAt': iso(DateTime(2026, 10, 21)),
+              'settlementRef': 'NEFT-DEMO-0042',
+              'createdAt': iso(DateTime(2026, 10, 16)),
+            },
+          ],
+        };
+      await pumpDesk(tester, w, tab: DeskTab.earnings);
+      final reversal = find.byKey(const ValueKey('earning-led-rev'));
+      expect(
+        find.descendant(of: reversal, matching: find.text('Facilities leadership strategy session')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: reversal, matching: find.textContaining('Refund reversal · Meera Nair · 24 Oct · ')),
+        findsOneWidget,
+      );
+      final amount = find.descendant(of: reversal, matching: find.text('−₹1,199.20'));
+      expect(amount, findsOneWidget);
+      expect(tester.widget<Text>(amount).style?.color, AppColors.error);
+      // The sale itself stays a sale: no reversal words, its amount as it was, in the ordinary ink.
+      final sale = find.byKey(const ValueKey('earning-led-1'));
+      expect(find.descendant(of: sale, matching: find.textContaining('Refund reversal')), findsNothing);
+      final saleAmount = find.descendant(of: sale, matching: find.text('₹1,199.20'));
+      expect(saleAmount, findsOneWidget);
+      expect(tester.widget<Text>(saleAmount).style?.color, isNot(AppColors.error));
+      // What awaits settlement went below nothing: the figure carries the same minus sign, and no amount is garbled.
+      expect(find.text('−₹1,199.20'), findsNWidgets(2));
+      expect(find.textContaining('₹-'), findsNothing);
+    });
+
+    testWidgets('RL-4: no sentence says the page could be edited somewhere else', (tester) async {
+      await pumpDesk(tester, DeskWorld(), tab: DeskTab.earnings);
+      expect(find.textContaining('cannot be edited'), findsNothing);
+      expect(find.textContaining('This page'), findsNothing);
+    });
+
+    testWidgets('RL-4: a mentor with no sales yet is told a sale appears once it is fulfilled, not as it is sold', (
+      tester,
+    ) async {
       final w = DeskWorld()..earnings = {'unsettledPaisa': 0, 'settledPaisa': 0, 'entries': <Object?>[]};
       await pumpDesk(tester, w, tab: DeskTab.earnings);
       expect(find.text('No Earnings Yet'), findsOneWidget);
+      expect(
+        find.text(
+          'Each paid sale appears here once it is fulfilled: a session held, a resource bought, or a programme or plan '
+          'paid for. A refund appears as a reversal.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('as they are sold'), findsNothing);
+    });
+
+    testWidgets('RL-5: the list is headed "Statement", the website\'s name; the open tab is not named again', (
+      tester,
+    ) async {
+      await pumpDesk(tester, DeskWorld(), tab: DeskTab.earnings);
+      expect(find.descendant(of: find.byType(DeskEarningsTab), matching: find.text('Earnings')), findsNothing);
+      expect(find.text('Statement'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Statement')).dy,
+        lessThan(tester.getTopLeft(find.byKey(const ValueKey('earning-led-1'))).dy),
+      );
+      // With no line yet, the heading still says what the list is, over the empty note.
+      final empty = DeskWorld()..earnings = {'unsettledPaisa': 0, 'settledPaisa': 0, 'entries': <Object?>[]};
+      await pumpDesk(tester, empty, tab: DeskTab.earnings);
+      expect(find.descendant(of: find.byType(DeskEarningsTab), matching: find.text('Earnings')), findsNothing);
+      expect(find.text('Statement'), findsOneWidget);
+    });
+
+    testWidgets('G2a-settlement: under the figures, the website\'s notes: how ICR pays, and how settlement works with '
+        'the standard fee', (tester) async {
+      await pumpDesk(tester, DeskWorld(), tab: DeskTab.earnings);
+      const pays = 'ICR collects payments and transfers your share monthly. Figures are shown after the platform fee.';
+      expect(find.text(pays), findsOneWidget);
+      expect(find.text('How Settlement Works'), findsOneWidget);
+      expect(
+        find.text(
+          'A sale is credited once it is fulfilled: a session held, a consultation delivered, a resource purchased, '
+          'the final day of a seat recorded, or a term paid. The 20% platform fee is deducted from your share. A '
+          'refund reverses the credit. ICR settles outstanding earnings monthly by bank transfer and records the '
+          'reference here.',
+        ),
+        findsOneWidget,
+      );
+      // The website's order: the figures, their note, then how settlement works.
+      final figures = tester.getTopLeft(find.text('₹8,796')).dy;
+      final note = tester.getTopLeft(find.text(pays)).dy;
+      final how = tester.getTopLeft(find.text('How Settlement Works')).dy;
+      expect(figures, lessThan(note));
+      expect(note, lessThan(how));
+    });
+
+    testWidgets('G2a-settlement: the fee is the mentor\'s own, less what their plan takes off (the website\'s '
+        'useMentorFeeBps)', (tester) async {
+      final (api, _) = await pumpDesk(
+        tester,
+        DeskWorld(),
+        tab: DeskTab.earnings,
+        extra: {
+          'GET /subscriptions/entitlements': (_) => {
+            'benefits': {
+              'mentorship.feeReduction': {'kind': 'DISCOUNT', 'bps': 250},
+            },
+          },
+        },
+      );
+      expect(find.textContaining('The 17.5% platform fee is deducted from your share.'), findsOneWidget);
+      expect(api.count('GET /subscriptions/entitlements'), 1);
     });
 
     testWidgets('a failed read says why and Try again reads it again', (tester) async {
@@ -523,7 +473,7 @@ void main() {
               fail ? refuse('Earnings are unavailable.', status: 500) : w.earnings,
         },
       );
-      expect(find.text('Unable to Load Your Earnings'), findsOneWidget);
+      expect(find.text('Unable to Load My Earnings'), findsOneWidget);
       fail = false;
       await tester.tap(find.text('Try Again'));
       await settle(tester);
@@ -535,6 +485,8 @@ void main() {
   group('Reviews', () {
     testWidgets('lists the anonymous ratings from mentees and the reviews of what the mentor sells', (tester) async {
       await pumpDesk(tester, DeskWorld(), tab: DeskTab.reviews);
+      expect(find.text('FROM MY MENTEES'), findsOneWidget);
+      expect(find.text('ON MY OFFERINGS'), findsOneWidget);
       expect(find.text('Rating'), findsOneWidget);
       expect(find.text('4.8'), findsOneWidget);
       expect(find.text('14'), findsOneWidget);
@@ -543,7 +495,7 @@ void main() {
       expect(find.text('Worth every rupee.'), findsOneWidget);
       expect(find.text('Tanvi Joshi'), findsOneWidget);
       expect(find.text('Facilities leadership strategy session'), findsOneWidget);
-      expect(find.byType(SolidButton), findsNothing);
+      expect(find.descendant(of: find.byType(DeskReviewsTab), matching: find.byType(SolidButton)), findsNothing);
     });
 
     testWidgets('with none yet, each list says so', (tester) async {

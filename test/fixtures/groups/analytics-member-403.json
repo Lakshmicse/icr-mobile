@@ -1,0 +1,17 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/analytics",
+    "viewer": "buyer@icr.test",
+    "status": 403,
+    "capturedAt": "2026-12-03T05:18:11.445Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "code": "GROUP.NOT_MANAGER",
+    "statusCode": 403,
+    "message": "Only this group's owners and managers can do that.",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/analytics",
+    "timestamp": "2026-12-03T05:18:11.431Z"
+  }
+}

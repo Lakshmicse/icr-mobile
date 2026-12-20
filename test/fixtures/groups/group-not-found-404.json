@@ -1,0 +1,17 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/no-such-group-000000",
+    "viewer": "companyadmin@icr.test",
+    "status": 404,
+    "capturedAt": "2026-12-03T05:17:21.647Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "code": "GROUP.NOT_FOUND",
+    "statusCode": 404,
+    "message": "Group not found",
+    "path": "/api/v1/groups/no-such-group-000000",
+    "timestamp": "2026-12-03T05:17:21.628Z"
+  }
+}

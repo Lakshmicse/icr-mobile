@@ -11,13 +11,19 @@ import '../../career/career_widgets.dart';
 import '../job_links.dart';
 import '../jobs_navigation.dart';
 import 'applicant_detail_screen.dart';
+import 'applicant_next_step.dart';
 import 'applicants_controller.dart';
 import 'hiring_models.dart';
 import 'hiring_repository.dart';
 import 'hiring_sheets.dart';
+import 'pipeline/pipeline_models.dart';
+import 'pipeline/reject_sheet.dart';
+import 'pipeline/stage_empty.dart';
+import 'schedule_snack.dart';
 
-/// One job's pipeline: the applicants by stage, ranked and filtered, each movable from the list.
-/// A row opens the whole application. Opening an application is what marks it viewed.
+/// One job's pipeline: the applicants by stage, ranked and filtered, each movable from the list, a page of 50 at a
+/// time with View More at the foot; the counts come from the pipeline's summary. A row opens the whole application.
+/// Opening an application is what marks it viewed. A rejection is final and goes through the reject sheet.
 class ApplicantsScreen extends StatefulWidget {
   const ApplicantsScreen({
     super.key,
@@ -57,6 +63,9 @@ class _ApplicantsScreenState extends State<ApplicantsScreen> {
 
   DateTime get _now => (widget.clock ?? DateTime.now)();
 
+  /// The snack after a move to Interview, whose Schedule belongs to this list.
+  ScheduleSnack? _scheduleSnack;
+
   @override
   void initState() {
     super.initState();
@@ -65,6 +74,7 @@ class _ApplicantsScreenState extends State<ApplicantsScreen> {
 
   @override
   void dispose() {
+    _scheduleSnack?.dismiss();
     _c.dispose();
     super.dispose();
   }
@@ -83,7 +93,7 @@ class _ApplicantsScreenState extends State<ApplicantsScreen> {
         ),
       ),
     );
-    if (mounted) _c.refresh();
+    if (mounted) _c.reload();
   }
 
   /// Books a round from the list, as the website's row menu does: the same sheet the applicant's page opens.
@@ -123,25 +133,48 @@ class _ApplicantsScreenState extends State<ApplicantsScreen> {
     );
     if (!mounted) return;
     if (booked) showMessage(context, 'Interview scheduled with ${a.name}.');
-    _c.refresh();
+    _c.reload();
   }
 
   Future<void> _move(Applicant a, String to) async {
-    String? note;
-    if (to == 'REJECTED') {
-      note = await askStageNote(
-        context,
-        title: 'Reject ${a.name}?',
-        body: 'They will be notified that their application was not selected. You can move them back later.',
-        confirm: 'Reject',
-        destructive: true,
-        hint: 'Reason (visible only to your team)',
-      );
-      if (note == null || !mounted) return;
-    }
-    final error = await _c.move(a, to, note: note);
+    if (to == 'REJECTED') return _reject(a);
+    final error = await _c.move(a, to);
     if (!mounted) return;
-    showMessage(context, error ?? '${a.name} moved to ${stageWord(to).toLowerCase()}.');
+    final done = '${a.name} moved to ${stageWord(to).toLowerCase()}.';
+    // As on the applicant's page: moved to Interview with no round to come, booking one is the next step (the owner's
+    // call of 14 Dec 2026), so the snack offers Schedule, the row's own Schedule Interview.
+    if (error == null &&
+        to == 'INTERVIEW' &&
+        applicantRowNextStep(a.copyWith(stage: to)) == ApplicantNextStep.schedule) {
+      _scheduleSnack = ScheduleSnack.show(
+        context,
+        message: done,
+        actionKey: ValueKey('moved-schedule-${a.id}'),
+        onSchedule: () {
+          if (mounted) _schedule(a);
+        },
+      );
+      return;
+    }
+    showMessage(context, error ?? done);
+  }
+
+  /// The reject sheet: a reason, and the message the candidate gets. The row follows at once; a refusal stays in the
+  /// sheet.
+  Future<void> _reject(Applicant a) async {
+    var rejected = false;
+    await showRejectSheet(
+      context,
+      name: a.name,
+      jobTitle: _c.jobTitle,
+      onSubmit: (decision) async {
+        final error = await _c.reject(a, decision);
+        rejected = error == null;
+        return error;
+      },
+    );
+    if (!mounted || !rejected) return;
+    showMessage(context, '${a.name} was rejected.');
   }
 
   Future<void> _rate(Applicant a, int stars) async {
@@ -173,8 +206,27 @@ class _ApplicantsScreenState extends State<ApplicantsScreen> {
     );
   }
 
+  /// The header's count line: everyone the summary counts and how many nobody has opened; none while the counts
+  /// cannot be read.
+  String? get _countLine {
+    if (!_c.hasCounts) return null;
+    final total = _c.total;
+    if (total == 0) return _c.filtered ? '0 applicants' : 'No applicants yet';
+    final unviewed = _c.unviewed;
+    return '$total ${total == 1 ? 'applicant' : 'applicants'}${unviewed == 0 ? '' : ' • $unviewed not viewed'}';
+  }
+
+  /// What an empty list says: nobody at all, nobody under the filters, or nobody at this stage.
+  PipelineEmpty get _empty {
+    if (_c.filtered) return pipelineNoMatch;
+    final stage = _c.stage;
+    if (stage == null || (_c.hasCounts && _c.total == 0)) return pipelineNobody;
+    return stageEmpty(stage);
+  }
+
   List<Widget> _children() {
     final title = _c.jobTitle;
+    final countLine = _countLine;
     return [
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
@@ -183,14 +235,8 @@ class _ApplicantsScreenState extends State<ApplicantsScreen> {
           children: [
             if (title != null && title.isNotEmpty)
               Text(title, key: const ValueKey('applicants-job'), style: CareerText.companyName),
-            if (_c.loaded)
-              Text(
-                _c.total == 0
-                    ? 'No applicants yet'
-                    : '${_c.total} ${_c.total == 1 ? 'applicant' : 'applicants'}${_c.unviewed == 0 ? '' : ' • ${_c.unviewed} not viewed'}',
-                key: const ValueKey('applicants-total'),
-                style: CareerText.meta,
-              ),
+            if (_c.loaded && countLine != null)
+              Text(countLine, key: const ValueKey('applicants-total'), style: CareerText.meta),
           ],
         ),
       ),
@@ -205,7 +251,7 @@ class _ApplicantsScreenState extends State<ApplicantsScreen> {
                 padding: const EdgeInsets.only(right: 5),
                 child: _StageChip(
                   key: ValueKey('stage-${s ?? 'all'}'),
-                  label: '${s == null ? 'All' : stageWord(s)} ${_c.count(s)}',
+                  label: '${s == null ? 'All' : stageWord(s)}${_c.hasCounts ? ' ${_c.count(s)}' : ''}',
                   selected: _c.stage == s,
                   onTap: () => _c.selectStage(s),
                 ),
@@ -270,20 +316,12 @@ class _ApplicantsScreenState extends State<ApplicantsScreen> {
         CareerNotice(
           key: const ValueKey('applicants-empty'),
           icon: LucideIcons.users,
-          title: _c.stage != null || _c.minRating != null || _c.qualifiedOnly
-              ? 'No Matching Applicants'
-              : 'No Applicants Yet',
-          body: _c.stage != null || _c.minRating != null || _c.qualifiedOnly
-              ? 'Try another stage or clear the filters.'
-              : 'People who apply will appear here.',
-          action: _c.stage != null || _c.minRating != null || _c.qualifiedOnly ? 'Show All Applicants' : null,
-          onAction: () async {
-            await _c.setMinRating(null);
-            await _c.setQualifiedOnly(false);
-            await _c.selectStage(null);
-          },
+          title: _empty.title,
+          body: _empty.body,
+          action: _empty.action,
+          onAction: _empty.action == null ? null : _c.clearFilters,
         )
-      else
+      else ...[
         for (final a in _c.applicants)
           ApplicantRow(
             applicant: a,
@@ -294,6 +332,8 @@ class _ApplicantsScreenState extends State<ApplicantsScreen> {
             onSchedule: () => _schedule(a),
             onRate: (n) => _rate(a, n),
           ),
+        if (_c.hasMore) ViewMoreRow(loading: _c.loadingMore, onTap: _c.loadMore),
+      ],
     ];
   }
 }
@@ -403,6 +443,24 @@ class ApplicantRow extends StatelessWidget {
   /// The menu's "Schedule interview" entry carries this value; a stage name carries the move.
   static const scheduleItem = 'SCHEDULE';
 
+  /// The menu's entries, in the order the applicant's Next Step card puts them (`applicantNextStepButtons`, less Make an
+  /// Offer, which the menu does not offer), then Reject last: at Interview Schedule Interview leads, as on the page
+  /// (the owner's call of 14 Dec 2026). A row cannot see a round already held, so where the page leads with Make an
+  /// Offer the menu still leads with Schedule Interview.
+  static List<String> menuEntries(Applicant a, {required bool canSchedule}) {
+    final moves = stageMoves[a.stage] ?? const <String>[];
+    final buttons = applicantNextStepButtons(
+      a.stage,
+      applicantRowNextStep(a),
+      canSchedule: canSchedule,
+      canOffer: false,
+    );
+    return [
+      for (final id in buttons.order) id == scheduleSheetAction ? scheduleItem : id,
+      if (moves.contains('REJECTED')) 'REJECTED',
+    ];
+  }
+
   final Applicant applicant;
   final DateTime now;
   final bool busy;
@@ -442,7 +500,8 @@ class ApplicantRow extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: [
                       ApplicantAvatar(applicant: a),
-                      if (!a.viewed && a.stage == 'APPLIED')
+                      // Nobody on the team has opened it, at whatever stage (the website's "Not reviewed").
+                      if (!a.viewed)
                         Positioned(
                           right: -1,
                           top: -1,
@@ -512,21 +571,21 @@ class ApplicantRow extends StatelessWidget {
                       icon: const Icon(LucideIcons.ellipsisVertical, size: 18, color: AppColors.onSurfaceVariant),
                       onSelected: (value) => value == ApplicantRow.scheduleItem ? onSchedule!() : onMove(value),
                       itemBuilder: (_) => [
-                        for (final to in moves)
-                          PopupMenuItem(
-                            key: ValueKey('move-${a.id}-$to'),
-                            value: to,
-                            child: Text(
-                              moveVerb(to),
-                              style: TextStyle(color: to == 'REJECTED' ? AppColors.error : null),
-                            ),
-                          ),
-                        if (canSchedule)
-                          PopupMenuItem(
-                            key: ValueKey('schedule-${a.id}'),
-                            value: ApplicantRow.scheduleItem,
-                            child: const Text('Schedule Interview'),
-                          ),
+                        for (final value in menuEntries(a, canSchedule: canSchedule))
+                          value == ApplicantRow.scheduleItem
+                              ? PopupMenuItem(
+                                  key: ValueKey('schedule-${a.id}'),
+                                  value: ApplicantRow.scheduleItem,
+                                  child: const Text('Schedule Interview'),
+                                )
+                              : PopupMenuItem(
+                                  key: ValueKey('move-${a.id}-$value'),
+                                  value: value,
+                                  child: Text(
+                                    moveVerb(value),
+                                    style: TextStyle(color: value == 'REJECTED' ? AppColors.error : null),
+                                  ),
+                                ),
                       ],
                     )
                   else
@@ -570,6 +629,8 @@ class ApplicantRow extends StatelessWidget {
         _ => 'Offer ${a.offerStatus!.toLowerCase()}',
       };
     }
+    // A rejection says why (the website's Rejected list: the reason, or "No reason recorded").
+    if (a.stage == 'REJECTED') return RejectionReason.fromApi(a.rejectionReason)?.label ?? 'No reason recorded';
     return 'Applied ${formatDay(a.appliedAt, now: now)}';
   }
 

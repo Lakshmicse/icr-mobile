@@ -1,3 +1,6 @@
+import '../career/application_logic.dart' show AppStatus;
+import '../career/career_format.dart' show formatDay;
+import 'employer/applicants_controller.dart' show stageWord;
 import 'job_models.dart';
 
 /// "₹18L - ₹25L / yr", as the design writes a salary; null when hidden.
@@ -51,6 +54,67 @@ String? experienceLabel(Job job) {
   if (max != null) return 'Up to $max years';
   return null;
 }
+
+/// "3–7 Yrs Exp", "8+ Yrs Exp", "Up to 5 Yrs Exp", "Freshers Welcome": the job page's experience chip, as the
+/// website's `experienceRange` (`formatExperienceRange`) words it, in Title Case.
+String? experienceChip(Job job) {
+  final min = job.experienceMin;
+  final max = job.experienceMax;
+  if (min != null && max != null) return min == 0 && max == 0 ? 'Freshers Welcome' : '$min–$max Yrs Exp';
+  if (min != null) return min == 0 ? 'Freshers Welcome' : '$min+ Yrs Exp';
+  if (max != null) return 'Up to $max Yrs Exp';
+  return null;
+}
+
+/// A shift (`SHIFT_PREFERENCE_LABELS`): "Day Shift".
+String? shiftLabel(String? shift) => switch (shift) {
+  'DAY' => 'Day Shift',
+  'NIGHT' => 'Night Shift',
+  'ROTATIONAL' => 'Rotational Shifts',
+  'FLEXIBLE' => 'Flexible Shifts',
+  _ => null,
+};
+
+/// A seniority (`SENIORITY_LABELS`): "Mid-Level".
+String? seniorityLabel(String? seniority) => switch (seniority) {
+  'INTERN' => 'Intern',
+  'JUNIOR' => 'Junior',
+  'MID' => 'Mid-Level',
+  'SENIOR' => 'Senior',
+  'LEAD' => 'Lead',
+  'DIRECTOR' => 'Director',
+  'EXECUTIVE' => 'Executive',
+  _ => null,
+};
+
+/// "Apply by 12 Jan 2027" while the closing date is still ahead; null once it has passed (the page then says
+/// "Applications Closed").
+String? applyByLabel(Job job, DateTime now) {
+  final deadline = job.applyDeadline;
+  if (deadline == null || deadline.isBefore(now)) return null;
+  return 'Apply by ${formatDay(deadline, year: true)}';
+}
+
+/// Where the member's own application stands, in a job seeker's words, for My Jobs: the career tracker's rule
+/// (`statusOf` in `career/application_logic.dart`, the website's `applicationsModel.statusOf`) on what My Jobs holds of
+/// the application, so My Jobs and My Applications, which read the same `GET /applications/mine`, word it alike. An
+/// APPLIED one the hiring team has opened ([viewedAt]) is "Viewed", and an offer the member turned down (the newest
+/// offer's [offerStatus] is DECLINED) is "Offer Declined" though the stage stays OFFER; a stage the app does not know
+/// yet is "Applied", as the tracker has it. The job page's chip says the stage itself instead ([appliedLabel]).
+AppStatus seekerStatus(String stage, {DateTime? viewedAt, String? offerStatus}) => switch (stage) {
+  'WITHDRAWN' => AppStatus.withdrawn,
+  'REJECTED' => AppStatus.notSelected,
+  'HIRED' => AppStatus.hired,
+  'OFFER' => offerStatus == 'DECLINED' ? AppStatus.offerDeclined : AppStatus.offer,
+  'INTERVIEW' => AppStatus.interviewing,
+  'SCREENING' => AppStatus.inReview,
+  _ => viewedAt != null ? AppStatus.viewed : AppStatus.applied,
+};
+
+/// The job page's chip for the member's application, as the website's job page words it (`JobDetailPane`: "Applied",
+/// else "Applied — interview"): "Applied" while that is the stage, else "Applied • Interview", in the names the hiring
+/// team's lists give the stages ([stageWord]).
+String appliedLabel(String? stage) => stage == null || stage == 'APPLIED' ? 'Applied' : 'Applied • ${stageWord(stage)}';
 
 /// "8,400+ employees" from the API's size bucket.
 String? companySizeLabel(String? size) => switch (size) {

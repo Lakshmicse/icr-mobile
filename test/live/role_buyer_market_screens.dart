@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/api/api_client.dart';
 import 'package:icr_mobile/core/auth/auth_controller.dart';
-import 'package:icr_mobile/features/account/companies/create_company_screen.dart';
 import 'package:icr_mobile/features/marketplace/marketplace_controller.dart';
 import 'package:icr_mobile/features/marketplace/marketplace_screen.dart';
 import 'package:icr_mobile/features/marketplace/widgets/supplier_card.dart';
@@ -28,7 +27,7 @@ void roleBuyerMarketScreens() {
 
   group('the Marketplace and requirements screens, drawn for every account', () {
     testWidgets(
-      'the quote form for a person with no company shows the API sentence and offers Create a company',
+      'the quote form for a person with no company asks the company and a proven work email, and never Create a company',
       tags: const ['live'],
       (tester) async {
         if (!await liveScreenReady(tester)) return;
@@ -67,39 +66,31 @@ void roleBuyerMarketScreens() {
           await afterTap(tester);
           expect(find.text('Request a Quote'), findsOneWidget);
           await tester.enterText(find.byKey(const ValueKey('quote-notes')), 'Night shifts only (role matrix).');
-          if (find.byKey(const ValueKey('quote-phone')).evaluate().isNotEmpty) {
-            await tester.enterText(find.byKey(const ValueKey('quote-phone')), '+91 98123 45670');
-          }
           final send = find.byKey(const ValueKey('quote-send'));
           await tester.ensureVisible(send);
           await tester.tap(send);
           await afterTap(tester);
 
-          // The API's refusal is on the form, with what was typed and the way out.
-          final error = find.byKey(const ValueKey('quote-error'));
-          expect(error, findsOneWidget, reason: '${w.email}: the refusal is shown');
-          final sentence = ((error.evaluate().single.widget as Container).child as Text).data!;
-          expect(sentence, isNotEmpty);
-          expect(sentence.toLowerCase(), isNot(contains('insufficient role')), reason: 'the person is told what to do');
-          expect(find.text('Night shifts only (role matrix).'), findsOneWidget, reason: 'what was typed is kept');
-          final create = find.byKey(const ValueKey('quote-create-company'));
-          expect(create, findsOneWidget, reason: '${w.email}: Create a company is offered');
-
-          // It opens the app's own page for founding a company.
-          await tester.ensureVisible(create);
-          await tester.tap(create);
-          await afterTap(tester);
+          // Acting for no company, the card asks what the API would refuse without (the website's quote card asks
+          // neither): the company it is for, and a work email proven with a code. Nothing reaches the API.
           expect(
-            find.byType(CreateCompanyScreen),
+            find.byKey(const ValueKey('work-email'), skipOffstage: false),
             findsOneWidget,
-            reason: '${w.email}: the company page opens in the app',
+            reason: '${w.email}: the work email is asked',
           );
-          expectHealthy(tester, 'Create a company as ${w.email}');
+          expect(
+            find.text('Enter your company or organisation name', skipOffstage: false),
+            findsOneWidget,
+            reason: '${w.email}: the company is asked',
+          );
+          expect(find.byKey(const ValueKey('quote-error')), findsNothing, reason: '${w.email}: no API refusal');
+          expect(find.byKey(const ValueKey('quote-create-company')), findsNothing, reason: '${w.email}: never offered');
+          expect(find.text('Night shifts only (role matrix).'), findsOneWidget, reason: 'what was typed is kept');
           record(
             'Marketplace: quote form without a company',
             w.person,
-            'bug fixed',
-            'shows "$sentence" and offers Create a company (opens the in-app page)',
+            'works',
+            'asks the company and a proven work email before sending; no Create a company',
           );
           await unmount(tester);
           market.dispose();

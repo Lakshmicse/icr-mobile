@@ -9,15 +9,18 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/util/links.dart' show showMessage;
+import '../../core/util/share_link.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/detail_sheet.dart';
 import '../../core/widgets/section_heading.dart';
+import 'apply_rules.dart' show diversityAudienceSentence;
 import 'apply_sheet.dart';
 import 'job_detail_controller.dart';
 import 'job_format.dart';
 import 'job_links.dart';
 import 'job_models.dart';
+import 'job_sections.dart';
 import 'jobs_controller.dart';
 import 'jobs_navigation.dart';
 import 'jobs_repository.dart';
@@ -29,8 +32,9 @@ import 'widgets/job_row.dart';
 /// Opens a job over the board, as the Job Details design. The board's own
 /// controller follows what the member does in it (a bookmark, an application,
 /// a job hidden); the hand-overs (a company, a conversation, a person) are the
-/// screen's [JobsNavigationScope].
-Future<void> showJobSheet(BuildContext context, Job job) async {
+/// screen's [JobsNavigationScope]. [referredBy] is the mentor who recommended
+/// the job (`/jobs/<id>?referredBy=`), sent with the application.
+Future<void> showJobSheet(BuildContext context, Job job, {String? referredBy}) async {
   final jobs = context.read<JobsController>();
   await showJobDetail(
     context,
@@ -40,12 +44,15 @@ Future<void> showJobSheet(BuildContext context, Job job) async {
     onChanged: jobs.update,
     onApplied: jobs.applied,
     onHidden: jobs.hidden,
+    referredBy: referredBy,
   );
 }
 
 /// The same sheet from anywhere else (the career screens, an alert's matches):
 /// [repository] reads the job and sends what the member does; the callbacks
-/// tell the screen underneath.
+/// tell the screen underneath. [referredBy] is the mentor who recommended the
+/// job (`/jobs/<id>?referredBy=<mentorId>`, the recommendation's notice), sent
+/// with the application as `referredById`.
 Future<void> showJobDetail(
   BuildContext context,
   Job job, {
@@ -55,6 +62,7 @@ Future<void> showJobDetail(
   ValueChanged<Job>? onChanged,
   ValueChanged<Job>? onApplied,
   ValueChanged<Job>? onHidden,
+  String? referredBy,
 }) async {
   final controller = JobDetailController(
     repository: repository,
@@ -64,10 +72,14 @@ Future<void> showJobDetail(
     onHidden: onHidden,
     links: links,
     navigation: navigation ?? JobsNavigationScope.of(context),
+    referredBy: referredBy,
   )..load();
   await showDetailSheet<void>(
     context,
     place: '/jobs/${job.id}',
+    // What the sheet says (a refusal, "Link copied.", "Application sent to …") is drawn on the sheet, where the member
+    // is looking, not on the page under it (B5).
+    ownMessages: true,
     body: (_) => ChangeNotifierProvider.value(value: controller, child: const JobSheetBody()),
     bottomBar: (_) => ChangeNotifierProvider.value(value: controller, child: const JobSheetBar()),
   );
@@ -85,7 +97,8 @@ class JobSheetBody extends StatelessWidget {
     final blocks = descriptionBlocks(job.descriptionHtml);
     final intro = blocks.takeWhile((b) => b.kind == BlockKind.paragraph).toList();
     final rest = blocks.skip(intro.length).toList();
-    final skills = [...job.skills, ...job.preferredSkills.where((s) => !job.skills.contains(s))];
+    final accepting = controller.acceptingApplications;
+    final headerNote = _headerNote(controller);
     // A match against your own company's job means nothing to its hiring team (the website hides it too).
     final onTeam = controller.onHiringTeam;
     final match = onTeam ? null : controller.match;
@@ -105,7 +118,11 @@ class JobSheetBody extends StatelessWidget {
             children: [
               _Toolbar(job: job, onSave: () => _run(context, controller.toggleSave())),
               const SizedBox(height: 13.5),
-              _CompanyRow(company: job.company, onOpen: () => _company(context, controller)),
+              _CompanyRow(
+                company: job.company,
+                onOpen: () => _company(context, controller),
+                onReviews: () => _company(context, controller, tab: InsightsTab.reviews),
+              ),
               const SizedBox(height: 7.5),
               Text(job.title, style: JobsText.title),
               if (job.highlight != null) ...[
@@ -114,19 +131,31 @@ class JobSheetBody extends StatelessWidget {
               ],
               const SizedBox(height: 8.5),
               _MetaRow(job: job),
+              _FactChips(job: job, now: controller.clock()),
               const SizedBox(height: 10),
               Row(
                 children: [
                   Container(
                     width: 7.5,
                     height: 7.5,
-                    decoration: const BoxDecoration(color: AppColors.success, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: job.statusLine == null && !job.applied && !accepting ? AppColors.error : AppColors.success,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                   const SizedBox(width: 5.5),
                   Flexible(
                     child: Text(
-                      job.statusLine ?? (job.applied ? 'You Have Applied' : 'Accepting Applications'),
-                      style: JobsText.status,
+                      job.statusLine ??
+                          (job.applied
+                              ? 'You Have Applied'
+                              : accepting
+                              ? 'Accepting Applications'
+                              : 'Applications Closed'),
+                      key: const ValueKey('job-status'),
+                      style: job.statusLine == null && !job.applied && !accepting
+                          ? JobsText.status.copyWith(color: AppColors.error)
+                          : JobsText.status,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -172,6 +201,7 @@ class JobSheetBody extends StatelessWidget {
                   ],
                 ),
               ],
+              if (headerNote != null) ...[const SizedBox(height: 10), headerNote],
               const SizedBox(height: 7),
             ],
           ),
@@ -204,37 +234,12 @@ class JobSheetBody extends StatelessWidget {
                   ],
                 const SizedBox(height: 7.5),
                 ..._sections(rest),
-                if (job.qualifications.isNotEmpty) ...[
-                  const SizedBox(height: 6.5),
-                  const Hairline(color: AppColors.cardRule),
-                  const SizedBox(height: 15),
-                  Text('Qualifications', style: JobsText.section),
-                  const SizedBox(height: 8),
-                  for (final (i, q) in job.qualifications.indexed) ...[
-                    if (i > 0) const SizedBox(height: 8),
-                    _Bullet(text: q),
-                  ],
-                ],
-                if (skills.isNotEmpty) ...[
-                  const SizedBox(height: 6.5),
-                  const Hairline(color: AppColors.cardRule),
-                  const SizedBox(height: 18),
-                  Text('Desired Qualifications', style: JobsText.section),
-                  const SizedBox(height: 9),
-                  Wrap(
-                    spacing: 20,
-                    runSpacing: 6,
-                    children: [
-                      for (final skill in skills)
-                        IcrChip(
-                          label: skill,
-                          height: 24,
-                          padding: const EdgeInsets.symmetric(horizontal: 11),
-                          textStyle: JobsText.skill,
-                        ),
-                    ],
-                  ),
-                ],
+                // The website's order under the description: Skills, Qualifications & experience, Diversity &
+                // inclusion, Perks & benefits.
+                if (JobSkillsSection.shows(job)) JobSkillsSection(job: job),
+                if (JobQualificationsSection.shows(job)) JobQualificationsSection(job: job),
+                if (JobDiversitySection.shows(job)) JobDiversitySection(job: job),
+                if (JobBenefitsSection.shows(job)) JobBenefitsSection(job: job),
                 const SizedBox(height: 9.5),
               ],
             ),
@@ -271,10 +276,58 @@ class JobSheetBody extends StatelessWidget {
               onOpen: () => _company(context, controller),
             ),
           ),
+          // Shown to everyone, the company's own hiring team too, as the website's page.
+          if (controller.similar.isNotEmpty)
+            SimilarJobsSection(
+              jobs: controller.similar,
+              onOpen: (similar) => _openSimilar(context, controller, similar),
+              onSave: (similar) => _run(context, controller.toggleSimilarSave(similar)),
+            ),
         ],
       ],
     );
   }
+
+  /// The line under the header: for the company's posters, why there is no Apply ("You post jobs for…"); for a
+  /// member who may still apply to a job opened to some groups only, that they will confirm it when they apply.
+  static Widget? _headerNote(JobDetailController controller) {
+    final job = controller.job;
+    if (controller.postsHere) {
+      return Text(
+        'You post jobs for ${job.company.name}, so you manage this one rather than apply to it.',
+        key: const ValueKey('posts-here'),
+        style: JobsText.meta,
+      );
+    }
+    final diversityOnly = job.diversityOnly && job.diversityCategories.isNotEmpty;
+    if (diversityOnly && controller.acceptingApplications && !controller.onHiringTeam && !job.applied) {
+      return Text(
+        'Open only to ${diversityAudienceSentence(job.diversityCategories)}. You will confirm this when you apply.',
+        key: const ValueKey('open-only-note'),
+        style: JobsText.meta,
+      );
+    }
+    return null;
+  }
+
+  /// A similar job opens its own sheet over this one, through the same source; what the member does there (a
+  /// bookmark, an application) reaches its row here and the screen underneath.
+  static Future<void> _openSimilar(BuildContext context, JobDetailController controller, Job similar) => showJobDetail(
+    context,
+    similar,
+    repository: controller.repository,
+    links: controller.links,
+    navigation: controller.navigation,
+    onChanged: (job) {
+      controller.updateSimilar(job);
+      controller.onChanged?.call(job);
+    },
+    onApplied: (job) {
+      controller.updateSimilar(job);
+      (controller.onApplied ?? controller.onChanged)?.call(job);
+    },
+    onHidden: controller.onHidden,
+  );
 
   List<Widget> _sections(List<DescriptionBlock> blocks) {
     final out = <Widget>[];
@@ -317,10 +370,22 @@ class JobSheetBody extends StatelessWidget {
   }
 
   /// "+ Follow": ICR has no following for companies (members follow members),
-  /// so this says so and opens the company's page instead.
+  /// so this says so and opens the company's page instead. The notice goes to the page's messenger, past the sheet's
+  /// own: the company's page opens over the sheet at once, and draws it there.
   static Future<void> _follow(BuildContext context, JobDetailController controller) async {
-    showMessage(context, followNotice);
+    _pageMessenger(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text(followNotice)));
     await _company(context, controller);
+  }
+
+  /// The messenger of the page the sheet was opened over: the one past the sheet's own when the sheet keeps one
+  /// ([DetailSheetFrame.ownMessages]), else the nearest.
+  static ScaffoldMessengerState _pageMessenger(BuildContext context) {
+    final nearest = ScaffoldMessenger.of(context);
+    final ownMessages = context.findAncestorWidgetOfExactType<DetailSheetFrame>()?.ownMessages ?? false;
+    if (!ownMessages) return nearest;
+    return nearest.context.findAncestorStateOfType<ScaffoldMessengerState>() ?? nearest;
   }
 
   static const followNotice = "Companies can't be followed on ICR yet. Here is the company's page.";
@@ -342,7 +407,9 @@ class JobSheetBody extends StatelessWidget {
   );
 }
 
-/// The bar under the sheet: bookmark, and Easy Apply.
+/// The bar under the sheet: the bookmark, and what the member can do with the job, as the website's apply slot:
+/// the company's posters View Applicants and Edit Job; an applicant sees where their application stands and opens
+/// it; a closed job says so; anyone else applies (Easy Apply, or on the company's own site).
 class JobSheetBar extends StatelessWidget {
   const JobSheetBar({super.key});
 
@@ -350,7 +417,6 @@ class JobSheetBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<JobDetailController>();
     final job = controller.job;
-    final label = job.applied ? 'Applied' : (job.externalApply ? 'Apply on Company Site' : 'Easy Apply');
     return BottomActionBar(
       gap: 13,
       children: [
@@ -361,29 +427,111 @@ class JobSheetBar extends StatelessWidget {
           iconColor: job.saved ? AppColors.primary : AppColors.onSurface,
           onPressed: () => JobSheetBody._run(context, controller.toggleSave()),
         ),
-        Expanded(
-          // The company's hiring team never applies to one of its jobs: the website says why in place of its Apply
-          // button (a poster manages the job, a hiring manager sits on its panels), and the API refuses anyway.
-          child: controller.onHiringTeam
-              ? Padding(
-                  key: ValueKey(controller.postsHere ? 'posts-here' : 'hiring-manager-here'),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    controller.postsHere
-                        ? 'You post jobs for ${job.company.name}, so you manage this one rather than apply to it.'
-                        : "You're a hiring manager at ${job.company.name}, so you can't apply to its jobs.",
-                    style: JobsText.meta,
-                  ),
-                )
-              : PrimaryButton(
-                  label: label,
-                  icon: job.applied
-                      ? LucideIcons.check
-                      : (job.externalApply ? LucideIcons.externalLink : LucideIcons.zap),
-                  onPressed: job.applied || controller.applying ? null : () => startApplication(context, controller),
-                ),
-        ),
+        if (controller.postsHere) ...[
+          // The company's own posters manage the job from here: its applicants, and the composer.
+          Expanded(
+            child: _BarButton.filled(
+              key: const ValueKey('view-applicants'),
+              label: 'View Applicants',
+              icon: LucideIcons.users,
+              onPressed: () => controller.links.openSite(context, '/manage/jobs/${job.id}/pipeline'),
+            ),
+          ),
+          Expanded(
+            child: _BarButton.outlined(
+              key: const ValueKey('edit-job'),
+              label: 'Edit Job',
+              icon: LucideIcons.pencil,
+              onPressed: () => controller.links.openSite(context, '/manage/jobs/${job.id}/edit'),
+            ),
+          ),
+        ] else
+          Expanded(child: _applySlot(context, controller)),
       ],
+    );
+  }
+
+  Widget _applySlot(BuildContext context, JobDetailController controller) {
+    final job = controller.job;
+    // A hiring manager never applies to one of the company's jobs: the website says why in place of its Apply
+    // button, and the API refuses anyway.
+    if (controller.onHiringTeam) {
+      return Padding(
+        key: const ValueKey('hiring-manager-here'),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Text(
+          "You're a hiring manager at ${job.company.name}, so you can't apply to its jobs.",
+          style: JobsText.meta,
+        ),
+      );
+    }
+    if (job.applied) {
+      // Opens the application itself: the answers sent, where it stands.
+      final id = job.applicationId;
+      return PrimaryButton(
+        key: const ValueKey('applied'),
+        label: appliedLabel(job.applicationStage),
+        icon: LucideIcons.check,
+        onPressed: id == null ? null : () => controller.links.openSite(context, '/career/applications/$id'),
+      );
+    }
+    if (!controller.acceptingApplications) {
+      return const PrimaryButton(
+        key: ValueKey('applications-closed'),
+        label: 'Applications Closed',
+        icon: LucideIcons.lock,
+      );
+    }
+    return PrimaryButton(
+      label: job.externalApply ? 'Apply on Company Site' : 'Easy Apply',
+      icon: job.externalApply ? LucideIcons.externalLink : LucideIcons.zap,
+      onPressed: controller.applying ? null : () => startApplication(context, controller),
+    );
+  }
+}
+
+/// A poster's two buttons, side by side in half the bar each: "View Applicants" filled as [PrimaryButton] is, "Edit Job"
+/// white with a primary outline, both 48 dp tall. Unlike [PrimaryButton], the words shorten with an ellipsis when the
+/// phone's font is large, so the pair never overflows a 360 dp screen.
+class _BarButton extends StatelessWidget {
+  const _BarButton.filled({super.key, required this.label, required this.icon, required this.onPressed})
+    : outlined = false;
+
+  const _BarButton.outlined({super.key, required this.label, required this.icon, required this.onPressed})
+    : outlined = true;
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool outlined;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: outlined ? const BorderSide(color: AppColors.primary, width: 1.5) : BorderSide.none,
+    );
+    final style = outlined ? AppText.primaryButton.copyWith(color: AppColors.primary) : AppText.primaryButton;
+    return Material(
+      color: outlined ? Colors.white : AppColors.primary,
+      shape: shape,
+      child: InkWell(
+        customBorder: shape,
+        onTap: onPressed,
+        child: SizedBox(
+          height: 48,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: style.color),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(label, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -412,7 +560,8 @@ class _Toolbar extends StatelessWidget {
           icon: LucideIcons.share2,
           size: 18,
           label: 'Share',
-          onTap: () => controller.links.share(text: '${job.title}\n$link', subject: job.title),
+          onTap: () =>
+              controller.links.share(text: '${job.title}\n${shareLink(link, ShareChannel.native)}', subject: job.title),
         ),
         const SizedBox(width: 16),
         _ToolIcon(
@@ -439,15 +588,17 @@ class _Toolbar extends StatelessWidget {
                     leading: const Icon(Symbols.link),
                     title: Text('Copy Link', style: AppText.small.copyWith(color: AppColors.onSurface, fontSize: 14)),
                     onTap: () {
-                      Clipboard.setData(ClipboardData(text: link.toString()));
+                      Clipboard.setData(ClipboardData(text: shareLink(link, ShareChannel.copyLink).toString()));
                       Navigator.pop(sheet);
                       showMessage(context, 'Link copied.');
                     },
                   ),
+                  // The website's "Reviews & salaries" link (`JobDetailPane`): the company's reviews. Salaries and
+                  // interviews left the company page in October 2026, so the row opens Reviews and names no more.
                   ListTile(
                     leading: const Icon(Symbols.reviews),
                     title: Text(
-                      'Reviews, Salaries and Interviews',
+                      'Reviews & Salaries',
                       style: AppText.small.copyWith(color: AppColors.onSurface, fontSize: 14),
                     ),
                     onTap: () {
@@ -458,6 +609,7 @@ class _Toolbar extends StatelessWidget {
                         links: controller.links,
                         navigation: controller.navigation,
                         jobs: controller.repository,
+                        tab: InsightsTab.reviews,
                       );
                     },
                   ),
@@ -518,12 +670,15 @@ class _ToolIcon extends StatelessWidget {
 }
 
 class _CompanyRow extends StatelessWidget {
-  const _CompanyRow({required this.company, required this.onOpen});
+  const _CompanyRow({required this.company, required this.onOpen, required this.onReviews});
 
   final JobCompany company;
 
   /// The logo or the name: the company's page.
   final VoidCallback onOpen;
+
+  /// The rating: the company's reviews.
+  final VoidCallback onReviews;
 
   @override
   Widget build(BuildContext context) {
@@ -560,6 +715,7 @@ class _CompanyRow extends StatelessWidget {
                       const SizedBox(width: 5),
                       const Icon(Symbols.verified, fill: 1, size: 13, color: AppColors.primary),
                     ],
+                    if (company.rated) ...[const SizedBox(width: 8), _Rating(company: company, onTap: onReviews)],
                   ],
                 ),
                 if (company.tagline != null || company.kind != null) ...[
@@ -577,6 +733,98 @@ class _CompanyRow extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// "★ 4.2 (12)" after the company's name, once it has reviews (`CompanyRatingInline`): its reviews open from it.
+class _Rating extends StatelessWidget {
+  const _Rating({required this.company, required this.onTap});
+
+  final JobCompany company;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final rating = company.rating!.toStringAsFixed(1);
+    // Its own node with its own tap (`container`, `onTap`): inside the company row's node a screen reader would merge
+    // it into "Open <company>", and the tap would open the company page rather than its reviews.
+    return Semantics(
+      key: const ValueKey('company-rating'),
+      container: true,
+      button: true,
+      label: '$rating stars from ${company.ratingCount} reviews',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Symbols.star, fill: 1, size: 12, color: AppColors.amber500),
+            const SizedBox(width: 2),
+            Text(
+              rating,
+              style: JobsText.companyTagline.copyWith(fontWeight: FontWeight.w700, color: AppColors.onSurface),
+            ),
+            const SizedBox(width: 2),
+            Text('(${company.ratingCount})', style: JobsText.companyTagline),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The posting's facts the meta line leaves out (`JobDetailPane`'s fact chips): the shift, the seniority, the
+/// department (unless the line under the title already shows it in full) and the closing date while it is ahead.
+class _FactChips extends StatelessWidget {
+  const _FactChips({required this.job, required this.now});
+
+  final Job job;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final department = job.department?.trim();
+    if (department == null || department.isEmpty || !(job.highlight?.endsWith(department) ?? false)) {
+      return _chips(department);
+    }
+    // The line under the title ends with the department, but it is one line with an ellipsis: a long category and
+    // department cut the department off, and the chip then says it (the website always shows it).
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _chips(_highlightFits(context, job.highlight!, constraints.maxWidth) ? null : department),
+    );
+  }
+
+  Widget _chips(String? department) {
+    final applyBy = applyByLabel(job, now);
+    final chips = [
+      if (shiftLabel(job.shift) case final shift?) JobFactChip(label: shift, icon: LucideIcons.clock),
+      if (seniorityLabel(job.seniority) case final level?) JobFactChip(label: level, icon: LucideIcons.trendingUp),
+      if (department != null && department.isNotEmpty) JobFactChip(label: department, icon: LucideIcons.briefcase),
+      if (applyBy != null) JobFactChip(key: const ValueKey('apply-by'), label: applyBy, icon: LucideIcons.calendar),
+    ];
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      key: const ValueKey('fact-chips'),
+      padding: const EdgeInsets.only(top: 9),
+      child: JobChipWrap(children: chips),
+    );
+  }
+
+  /// Whether [highlight] is drawn whole on its one line [width] wide, as the header draws it.
+  static bool _highlightFits(BuildContext context, String highlight, double width) {
+    final painter = TextPainter(
+      text: TextSpan(text: highlight, style: DefaultTextStyle.of(context).style.merge(JobsText.highlight)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout(maxWidth: width);
+    final fits = !painter.didExceedMaxLines;
+    painter.dispose();
+    return fits;
   }
 }
 

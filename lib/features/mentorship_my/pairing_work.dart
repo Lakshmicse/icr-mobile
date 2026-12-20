@@ -33,7 +33,7 @@ class PlanSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionTitle(title: t.programme ? 'Programme' : 'Your Plan', top: 14),
+        SectionTitle(title: t.programme ? 'Programme' : 'My Plan', top: 14),
         MentoringCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,7 +121,7 @@ class PlanSection extends StatelessWidget {
                         ),
                         Text(
                           s.done
-                              ? 'Held'
+                              ? 'Completed'
                               : s.booked
                               ? 'Booked'
                               : (s.isNext ? 'Next to Book' : 'Not Booked Yet'),
@@ -516,7 +516,7 @@ class FeedbackSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionTitle(title: 'Your Review'),
+        const SectionTitle(title: 'My Review'),
         if (f == null)
           Callout(
             text: 'This mentorship is complete. Your rating helps other members choose.',
@@ -526,7 +526,7 @@ class FeedbackSection extends StatelessWidget {
                 icon: LucideIcons.star,
                 onPressed: () => showReviewSheet(
                   context,
-                  title: 'Rate Your Mentorship with ${p.counterpart.firstName}',
+                  title: 'Rate My Mentorship with ${p.counterpart.firstName}',
                   subtitle: p.viewerIsMentor
                       ? 'Seen by ICR only.'
                       : 'Shown on the mentor\'s profile without your name.',
@@ -562,7 +562,7 @@ class FeedbackSection extends StatelessWidget {
             ),
           ),
         if (cert != null) ...[
-          const SectionTitle(title: 'Your Certificate', top: 10),
+          const SectionTitle(title: 'My Certificate', top: 10),
           MentoringCard(
             key: const ValueKey('certificate-card'),
             onTap: () => showCertificateSheet(context, cert, links: links),

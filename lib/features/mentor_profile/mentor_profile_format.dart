@@ -1,3 +1,4 @@
+import '../mentorship_my/mentoring_models.dart' show meetingModes;
 import 'mentor_profile_models.dart';
 
 /// "₹12,500", "₹1,25,000": rupees in Indian grouping, paise dropped when
@@ -17,14 +18,9 @@ String inr(int paisa) {
   return paise == 0 ? '₹$grouped' : '₹$grouped.${paise.toString().padLeft(2, '0')}';
 }
 
-/// "Video Call", as the website names a meeting mode.
-String modeLabel(String key) => switch (key) {
-  'VIDEO' => 'Video Call',
-  'PHONE' => 'Phone',
-  'IN_PERSON' => 'In Person',
-  'CHAT' => 'Chat / Async',
-  _ => key,
-};
+/// "Video Call", as the website names a meeting mode (`MENTORSHIP_MODE_LABELS`): the app's one map of them
+/// ([meetingModes]). A value the app does not know is shown as it came.
+String modeLabel(String key) => meetingModes[key] ?? key;
 
 /// "FREE" or the price.
 String priceLabel(int paisa) => paisa == 0 ? 'FREE' : inr(paisa);

@@ -59,38 +59,27 @@ bool isStaff(SessionUser user) => platformRoles.contains(user.role);
 bool actsAsMentor(SessionUser user) =>
     user.mentorStatus == 'APPROVED' || user.mentorStatus == 'PAUSED' || user.mentorsSomeone;
 
+/// A mentor whose profile is listed in the directory (approved) or paused (`docs/mentoring/MENTORING_SIDES.md` §6.1):
+/// Saathi offers them My Mentoring and their offerings. A member who mentors someone with a profile in any other state
+/// acts as a mentor ([actsAsMentor]: My Mentor Engagements).
+bool listedMentor(SessionUser user) => user.mentorStatus == 'APPROVED' || user.mentorStatus == 'PAUSED';
+
 /// The website's `hasMentorApplication`: a mentor profile in draft, under review or turned down.
 bool hasMentorApplication(SessionUser user) =>
     user.mentorStatus == 'DRAFT' || user.mentorStatus == 'PENDING' || user.mentorStatus == 'REJECTED';
 
-const _blue = Color(0xFF1D63A3);
+/// My Mentoring (the website's `/mentorship/my`), the one mentoring page, on Overview (owner, 10 Dec 2026).
+const myMentoringPath = '/mentorship/my';
 
-/// The member's mentoring (the website's `MENTORSHIP_ITEMS`), then — for someone who mentors — the website's Mentor
-/// workspace (`MENTOR_SECTION`: dashboard, Offerings, Engagements, Availability), or their mentor profile while it
-/// is an application. Role-led (owner, 6 Nov 2026: "Mentorship should include Offerings and the other role-related
-/// options, as per the role").
-WorkspaceSection mentorshipSection(SessionUser user) => WorkspaceSection(
-  key: 'mentorship',
-  title: 'Mentorship',
-  icon: Icons.handshake_outlined,
-  tint: _blue,
-  items: [
-    const WorkspaceItem('My mentoring', Icons.handshake_outlined, '/mentorship/my'),
-    const WorkspaceItem('Sessions', Icons.event_note_outlined, '/mentorship/my?tab=calendar'),
-    const WorkspaceItem('Goals', Icons.flag_outlined, '/mentorship/my?tab=goals'),
-    const WorkspaceItem('Find a mentor', Icons.travel_explore, '/mentorship/mentors'),
-    const WorkspaceItem('Group sessions', Icons.co_present_outlined, '/mentorship/groups'),
-    const WorkspaceItem('Cohort programmes', Icons.hub_outlined, '/mentorship/programmes'),
-    const WorkspaceItem('CPD record', Icons.fact_check_outlined, '/mentorship/cpd'),
-    if (actsAsMentor(user)) ...const [
-      WorkspaceItem('Mentor dashboard', Icons.volunteer_activism_outlined, '/mentorship/mentor'),
-      WorkspaceItem('Offerings', Icons.storefront_outlined, '/mentorship/mentor?tab=services'),
-      WorkspaceItem('Engagements', Icons.assignment_outlined, '/mentorship/mentor?tab=work'),
-      WorkspaceItem('Availability', Icons.event_available_outlined, '/mentorship/mentor?tab=settings'),
-    ] else if (user.mentorStatus != null)
-      const WorkspaceItem('My mentor profile', Icons.how_to_reg_outlined, '/mentorship/become-a-mentor'),
-  ],
-);
+/// My Mentor Engagements' page (the website's `/mentorship/my?tab=work`): the people the member mentors. The drawer
+/// draws the Requests badge's count beside it.
+const mentorEngagementsPath = '/mentorship/my?tab=work';
+
+/// My Mentoring Sessions' page (the website's `/mentorship/my?tab=purchases`): the mentors the member learns from. The
+/// drawer leaves it out for a member who only mentors, once it knows.
+const mentoringSessionsPath = '/mentorship/my?tab=purchases';
+
+const _blue = Color(0xFF1D63A3);
 
 /// The learning centre's member pages: the hub, then the member's own (My courses, My attempts, Certificates &
 /// Badges — owner, 6 Nov 2026), then the catalogues.
@@ -105,8 +94,8 @@ const learningSection = WorkspaceSection(
     WorkspaceItem('My Courses', Icons.school_outlined, '/learning?mine=1'),
     WorkspaceItem('My Attempts', Icons.history, '/learning/attempts'),
     WorkspaceItem('Certificates & Badges', Icons.workspace_premium_outlined, '/learning/certificates'),
-    WorkspaceItem('Assess your knowledge', Icons.quiz_outlined, '/learning/assessment'),
-    WorkspaceItem('Mock exams', Icons.assignment_outlined, '/learning/mock-tests'),
+    WorkspaceItem('Assess Your Knowledge', Icons.quiz_outlined, '/learning/assessment'),
+    WorkspaceItem('Mock Exams', Icons.assignment_outlined, '/learning/mock-tests'),
     WorkspaceItem('Flashcards', Icons.style_outlined, '/learning/flash-cards'),
     WorkspaceItem('Knowledge Center', Icons.functions, '/learning/formulas'),
   ],
@@ -120,8 +109,8 @@ const myAccountSection = WorkspaceSection(
   tint: _blue,
   items: [
     WorkspaceItem('Membership', Icons.workspace_premium_outlined, '/membership'),
-    WorkspaceItem('My membership', Icons.description_outlined, '/membership/history'),
-    WorkspaceItem('What my plans include', Icons.checklist_rtl, '/membership/benefits'),
+    WorkspaceItem('My Membership', Icons.description_outlined, '/membership/history'),
+    WorkspaceItem('What My Plans Include', Icons.checklist_rtl, '/membership/benefits'),
   ],
 );
 
@@ -132,8 +121,8 @@ const referralsSection = WorkspaceSection(
   icon: Icons.card_giftcard_outlined,
   tint: Color(0xFF059669),
   items: [
-    WorkspaceItem('Refer a friend', Icons.card_giftcard_outlined, '/refer'),
-    WorkspaceItem('Credits & redemptions', Icons.savings_outlined, '/refer/credits'),
+    WorkspaceItem('Refer a Friend', Icons.card_giftcard_outlined, '/refer'),
+    WorkspaceItem('Credits & Redemptions', Icons.savings_outlined, '/refer/credits'),
   ],
 );
 

@@ -1,0 +1,17 @@
+{
+  "_request": {
+    "method": "POST",
+    "path": "/api/v1/groups/pune-site-heads-preview-49f38b/join",
+    "viewer": "companyadmin@icr.test",
+    "status": 409,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §6.1 (row 4), §10.1"
+  },
+  "body": {
+    "code": "GROUP.JOINED_LIMIT",
+    "statusCode": 409,
+    "message": "You belong to 100 groups, the most allowed. Leave one to join another.",
+    "path": "/api/v1/groups/pune-site-heads-preview-49f38b/join",
+    "timestamp": "2026-12-03T06:00:00.000Z"
+  }
+}

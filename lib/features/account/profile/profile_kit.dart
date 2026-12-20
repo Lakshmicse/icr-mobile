@@ -41,6 +41,7 @@ class ProfileHeader extends StatelessWidget {
     this.onContactInfo,
     this.chips = const [],
     this.actions = const [],
+    this.avatarBadge,
   });
 
   final String name;
@@ -77,6 +78,9 @@ class ProfileHeader extends StatelessWidget {
 
   /// The pill buttons under the header (Follow, Message, Share).
   final List<Widget> actions;
+
+  /// Drawn over the photo, its size (the NEXT ROLE band, `NextRoleRing`).
+  final Widget? avatarBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +133,7 @@ class ProfileHeader extends StatelessWidget {
                         clipBehavior: Clip.none,
                         children: [
                           AccountAvatar(url: avatarUrl, initials: initials, size: _avatarSize, ring: true),
+                          if (avatarBadge != null) Positioned.fill(child: avatarBadge!),
                           if (editsPhoto && avatarUrl == null)
                             Positioned(
                               right: 0,
@@ -232,6 +237,88 @@ class ProfileHeader extends StatelessWidget {
                   const SizedBox(height: 14),
                   Wrap(spacing: 8, runSpacing: 8, children: actions),
                 ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The head of a profile before anything of the person is known (a member's page while it is read, B4): the same
+/// white card, with grey where the cover, the photo, the name and the headline go, as the website's loading skeleton
+/// and LinkedIn's outline have it. It holds no words, so it looks the same whoever is being read.
+class ProfileHeaderOutline extends StatelessWidget {
+  const ProfileHeaderOutline({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // A grey bar in the height of a line of text, [widthFactor] of the card's width.
+    Widget line(double widthFactor, {required double lineHeight, required double barHeight}) => SizedBox(
+      height: lineHeight,
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FractionallySizedBox(
+          widthFactor: widthFactor,
+          child: Container(
+            height: barHeight,
+            decoration: BoxDecoration(color: AppColors.slate200, borderRadius: BorderRadius.circular(barHeight / 2)),
+          ),
+        ),
+      ),
+    );
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: _coverHeight + _avatarSize / 2,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: _coverHeight,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.slate100,
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(11)),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 16,
+                  top: _coverHeight - _avatarSize / 2,
+                  // The photo's place, in the white ring the photo has (`AccountAvatar(ring: true)`).
+                  child: Container(
+                    width: _avatarSize,
+                    height: _avatarSize,
+                    decoration: BoxDecoration(
+                      color: AppColors.slate200,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 3),
+                      boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 6, offset: Offset(0, 2))],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                line(0.5, lineHeight: 27, barHeight: 16), // the name
+                const SizedBox(height: 4),
+                line(0.75, lineHeight: 20, barHeight: 12), // the headline
+                const SizedBox(height: 6),
+                line(0.4, lineHeight: 18, barHeight: 10), // where they are, who follows them
               ],
             ),
           ),
@@ -357,6 +444,10 @@ class SectionCard extends StatelessWidget {
     this.editLabel,
     this.loading = false,
     this.extraAction,
+    this.note,
+    this.noteIcon = Symbols.visibility_off,
+    this.addKey,
+    this.editKey,
   });
 
   final String title;
@@ -370,24 +461,93 @@ class SectionCard extends StatelessWidget {
   /// Another icon button beside the plus (add a career break).
   final Widget? extraAction;
 
+  /// A quiet line under the title: "Private to You" (with [noteIcon], an eye struck through), "Industry Experts".
+  final String? note;
+  final IconData? noteIcon;
+
+  /// Keys on the plus and the pencil, for the cards that are found by them.
+  final Key? addKey;
+  final Key? editKey;
+
   @override
   Widget build(BuildContext context) {
+    final body = loading
+        ? const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+          )
+        : child;
     return AccountCard(
       title: title,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           ?extraAction,
-          if (onAdd != null) CardIconButton(icon: Icons.add_rounded, tooltip: addLabel ?? 'Add', onPressed: onAdd),
-          if (onEdit != null) CardIconButton(icon: Symbols.edit, tooltip: editLabel ?? 'Edit', onPressed: onEdit),
+          if (onAdd != null)
+            CardIconButton(key: addKey, icon: Icons.add_rounded, tooltip: addLabel ?? 'Add', onPressed: onAdd),
+          if (onEdit != null)
+            CardIconButton(key: editKey, icon: Symbols.edit, tooltip: editLabel ?? 'Edit', onPressed: onEdit),
         ],
       ),
-      child: loading
-          ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: 14),
-              child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
-            )
-          : child,
+      child: note == null
+          ? body
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: [
+                      if (noteIcon != null) ...[
+                        Icon(noteIcon, size: 15, color: AppColors.slate500),
+                        const SizedBox(width: 5),
+                      ],
+                      Expanded(child: Text(note!, style: AccountText.meta)),
+                    ],
+                  ),
+                ),
+                body,
+              ],
+            ),
+    );
+  }
+}
+
+/// A section with nothing in it yet, as `AccountEmpty` draws one, its button found by [actionKey]: a grey sentence
+/// and an outlined button.
+class ProfileEmptyPrompt extends StatelessWidget {
+  const ProfileEmptyPrompt({
+    super.key,
+    required this.text,
+    required this.action,
+    required this.actionKey,
+    required this.onAction,
+    this.icon,
+  });
+
+  final String text;
+  final String action;
+  final Key actionKey;
+  final VoidCallback onAction;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(text, style: AccountText.meta.copyWith(fontSize: 14)),
+        const SizedBox(height: 10),
+        AccountButton(
+          key: actionKey,
+          label: action,
+          onPressed: onAction,
+          outlined: true,
+          expand: false,
+          icon: icon,
+          height: 38,
+        ),
+      ],
     );
   }
 }

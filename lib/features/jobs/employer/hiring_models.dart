@@ -705,6 +705,7 @@ class Applicant {
     this.qualificationsTotal,
     this.noticePeriodDays,
     this.profilePublic = false,
+    this.rejectionReason,
   });
 
   factory Applicant.fromJson(Map<String, dynamic> json, {String? apiBase}) {
@@ -743,6 +744,7 @@ class Applicant {
       qualificationsTotal: (qual?['total'] as num?)?.toInt() ?? (json['qualificationsTotal'] as num?)?.toInt(),
       noticePeriodDays: (resume['noticePeriodDays'] as num?)?.toInt(),
       profilePublic: person['profilePublic'] == true,
+      rejectionReason: json['rejectionReason'] as String?,
     );
   }
 
@@ -777,6 +779,10 @@ class Applicant {
   final int? noticePeriodDays;
   final bool profilePublic;
 
+  /// Why a rejected application was rejected (`MUST_HAVES`, `POSITION_FILLED`…: `RejectionReason.fromApi`); null for
+  /// any other stage and for a rejection from before reasons existed.
+  final String? rejectionReason;
+
   String get initials {
     final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return '?';
@@ -791,6 +797,7 @@ class Applicant {
     DateTime? viewedAt,
     String? offerStatus,
     DateTime? nextInterviewAt,
+    String? rejectionReason,
   }) => Applicant(
     id: id,
     jobId: jobId,
@@ -820,14 +827,34 @@ class Applicant {
     qualificationsTotal: qualificationsTotal,
     noticePeriodDays: noticePeriodDays,
     profilePublic: profilePublic,
+    rejectionReason: rejectionReason ?? this.rejectionReason,
   );
 }
 
-/// A job's applicants, with how many sit at each stage.
+/// One page of a job's applicants (`GET /jobs/:id/applications`, `{ data, meta }`).
 class ApplicantsPage {
-  const ApplicantsPage({required this.applicants, this.stageCounts = const {}});
+  const ApplicantsPage({
+    required this.applicants,
+    this.total = 0,
+    this.page = 1,
+    this.hasMore = false,
+    this.stageCounts = const {},
+  });
 
   final List<Applicant> applicants;
+
+  /// Everyone the query matches, on every page (`meta.total`).
+  final int total;
+
+  /// Which page this is, from 1.
+  final int page;
+
+  /// Whether a next page holds more (`meta.hasNext`).
+  final bool hasMore;
+
+  /// Always empty now: the API stopped sending the counts with the list on 1 Nov 2026. Read
+  /// `HiringRepository.pipelineSummary` instead. Kept only because `test/live/role_company_live_test.dart` still
+  /// names it.
   final Map<String, int> stageCounts;
 }
 

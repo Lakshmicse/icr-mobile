@@ -2,9 +2,10 @@
 /// the screen uses them, with the effect read back through the API.
 ///
 /// The one write is the application itself, which the API files as a contact message and a CRM lead (the
-/// website's volunteer form is the contact form with topic VOLUNTEER). The test marks it, reads it back as
-/// the ICR admin (Sana Admin, the e2e SUPER_ADMIN), and then undoes what the API lets it: the lead is
-/// deleted and the message set to SPAM (a contact message cannot be deleted).
+/// website's volunteer form is the contact form with `?topic=VOLUNTEER`, sent as GET_INVOLVED since 9 Nov
+/// 2026). The test marks it, reads it back as the ICR admin (Sana Admin, the e2e SUPER_ADMIN), and then
+/// undoes what the API lets it: the lead is deleted and the message set to SPAM (a contact message cannot be
+/// deleted).
 ///
 ///     flutter test test/live/volunteer_live_test.dart
 library;
@@ -28,7 +29,7 @@ Future<ApiVolunteerRepository> _repository([LivePerson who = bharat]) async =>
 Future<Map<String, dynamic>?> _inboxRow(ApiClient admin, String marker) async {
   final res = await admin.dio.get<Map<String, dynamic>>(
     '/contact',
-    queryParameters: {'topic': 'VOLUNTEER', 'search': marker, 'limit': 5},
+    queryParameters: {'topic': 'GET_INVOLVED', 'search': marker, 'limit': 5},
   );
   final rows = (res.data!['data'] as List).cast<Map<String, dynamic>>();
   return rows.isEmpty ? null : rows.first;
@@ -108,7 +109,7 @@ void main() {
   });
 
   liveTest(
-    'an application is a contact message with topic VOLUNTEER and a lead for the team; the admin sees it as sent',
+    'an application is a contact message with topic GET_INVOLVED and a lead for the team; the admin sees it as sent',
     () async {
       final stamp = DateTime.now().millisecondsSinceEpoch;
       final marker = 'mobile-live-$stamp';
@@ -132,7 +133,7 @@ void main() {
 
         row = await _inboxRow(admin, marker);
         expect(row, isNotNull, reason: 'the ICR inbox holds the application');
-        expect(row!['topic'], 'VOLUNTEER');
+        expect(row!['topic'], 'GET_INVOLVED');
         expect(row['status'], 'NEW');
         expect(row['name'], 'Bharat Buyer');
         expect(row['email'], 'buyer@icr.dev');

@@ -160,7 +160,11 @@ void main() {
       expect(capacityProblem('51'), startsWith('Enter seats as a number from 2 to 50'));
       expect(capacityProblem('50'), isNull);
       expect(seatPriceProblem(price: '', capacity: ''), isNull);
-      expect(seatPriceProblem(price: '100', capacity: '25'), isNull, reason: 'no price floor');
+      expect(
+        seatPriceProblem(price: '100', capacity: '25'),
+        isNull,
+        reason: 'no price floor',
+      );
       expect(seatPriceProblem(price: '100', capacity: ''), 'A paid session needs a number of seats.');
       expect(seatPriceProblem(price: '499', capacity: ''), 'A paid session needs a number of seats.');
       expect(seatPriceProblem(price: '499', capacity: '25'), isNull);
@@ -492,10 +496,16 @@ void main() {
       await openOfferingsTab(tester, 'Resources');
       expect(find.text('Guides and templates mentees download after paying.'), findsOneWidget);
       expect(find.text('Add Resource'), findsOneWidget);
-      expect(find.text('No resources yet. Add a downloadable guide or template, delivered on payment.'), findsOneWidget);
+      expect(
+        find.text('No resources yet. Add a downloadable guide or template, delivered on payment.'),
+        findsOneWidget,
+      );
       await openOfferingsTab(tester, 'Group Mentoring');
       expect(find.text('Clinics and multi-day series you host for several mentees at once.'), findsOneWidget);
-      expect(find.text('No group sessions yet. Host a single clinic or a multi-day series, free or paid.'), findsOneWidget);
+      expect(
+        find.text('No group sessions yet. Host a single clinic or a multi-day series, free or paid.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a storefront that fails to load says why and Try again asks again, while the rest still shows', (
@@ -511,13 +521,13 @@ void main() {
               fail ? refuse('Create your mentor profile first.', status: 404) : w.storefront,
         },
       );
-      expect(find.text('Unable to Load Your Storefront'), findsOneWidget);
+      expect(find.text('Unable to Load My Storefront'), findsOneWidget);
       expect(find.text('Create your mentor profile first.'), findsOneWidget);
       expect(find.text('Ongoing Plans'), findsOneWidget, reason: 'plans and sessions are their own reads');
       expect(find.text('Monthly leadership coaching'), findsOneWidget);
       fail = false;
       await tapText(tester, 'Try Again');
-      expect(find.text('Unable to Load Your Storefront'), findsNothing);
+      expect(find.text('Unable to Load My Storefront'), findsNothing);
       expect(find.text('Career clarity call'), findsOneWidget);
       expect(api.count('GET /mentor-services/mine'), 2);
     });
@@ -571,8 +581,10 @@ void main() {
       await pumpOfferings(tester, w);
       expect(find.text('1:1 Mentoring'), findsNWidgets(2), reason: 'the tab and the section');
       expect(find.text('Career clarity call'), findsOneWidget);
-      expect(find.text('1:1 Session · Free'), findsOneWidget);
-      expect(find.text('1:1 Session · ₹1,499 (was ₹1,999)'), findsOneWidget);
+      // One kind has one name on every screen: a 1:1 is a "1:1 Call" here too (T3-11, the rule R5).
+      expect(find.text('1:1 Call · Free'), findsOneWidget);
+      expect(find.text('1:1 Call · ₹1,499 (was ₹1,999)'), findsOneWidget);
+      expect(find.textContaining('1:1 Session'), findsNothing);
       expect(find.text('4 sales · 4.7 from 3 reviews'), findsOneWidget);
       expect(find.text('45 min'), findsOneWidget);
       await openOfferingsTab(tester, 'Resources');
@@ -667,7 +679,10 @@ void main() {
       final (api, _) = await pumpOfferings(tester, OfferingsWorld());
       await tapIn(tester, 'service-svc-strategy', 'Edit');
       expect(find.text('Edit 1:1 Mentoring'), findsOneWidget);
-      expect(tester.widget<TextField>(find.byKey(const ValueKey('composer-title'))).controller!.text, 'Strategy session');
+      expect(
+        tester.widget<TextField>(find.byKey(const ValueKey('composer-title'))).controller!.text,
+        'Strategy session',
+      );
       await typeKey(tester, 'composer-title', 'Facilities strategy session');
       if (find.byKey(const ValueKey('composer-venue')).evaluate().isNotEmpty) {
         await typeKey(tester, 'composer-venue', 'ICR Bengaluru, 4th floor');

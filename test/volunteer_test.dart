@@ -254,8 +254,10 @@ void main() {
     });
 
     test(
-      'an application is the website’s contact form, topic VOLUNTEER, with the composed message and no honeypot',
+      'an application is the website’s contact form, topic GET_INVOLVED, with the composed message and no honeypot',
       () async {
+        // The API has taken only CONTACT_TOPICS since 9 Nov 2026; the website files its `?topic=VOLUNTEER` under
+        // GET_INVOLVED (`contactTopicFor`).
         final table = api();
         final repo = ApiVolunteerRepository(api: table.client());
         await repo.apply(
@@ -273,7 +275,7 @@ void main() {
           'name': 'Bharat Buyer',
           'email': 'buyer@icr.dev',
           'phone': '+919876543210',
-          'topic': 'VOLUNTEER',
+          'topic': 'GET_INVOLVED',
           'message':
               'Volunteer application: Speaker or Panelist\nCommitment: Per event, 3–5 hours including preparation\nChapter: ICR Mumbai Chapter\n\nI can give a day a month.',
         });

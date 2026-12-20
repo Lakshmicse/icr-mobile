@@ -132,24 +132,22 @@ Future<void> _pick(WidgetTester tester, String key, String value) async {
   await tester.pumpAndSettle();
 }
 
-Map<String, Object?> _programmeRow() =>
-    planJson(
-        'plan-programme',
-        kind: 'CURRICULUM',
-        title: 'Site to portfolio',
-        blurb: 'A fixed run for the jump from a site to a portfolio.',
-        price: 599900,
-        compareAt: 899900,
-        access: 3,
-        sessionMin: 60,
-        inclusions: ['Notes after every session'],
-        modules: [
-          moduleJson(1, 'Where you are', outline: 'Scope and gaps'),
-          moduleJson(2, 'Vendor and SLA governance'),
-          moduleJson(3, 'The portfolio business case', minutes: 90),
-        ],
-      )
-      ..['modes'] = ['VIDEO', 'PHONE'];
+Map<String, Object?> _programmeRow() => planJson(
+  'plan-programme',
+  kind: 'CURRICULUM',
+  title: 'Site to portfolio',
+  blurb: 'A fixed run for the jump from a site to a portfolio.',
+  price: 599900,
+  compareAt: 899900,
+  access: 3,
+  sessionMin: 60,
+  inclusions: ['Notes after every session'],
+  modules: [
+    moduleJson(1, 'Where you are', outline: 'Scope and gaps'),
+    moduleJson(2, 'Vendor and SLA governance'),
+    moduleJson(3, 'The portfolio business case', minutes: 90),
+  ],
+)..['modes'] = ['VIDEO', 'PHONE'];
 
 void main() {
   setUpAll(loadAppFonts);
@@ -364,7 +362,9 @@ void main() {
       expect(_fieldText(tester, 'composer-row-title-1'), 'Third session', reason: 'the rows below move up');
     });
 
-    testWidgets('free sends price 0 and no compare-at; Paid with no price says so, and Save sends nothing', (tester) async {
+    testWidgets('free sends price 0 and no compare-at; Paid with no price says so, and Save sends nothing', (
+      tester,
+    ) async {
       final h = await _open(tester);
       await typeKey(tester, 'composer-title', 'Free intro call');
       expect(_textOf('composer-blocker'), 'A paid session is at least ₹1.');
@@ -401,7 +401,11 @@ void main() {
       await typeKey(tester, 'composer-title', 'Strategy session');
       await typeKey(tester, 'composer-price', '1000');
       await typeKey(tester, 'composer-compare-at', '1000');
-      expect(find.text('Compare-at price must exceed the price.'), findsNWidgets(2), reason: 'under the field and below');
+      expect(
+        find.text('Compare-at price must exceed the price.'),
+        findsNWidgets(2),
+        reason: 'under the field and below',
+      );
       await typeKey(tester, 'composer-compare-at', '2500');
       expect(find.text('Discount cannot exceed 50%.'), findsNWidgets(2));
       await typeKey(tester, 'composer-compare-at', '2000');
@@ -516,7 +520,7 @@ void main() {
       tester,
     ) async {
       final h = await _open(tester, extra: {'GET /mentorship/mentors/me': (_) => refuse('Not now', status: 503)});
-      expect(find.text('Unable to Load Your Meeting Formats'), findsOneWidget);
+      expect(find.text('Unable to Load My Meeting Formats'), findsOneWidget);
       await typeKey(tester, 'composer-title', 'Career clarity call');
       await typeKey(tester, 'composer-price', '799');
       await _save(tester);
@@ -527,17 +531,14 @@ void main() {
   });
 
   group('editing', () {
-    testWidgets('a 1:1 session is held to one session, starts from what is held, and is saved in place', (tester) async {
+    testWidgets('a 1:1 session is held to one session, starts from what is held, and is saved in place', (
+      tester,
+    ) async {
       final world = OfferingsWorld(
         services: [
           for (var i = 0; i < 9; i++) serviceJson('svc-$i', title: 'Listing $i'),
-          serviceJson(
-            'svc-strategy',
-            title: 'Strategy session',
-            price: 149900,
-            compareAt: 199900,
-            duration: 45,
-          )..['modes'] = ['VIDEO'],
+          serviceJson('svc-strategy', title: 'Strategy session', price: 149900, compareAt: 199900, duration: 45)
+            ..['modes'] = ['VIDEO'],
         ],
       );
       final h = await _open(tester, world: world, service: (c) => c.singles.firstWhere((s) => s.id == 'svc-strategy'));

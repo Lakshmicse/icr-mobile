@@ -107,8 +107,13 @@ class ThreadHeader extends StatelessWidget {
           ],
           _Chips(post: post, thread: thread, onTopic: actions.onTopic),
           const SizedBox(height: 12),
-          Text(post.title, key: const ValueKey('thread-title'), style: ForumDesign.threadTitle),
-          const SizedBox(height: 6),
+          // A timeline post has no title of its own (the API's is its opening line, which the body below holds), but a
+          // post with nothing else this page draws (a wordless repost, an article's post, a celebration, a poll) keeps
+          // a heading so the page is never an empty frame: the Forums tab's rule, `forumHeading` (review R33).
+          if (forumHeading(post) case final heading?) ...[
+            Text(heading, key: const ValueKey('thread-title'), style: ForumDesign.threadTitle),
+            const SizedBox(height: 6),
+          ],
           _MetaLine(controller: controller, post: post, thread: thread, onViewers: actions.onViewers),
           const SizedBox(height: 12),
           const Divider(height: 1, thickness: 1, color: AppColors.outlineVariant),
@@ -263,6 +268,8 @@ class _Chips extends StatelessWidget {
             ThreadKind.question => 'Question',
             ThreadKind.announcement => 'Announcement',
             ThreadKind.discussion => post.poll != null ? 'Poll' : 'Discussion',
+            ThreadKind.post => post.poll != null ? 'Poll' : 'Post',
+            ThreadKind.celebration => 'Celebration',
           },
         ),
         if (post.kind == ThreadKind.question && post.answered)

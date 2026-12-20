@@ -21,7 +21,7 @@ import 'live.dart';
 import 'package:icr_mobile/features/mentorship_my/pairing_controller.dart';
 import 'package:icr_mobile/core/api/api_error.dart';
 import 'package:icr_mobile/features/mentorship_my/mentoring_format.dart';
-import 'package:icr_mobile/features/mentorship_my/purchases_tab.dart';
+import 'package:icr_mobile/features/mentorship_my/mentee_side/mentee_purchases.dart';
 import 'dart:typed_data';
 
 const _password = 'Password123!';
@@ -882,10 +882,11 @@ void main() {
       expect(kit.downloadUrl, startsWith('/uploads/'));
       expect(kit.fileName, 'interview-question-bank');
       expect(byId['dsgn-mentoring-buy-bharat-declined']!.request!.declineReason, contains('travelling'));
-      expect(bucketOf(accepted), PurchaseBucket.needs);
-      expect(bucketOf(requested), PurchaseBucket.active);
-      expect(bucketOf(booked), PurchaseBucket.active);
-      expect(bucketOf(kit), PurchaseBucket.past);
+      // Where each lives on My Mentoring Sessions: a 1:1 asked for, its time set or not, is a request.
+      expect(menteeHomeOf(accepted), MenteeHome.requests);
+      expect(menteeHomeOf(requested), MenteeHome.requests);
+      expect(menteeHomeOf(booked), MenteeHome.active);
+      expect(menteeHomeOf(kit), MenteeHome.past);
 
       final terms = {for (final t in book.terms.data!) t.id: t};
       final programme = terms['dsgn-mentoring-term-bharat-programme']!;
@@ -896,7 +897,7 @@ void main() {
       expect(programme.steps.first.isNext, isTrue);
       expect(programme.totalPaisa, 599900);
       expect(programme.pricePaisa, 599900);
-      expect(termBucket(programme), PurchaseBucket.active);
+      expect(termHomeOf(programme), MenteeHome.active);
       final coaching = terms['dsgn-mentoring-term-bharat-coaching']!;
       expect(coaching.status, 'ACTIVE');
       expect(coaching.programme, isFalse);
@@ -949,7 +950,7 @@ void main() {
         expect(p.status, PurchaseStatus.paid);
         expect(p.booking!.scheduled, isTrue);
         expect(p.booking!.scheduledAt.isAtSameMomentAs(first), isTrue);
-        expect(bucketOf(p), PurchaseBucket.active);
+        expect(menteeHomeOf(p), MenteeHome.active);
 
         // Ask to move; the mentor keeps the booked time; ask again and withdraw it.
         final second = await anandSlot(skipDays: 2);
@@ -975,7 +976,7 @@ void main() {
         expect(await rohanC.book.cancel(p, 'Something came up at work'), isNull);
         p = await purchaseOf(rohanC, id);
         expect(p.status, PurchaseStatus.cancelled);
-        expect(bucketOf(p), PurchaseBucket.past);
+        expect(menteeHomeOf(p), MenteeHome.past);
         expect(await rohanC.book.cancel(p, 'Cancelling twice'), isNotNull);
       } finally {
         await cleanUpPurchase(id);
@@ -1027,7 +1028,7 @@ void main() {
           p = await purchaseOf(rohanC, id);
           expect(p.status, PurchaseStatus.confirmed, reason: 'booked, payment due');
           expect(p.booking, isNotNull);
-          expect(bucketOf(p), PurchaseBucket.needs);
+          expect(menteeHomeOf(p), MenteeHome.needs);
 
           final live = await rohanC.repository.paymentsLive();
           if (live) {
@@ -1104,7 +1105,7 @@ void main() {
       ]);
       expect(t.totalPaisa, greaterThanOrEqualTo(t.pricePaisa - t.discountPaisa));
       expect(t.counterpart!.name, 'Anand Iyer');
-      expect(termBucket(t), PurchaseBucket.active);
+      expect(termHomeOf(t), MenteeHome.active);
       expect(await c.book.cancelTerm(t), isNull);
       final after = c.book.terms.data!.where((x) => x.id == id);
       expect(after.isEmpty || !after.first.open, isTrue);

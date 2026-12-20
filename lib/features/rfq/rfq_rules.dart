@@ -5,7 +5,7 @@
 /// things again and its own sentence is shown when it still refuses.
 library;
 
-import 'rfq_checklist.dart' show withoutEmptyPrompts;
+import 'rfq_checklist.dart';
 import 'rfq_models.dart';
 
 /// `REQUIREMENT_LIMITS` and the DTOs' other bounds.
@@ -257,6 +257,12 @@ class RequirementDraft {
   String category = '';
   String subcategory = '';
   String service = '';
+
+  /// The Key Requirement Details, asked as fields of their own and sent as labelled lines at the top of the
+  /// description ([composedText]).
+  RequirementDetails details = RequirementDetails.empty;
+
+  /// What the buyer wrote under the details.
   String text = '';
   String budget = '';
   List<RfqItem> items = [];
@@ -283,7 +289,10 @@ class RequirementDraft {
   /// "Post a similar requirement", or the requirement being edited: its kind,
   /// where, what service, the text and the criteria. A copy never takes the
   /// dates (they are picked anew) or the files (they stay with their requirement).
+  /// Both take the stored description apart again: the detail lines this form wrote go back to their fields, and the
+  /// rest stays text.
   factory RequirementDraft.from(Requirement r, {bool copy = false}) {
+    final split = splitDescription(r.text ?? '');
     final d = RequirementDraft()
       ..kind = r.kind
       ..title = copy ? '' : r.title
@@ -298,7 +307,8 @@ class RequirementDraft {
       ..category = r.category ?? ''
       ..subcategory = r.subcategory ?? ''
       ..service = r.service ?? ''
-      ..text = r.text ?? ''
+      ..details = split.details
+      ..text = split.text
       ..budget = r.budget == null ? '' : _plainNumber(r.budget!)
       ..minYears = r.criteria.minYearsInBusiness?.toString() ?? ''
       ..minEmployees = r.criteria.minEmployees ?? ''
@@ -318,6 +328,9 @@ class RequirementDraft {
   }
 
   bool get isRfq => kind == RfqKind.rfq;
+
+  /// The description as it is sent: the answered details, then the text, without prompt lines nobody answered.
+  String get composedText => withoutEmptyPrompts(composeDescription(details, text));
 
   /// The title the website would generate: "IT & ITES — Housekeeping"
   /// for an enquiry, "Acme — Housekeeping RFQ" for an RFQ.
@@ -362,18 +375,21 @@ class RequirementDraft {
   bool get facilityTypeAccepted => facilityTypes.contains(facilityType) || legacyFacilityTypes.contains(facilityType);
 
   /// What is wrong, by field: `title`, `companyName`, `contactName`,
-  /// `contactPhone`, `facilityType`, `locations`, `category`, `text`,
+  /// `contactPhone`, `email`, `facilityType`, `locations`, `category`, `details`, `text`,
   /// `budget`, `items`, `invited`, `attachments`, `minYears`, `minAnnualTurnover`,
   /// `minLast3YrTurnover`, `preQualEndDate`, `dueDate`.
   ///
   /// [goingLive] holds it to everything a live requirement needs; a draft is
   /// held only to the fields' own limits. [askCompany] when the poster acts
   /// for no company and so names one (ICR staff only: a member posts for a company).
+  /// [needsVerifiedEmail] when the poster acts for no company: the API refuses their requirement, draft or live,
+  /// until the work email is proven, and [email] then holds the proven address (empty until it is).
   Map<String, String> problems({
     required bool goingLive,
     required bool askCompany,
     required String effectiveTitle,
     bool editing = false,
+    bool needsVerifiedEmail = false,
     DateTime? now,
   }) {
     final out = <String, String>{};
@@ -389,7 +405,7 @@ class RequirementDraft {
 
     if (askCompany) {
       if (companyName.trim().isEmpty && goingLive) {
-        out['companyName'] = 'Enter your company name';
+        out['companyName'] = 'Enter your company or organisation name';
       } else if (companyName.trim().length > RfqLimits.companyName) {
         out['companyName'] = 'Use at most ${RfqLimits.companyName} characters';
       }
@@ -404,6 +420,9 @@ class RequirementDraft {
       out['contactPhone'] = 'Enter a mobile number';
     } else if (phone.isNotEmpty && (phone.length > RfqLimits.phoneMax || !contactPhonePattern.hasMatch(phone))) {
       out['contactPhone'] = 'Enter a mobile number of 10 to 15 digits';
+    }
+    if (needsVerifiedEmail && email.trim().isEmpty) {
+      out['email'] = 'Confirm your business email with the code we send to it';
     }
 
     if (goingLive && facilityType.isEmpty) {
@@ -420,13 +439,19 @@ class RequirementDraft {
     }
     if (goingLive && category.isEmpty) out['category'] = 'Select a service category';
 
-    final n = withoutEmptyPrompts(text).length;
+    // The first detail that is wrong leads to the block; each field shows its own under it.
+    final detailIssues = detailProblems(details, today: today);
+    if (detailIssues.isNotEmpty) out['details'] = detailIssues.values.first;
+
+    // Measured on what is sent: the answered details and the text together.
+    final n = composedText.length;
     if (goingLive && n == 0) {
-      out['text'] = isRfq ? 'Describe the scope of services' : 'Describe what you need';
+      out['text'] = isRfq ? 'Describe the scope of services' : 'Add a detailed description of your requirement';
     } else if (goingLive && n < RfqLimits.descriptionMin) {
-      out['text'] = 'Add more detail: at least ${RfqLimits.descriptionMin} characters ($n so far)';
+      out['text'] =
+          'Add a little more detail: at least ${RfqLimits.descriptionMin} characters (${groupedCount(n)} so far)';
     } else if (n > RfqLimits.descriptionMax) {
-      out['text'] = 'Use at most ${RfqLimits.descriptionMax} characters ($n now)';
+      out['text'] = 'Use at most ${groupedCount(RfqLimits.descriptionMax)} characters (${groupedCount(n)} now)';
     }
 
     final budgetIssue = rupeeProblem(budget);
@@ -552,7 +577,7 @@ class RequirementDraft {
   ];
 
   Map<String, dynamic> _fields({required String effectiveTitle, String? companyFromAccount}) {
-    final text = withoutEmptyPrompts(this.text);
+    final text = composedText;
     final company = (companyFromAccount ?? companyName).trim();
     final state = derivedState;
     final country = derivedCountry;
@@ -595,6 +620,17 @@ class RequirementDraft {
     }
     return body;
   }
+}
+
+/// A count as the website prints it: "5,000", "12,480".
+String groupedCount(int n) {
+  final digits = n.abs().toString();
+  final out = StringBuffer(n < 0 ? '-' : '');
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+    out.write(digits[i]);
+  }
+  return out.toString();
 }
 
 /// A line item's problem, or null.

@@ -1,41 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/api/api_error.dart';
+import 'package:icr_mobile/core/widgets/chips.dart';
+import 'package:icr_mobile/features/company_page/company_page_screen.dart';
+import 'package:icr_mobile/features/company_page/widgets/reviews_tab.dart' show RecommendationRow;
 import 'package:icr_mobile/features/marketplace/catalog_models.dart';
 import 'package:icr_mobile/features/marketplace/marketplace_models.dart';
 import 'package:icr_mobile/features/marketplace/marketplace_navigation.dart';
-import 'package:icr_mobile/features/marketplace/supplier_sheet.dart';
 import 'package:icr_mobile/features/marketplace/widgets/supplier_card.dart';
-import 'package:icr_mobile/features/marketplace/widgets/supplier_proofs_tab.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'helpers/fonts.dart';
 import 'marketplace_fakes.dart';
 import 'marketplace_harness.dart';
 
-/// Every control of a supplier's profile sheet, tapped: what it does here, and
-/// where it leaves the app. What the API does with a tap is proved in
+/// The seller half of the company page (`/companies/<id>`, MART-1), opened from a Marketplace card: every control,
+/// tapped, and where it leaves the app. The employer half, Message and Request to Join are in
+/// `test/company_page_screen_test.dart`; what the API does with a tap is proved in
 /// `test/live/marketplace_live_test.dart`.
 
 const _supplierId = 'v1';
 
 /// A repository whose one listing is [full], opened from its card.
-SpyMarketplaceRepository repoWith(
-  Supplier full, {
-  List<Compliance>? compliances,
-  List<CatalogService>? services,
-  List<CatalogProduct>? products,
-}) {
+SpyMarketplaceRepository repoWith(Supplier full, {List<CatalogService>? services, List<CatalogProduct>? products}) {
   final repo = SpyMarketplaceRepository()
     ..searchAnswer = ((f, p) => pageWith([fakeSupplier(full.id, name: full.name)]))
     ..supplierAnswer = ((id) => full)
-    ..compliancesAnswer = ((id) => compliances ?? const [])
     ..servicesAnswer = ((id) => services ?? const [])
     ..productsAnswer = ((id) => products ?? const []);
   return repo;
 }
 
-/// Opens the first card's profile sheet.
+/// Opens the first card's company page.
 Future<MartUnderTest> openSheet(
   WidgetTester tester, {
   SpyMarketplaceRepository? repo,
@@ -54,11 +49,11 @@ Future<MartUnderTest> openSheet(
   return mart;
 }
 
-/// A finder limited to the open profile sheet (the list behind it has the same names).
-Finder inSheet(Finder finder) => find.descendant(of: find.byType(SupplierSheetFrame), matching: finder);
+/// A finder limited to the open company page (the list behind it has the same names).
+Finder inSheet(Finder finder) => find.descendant(of: find.byType(CompanyPageScreen), matching: finder);
 
 Finder get _sheetScroll =>
-    find.descendant(of: find.byKey(const ValueKey('supplier-scroll')), matching: find.byType(Scrollable)).first;
+    find.descendant(of: find.byKey(const ValueKey('company-page')), matching: find.byType(Scrollable)).first;
 
 Future<void> scrollSheetTo(WidgetTester tester, Finder finder) async {
   await tester.scrollUntilVisible(finder, 200, scrollable: _sheetScroll);
@@ -66,9 +61,20 @@ Future<void> scrollSheetTo(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> openTab(WidgetTester tester, String name) async {
-  await tester.tap(find.byKey(ValueKey('tab-$name')));
+  final chip = find.byKey(ValueKey('tab-$name'));
+  await tester.ensureVisible(chip);
+  await tester.pumpAndSettle();
+  await tester.tap(chip);
   await tester.pumpAndSettle();
 }
+
+/// The tab chips' words, in order.
+List<String> tabWords(WidgetTester tester) => [
+  for (final chip in tester.widgetList<IcrChip>(
+    find.byWidgetPredicate((w) => w is IcrChip && '${(w.key as ValueKey?)?.value}'.startsWith('tab-')),
+  ))
+    chip.label,
+];
 
 const _service = CatalogService(
   id: 'sv1',
@@ -103,7 +109,7 @@ void main() {
   setUpAll(loadAppFonts);
 
   group('opening a supplier', () {
-    testWidgets('a tap on a card opens its profile over the list and reads the full listing', (tester) async {
+    testWidgets('a tap on a card opens its company page over the list and reads the full listing', (tester) async {
       final mart = await openSheet(tester);
       expect(inSheet(find.text('Vikasha Aero Tech')), findsOneWidget);
       expect(find.text('Request for Quote (RFQ)'), findsOneWidget);
@@ -112,20 +118,25 @@ void main() {
       expect(mart.links.opened, isEmpty);
     });
 
-    testWidgets('the header: name and seal, how it is incorporated, rating, tier, pitch', (tester) async {
-      await openSheet(tester);
-      expect(inSheet(find.text('Vikasha Aero Tech')), findsOneWidget);
-      expect(find.byIcon(LucideIcons.badgeCheck), findsWidgets);
-      expect(find.text('Pvt Ltd • Reg. CIN-U74999KA2019PTC1'), findsOneWidget);
-      expect(inSheet(find.text('4.9')), findsOneWidget);
-      expect(find.text('84 Enterprise Reviews'), findsOneWidget);
-      expect(find.text('Tier-1'), findsOneWidget);
-      expect(inSheet(find.text('AI-Guided Robotic High-Rise Maintenance.')), findsOneWidget);
-    });
-
-    testWidgets('a supplier that is only Registered has no seal and no tier, and one with no ratings says so', (
+    testWidgets('the hero: the trust row, the name and its level, how to reach it, what it does, its facts', (
       tester,
     ) async {
+      await openSheet(tester, repo: repoWith(fullSupplier(_supplierId), services: [_service, _bookable]));
+      expect(find.text('ICR Verified Supplier'), findsOneWidget);
+      expect(inSheet(find.text('Vikasha Aero Tech')), findsOneWidget);
+      expect(find.byKey(const ValueKey('company-level')), findsOneWidget);
+      expect(find.text('Elite'), findsOneWidget);
+      expect(find.byKey(const ValueKey('company-phone')), findsOneWidget);
+      expect(find.byKey(const ValueKey('contact-info')), findsOneWidget);
+      // The services' category in words (the website counts `category`, never the sub-category).
+      expect(tester.widget<Text>(find.byKey(const ValueKey('what-it-does'))).data, 'Integrated Facility Management');
+      expect(find.byKey(const ValueKey('hero-facts')), findsOneWidget);
+      for (final gone in ['84 Enterprise Reviews', 'Tier-1', 'Pvt Ltd • Reg. CIN-U74999KA2019PTC1']) {
+        expect(find.text(gone), findsNothing, reason: '$gone is not on the website\'s page');
+      }
+    });
+
+    testWidgets('a supplier that is only Registered has no seal and no "ICR Verified Supplier"', (tester) async {
       final plain = Supplier(
         id: _supplierId,
         companyId: 'co-v1',
@@ -135,47 +146,32 @@ void main() {
       );
       await openSheet(tester, repo: repoWith(plain));
       expect(inSheet(find.text('Plain Co')), findsOneWidget);
-      expect(find.text('No ratings yet'), findsOneWidget);
-      expect(find.textContaining('Tier-'), findsNothing);
-      expect(find.textContaining('Reg.'), findsNothing);
-      expect(find.byKey(const ValueKey('call-hq')), findsOneWidget);
+      expect(find.byKey(const ValueKey('company-level')), findsNothing);
+      expect(find.text('ICR Verified Supplier'), findsNothing);
+      expect(find.byKey(const ValueKey('request-quote')), findsOneWidget);
     });
   });
 
-  group('Call HQ, WhatsApp, Website', () {
-    testWidgets('each goes where it says: the dialler, a WhatsApp chat, the supplier\'s own site', (tester) async {
+  group('the phone and the website', () {
+    testWidgets('each goes where it says: the dialler, the supplier\'s own site', (tester) async {
       final mart = await openSheet(tester);
-      await tester.tap(find.byKey(const ValueKey('call-hq')));
-      await tester.tap(find.byKey(const ValueKey('whatsapp')));
+      await tester.tap(find.byKey(const ValueKey('company-phone')));
       await tester.tap(find.byKey(const ValueKey('website')));
       await tester.pump();
-      expect(mart.links.outside[0], 'tel:+918040001100');
-      expect(mart.links.outside[1], startsWith('https://wa.me/918040001100?text='));
-      expect(
-        Uri.decodeQueryComponent(mart.links.outside[1].split('text=').last).replaceAll('+', ' '),
-        contains('Vikasha Aero Tech'),
-      );
-      expect(mart.links.outside[2], 'https://vikasha.example.in');
+      expect(mart.links.outside, ['tel:+918040001100', 'https://vikasha.example.in']);
+      expect(find.byKey(const ValueKey('whatsapp')), findsNothing, reason: 'the website has no WhatsApp button');
     });
 
-    testWidgets('a supplier with no number or site says so instead of doing nothing', (tester) async {
-      final mart = await openSheet(
-        tester,
-        repo: repoWith(fullSupplier(_supplierId, phone: null, website: null, hubs: const [])),
-      );
-      await tester.tap(find.byKey(const ValueKey('call-hq')));
-      await tester.pump();
-      expect(find.text('This supplier has not listed a phone number.'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('website')));
-      await tester.pump();
-      expect(find.text('This supplier has not listed a website.'), findsOneWidget);
-      expect(mart.links.opened, isEmpty);
+    testWidgets('a supplier with no number or site shows neither', (tester) async {
+      await openSheet(tester, repo: repoWith(fullSupplier(_supplierId, phone: null, website: null, hubs: const [])));
+      expect(find.byKey(const ValueKey('company-phone')), findsNothing);
+      expect(find.byKey(const ValueKey('website')), findsNothing);
     });
 
     testWidgets('a phone that cannot make the call is said so', (tester) async {
       final mart = await openSheet(tester);
       mart.links.opens = false;
-      await tester.tap(find.byKey(const ValueKey('call-hq')));
+      await tester.tap(find.byKey(const ValueKey('company-phone')));
       await tester.pump();
       expect(find.textContaining('Unable to open'), findsOneWidget);
     });
@@ -214,178 +210,156 @@ void main() {
       expect(find.byIcon(Icons.bookmark), findsOneWidget);
     });
 
-    testWidgets('share hands the supplier\'s name and its page on the website to the system', (tester) async {
+    testWidgets('share hands the supplier\'s name and its company page, with the share tags, to the system', (
+      tester,
+    ) async {
       final mart = await openSheet(tester);
       await tester.tap(find.byKey(const ValueKey('supplier-share')));
       await tester.pump();
-      expect(mart.links.shared.single, contains('Vikasha Aero Tech'));
-      expect(mart.links.shared.single, contains('https://icr.org.in/companies/co-$_supplierId'));
+      final text = mart.links.shared.single;
+      expect(text, startsWith('Vikasha Aero Tech — supplier on ICR\n'));
+      final link = Uri.parse(text.split('\n').last);
+      expect('${link.origin}${link.path}', 'https://icr.org.in/companies/co-$_supplierId');
+      expect(link.queryParameters['utm_source'], 'share_via');
     });
   });
 
-  group('the three tabs', () {
-    testWidgets('only the open tab is read; each other tab is read the first time it is opened, once', (tester) async {
+  group('the six tabs', () {
+    testWidgets('Overview, Services, Products, Jobs, People, Reviews; services and products are read once, on load', (
+      tester,
+    ) async {
       final mart = await openSheet(
         tester,
-        repo: repoWith(fullSupplier(_supplierId), services: [_service], compliances: const []),
+        repo: repoWith(fullSupplier(_supplierId), services: [_service, _bookable], products: [_product]),
       );
-      expect(mart.repo.calls, isNot(contains('servicesOf')));
-      expect(mart.repo.calls, isNot(contains('compliances')));
-
-      await openTab(tester, 'catalog');
+      expect(tabWords(tester), ['Overview', 'Services (2)', 'Products (1)', 'Jobs', 'People', 'Reviews (84)']);
       expect(mart.repo.calls.where((c) => c == 'servicesOf'), hasLength(1));
       expect(mart.repo.calls.where((c) => c == 'productsOf'), hasLength(1));
       expect(mart.repo.calls, isNot(contains('compliances')));
 
-      await openTab(tester, 'proofs');
-      expect(mart.repo.calls.where((c) => c == 'compliances'), hasLength(1));
-
-      await openTab(tester, 'catalog');
+      await openTab(tester, 'services');
+      await openTab(tester, 'products');
+      await openTab(tester, 'reviews');
       await openTab(tester, 'overview');
-      await openTab(tester, 'proofs');
       expect(mart.repo.calls.where((c) => c == 'servicesOf'), hasLength(1));
-      expect(mart.repo.calls.where((c) => c == 'compliances'), hasLength(1));
+      expect(mart.repo.calls.where((c) => c == 'productsOf'), hasLength(1));
+      expect(find.textContaining('Compliances'), findsNothing);
     });
   });
 
   group('Overview', () {
-    testWidgets('the track record: what the listing can back, in tiles', (tester) async {
+    testWidgets('the stat strip: what the listing can back, in the website\'s words', (tester) async {
       await openSheet(tester);
-      expect(find.text('Enterprise Track Record'), findsOneWidget);
-      expect(find.text('150+'), findsOneWidget);
-      expect(find.text('Projects Executed'), findsOneWidget);
-      expect(find.text('7'), findsWidgets);
-      expect(find.text('Years of Experience'), findsOneWidget);
-      expect(find.text('2 Hubs'), findsOneWidget);
+      expect(find.byKey(const ValueKey('stat-projects')), findsOneWidget);
+      expect(find.text('Services Delivered'), findsOneWidget);
+      expect(find.text('150'), findsOneWidget);
+      expect(find.byKey(const ValueKey('stat-rating')), findsOneWidget);
+      expect(find.text('84 verified ratings'), findsOneWidget);
+      expect(find.byKey(const ValueKey('stat-areas')), findsOneWidget);
+      expect(find.byKey(const ValueKey('stat-clients')), findsNothing, reason: 'no customers served: dropped');
+      expect(find.text('Enterprise Track Record'), findsNothing);
     });
 
-    testWidgets('a short description is shown whole; a long one is two lines with "Read Full Company Charter"', (
+    testWidgets('About: a short description is shown whole; a long one is clamped with Read More / Read Less', (
       tester,
     ) async {
       await openSheet(tester);
-      expect(find.byKey(const ValueKey('charter')), findsNothing);
+      await scrollSheetTo(tester, find.byKey(const ValueKey('about')));
+      expect(find.text('About Vikasha Aero Tech'), findsOneWidget);
+      expect(find.text('Founded 2019'), findsOneWidget);
+      expect(find.byKey(const ValueKey('about-more')), findsNothing);
 
       final long =
           'Revolutionizing commercial facility maintenance through DGCA-licensed robotic and drone-based cleaning solutions, ' *
-          4;
+          6;
       await tester.pumpWidget(const SizedBox());
       await openSheet(tester, repo: repoWith(fullSupplier(_supplierId, about: long)));
-      await scrollSheetTo(tester, find.byKey(const ValueKey('about')));
+      await scrollSheetTo(tester, find.byKey(const ValueKey('about-more')));
       final collapsed = tester.getSize(find.byKey(const ValueKey('about'))).height;
-      expect(find.text('Read Full Company Charter'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('charter')));
+      expect(find.text('Read More'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('about-more')));
       await tester.pumpAndSettle();
-      expect(tester.getSize(find.byKey(const ValueKey('about'))).height, greaterThan(collapsed * 2));
-      expect(find.text('View Less'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('charter')));
+      expect(tester.getSize(find.byKey(const ValueKey('about'))).height, greaterThan(collapsed * 1.5));
+      expect(find.text('Read Less'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('about-more')));
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byKey(const ValueKey('about'))).height, collapsed);
     });
 
-    testWidgets('the hubs band reads the offices, and View Hubs lists them with a number to call and a map', (
+    testWidgets('the highlights, then the hubs (head office first) and the Support Desk', (tester) async {
+      await openSheet(tester);
+      await scrollSheetTo(tester, find.byKey(const ValueKey('operating-hubs')));
+      expect(find.text('Active Operating Hubs'), findsOneWidget);
+      expect(find.text('Head Office'), findsOneWidget);
+      final hq = tester.getTopLeft(find.textContaining('Bengaluru HQ')).dy;
+      final pune = tester.getTopLeft(find.textContaining('Pune Hub')).dy;
+      expect(hq, lessThan(pune));
+      await scrollSheetTo(tester, find.byKey(const ValueKey('support-desk')));
+      expect(find.text('Support Desk'), findsOneWidget);
+      for (final label in ['Response Time:', 'Headquarters:', 'Phone:', 'Website:']) {
+        expect(find.textContaining(label, findRichText: true), findsOneWidget, reason: label);
+      }
+      expect(find.textContaining('Within 4 hours', findRichText: true), findsWidgets);
+    });
+
+    testWidgets('a supplier with no offices has no hubs section', (tester) async {
+      await openSheet(tester, repo: repoWith(fullSupplier(_supplierId, hubs: const [])));
+      expect(find.byKey(const ValueKey('operating-hubs')), findsNothing);
+    });
+
+    testWidgets('a listing that cannot be read says why, keeps the card\'s page, and Try Again reads it', (
       tester,
     ) async {
-      final mart = await openSheet(tester);
-      await scrollSheetTo(tester, find.byKey(const ValueKey('view-hubs')));
-      expect(find.text('2 Operational Hubs'), findsOneWidget);
-      expect(find.textContaining('Bengaluru • Pune'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('view-hubs')));
-      await tester.pumpAndSettle();
-      expect(find.text('Vikasha Aero Tech Offices'), findsOneWidget);
-      expect(find.text('Bengaluru HQ'), findsOneWidget);
-      expect(find.text('Head Office'), findsOneWidget);
-      expect(find.text('Pune Hub'), findsOneWidget);
-      // The head office is listed first.
-      expect(tester.getTopLeft(find.text('Bengaluru HQ')).dy, lessThan(tester.getTopLeft(find.text('Pune Hub')).dy));
-
-      await tester.tap(find.byKey(const ValueKey('hub-call-h2')));
-      await tester.pump();
-      expect(mart.links.outside.last, 'tel:+912040001300');
-      await tester.tap(find.byKey(const ValueKey('hub-map-h1')));
-      await tester.pump();
-      expect(mart.links.outside.last, 'https://www.google.com/maps/search/?api=1&query=12.97%2C77.59');
-    });
-
-    testWidgets('good to know: only the facts the listing declares', (tester) async {
-      await openSheet(tester);
-      await scrollSheetTo(tester, find.text('Good to Know'));
-      expect(find.text('2019'), findsOneWidget);
-      expect(find.text('51-200 employees'), findsOneWidget);
-      expect(find.text('Within 4 hours'), findsOneWidget);
-      expect(find.text('Open for new work'), findsOneWidget);
-      expect(find.text('Bengaluru, Pune'), findsOneWidget);
-    });
-
-    testWidgets('a supplier with one office has no hubs band', (tester) async {
-      final solo = fullSupplier(
-        _supplierId,
-        hubs: const [SupplierHub(id: 'h', name: 'HQ', city: 'Pune', headOffice: true)],
-      );
-      await openSheet(tester, repo: repoWith(solo));
-      expect(find.byKey(const ValueKey('view-hubs')), findsNothing);
-    });
-
-    testWidgets('a listing that cannot be read says why and Try again reads it', (tester) async {
       final repo = repoWith(fullSupplier(_supplierId))..failing['supplier'] = ApiError("Can't reach ICR right now.");
       final mart = await openSheet(tester, repo: repo);
       expect(find.text("Can't reach ICR right now."), findsOneWidget);
-      expect(find.text('Enterprise Track Record'), findsNothing);
+      expect(find.byKey(const ValueKey('request-quote')), findsOneWidget);
       repo.failing.clear();
-      await tester.tap(find.byKey(const ValueKey('retry')));
+      await tester.tap(find.byKey(const ValueKey('page-retry')));
       await tester.pumpAndSettle();
       expect(find.text("Can't reach ICR right now."), findsNothing);
-      expect(find.text('Enterprise Track Record'), findsOneWidget);
+      await scrollSheetTo(tester, find.byKey(const ValueKey('operating-hubs')));
       expect(mart.repo.calls.where((c) => c == 'supplier'), hasLength(2));
     });
   });
 
-  group('Products & Services', () {
-    testWidgets('chips for each kind, the rows of the open kind, and "All (n)" counts everything', (tester) async {
+  group('Services and Products', () {
+    testWidgets('Services & Solutions: the count, each row with its price or the website\'s sentence', (tester) async {
       await openSheet(
         tester,
         repo: repoWith(fullSupplier(_supplierId), services: [_service, _bookable], products: [_product]),
       );
-      await openTab(tester, 'catalog');
-      expect(find.text('All (3)'), findsOneWidget);
-      expect(find.text('Products'), findsOneWidget);
-      expect(find.text('Housekeeping'), findsOneWidget);
-      expect(find.text('HVAC'), findsOneWidget);
+      await openTab(tester, 'services');
+      expect(find.text('Services & Solutions'), findsOneWidget);
+      expect(find.text('2 listed services.'), findsOneWidget);
       expect(find.byKey(const ValueKey('service-sv1')), findsOneWidget);
       expect(find.byKey(const ValueKey('service-sv2')), findsOneWidget);
-      expect(find.byKey(const ValueKey('product-p1')), findsOneWidget);
-
-      await tester.tap(find.text('HVAC'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('service-sv2')), findsOneWidget);
-      expect(find.byKey(const ValueKey('service-sv1')), findsNothing);
-      expect(find.byKey(const ValueKey('product-p1')), findsNothing);
-
-      await tester.tap(find.text('Products'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('product-p1')), findsOneWidget);
-      expect(find.byKey(const ValueKey('service-sv2')), findsNothing);
-
-      await tester.tap(find.text('All (3)'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('service-sv1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('product-p1')), findsNothing, reason: 'products have their own tab');
+      expect(find.text('Ask the supplier for scope and pricing.'), findsOneWidget);
+      expect(find.textContaining('From '), findsOneWidget);
+      expect(find.text('Enquire Service'), findsNWidgets(2));
+      for (final gone in ['All (3)', 'Get Quote', 'Book Service']) {
+        expect(find.text(gone), findsNothing, reason: gone);
+      }
     });
 
-    testWidgets('a service row: name, two lines, how fast, and a button that names what it does', (tester) async {
-      await openSheet(tester, repo: repoWith(fullSupplier(_supplierId), services: [_service, _bookable]));
-      await openTab(tester, 'catalog');
-      expect(find.text('Drone Facade Cleaning'), findsOneWidget);
-      expect(find.text('SLA: 24h Setup'), findsOneWidget);
-      // A service with no price is asked for a quote; one with a rate is booked.
-      expect(find.text('Get Quote'), findsOneWidget);
-      expect(find.text('Book Service'), findsOneWidget);
-      // A long description is cut at a word, with the ellipsis against it.
-      expect(find.textContaining('…'), findsWidgets);
-      expect(find.textContaining(' …'), findsNothing);
+    testWidgets('more than six services: the first six, then View All and Show Fewer', (tester) async {
+      final many = [
+        for (var i = 1; i <= 8; i++)
+          CatalogService(id: 's$i', companyId: 'co-v1', name: 'Service $i', category: 'FACILITY_MANAGEMENT'),
+      ];
+      await openSheet(tester, repo: repoWith(fullSupplier(_supplierId), services: many));
+      await openTab(tester, 'services');
+      await scrollSheetTo(tester, find.byKey(const ValueKey('services-all')));
+      expect(find.byKey(const ValueKey('service-s7')), findsNothing);
+      expect(find.text('View All 8'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('services-all')));
+      await tester.pumpAndSettle();
+      await scrollSheetTo(tester, find.byKey(const ValueKey('service-s8')));
+      expect(find.text('Show Fewer'), findsOneWidget);
     });
 
-    testWidgets('a row\'s button asks for a quote for that service; with nothing wired it opens the quote page', (
-      tester,
-    ) async {
+    testWidgets('a row\'s button asks for a quote for that service or product', (tester) async {
       final asked = <(String, String?)>[];
       final mart = await openSheet(
         tester,
@@ -394,16 +368,47 @@ void main() {
           onRequestQuote: (s, {service, product}) => asked.add((s.id, service?.id ?? product?.id)),
         ),
       );
-      await openTab(tester, 'catalog');
+      await openTab(tester, 'services');
       await tester.tap(
-        find.descendant(of: find.byKey(const ValueKey('service-sv1')), matching: find.text('Get Quote')),
+        find.descendant(of: find.byKey(const ValueKey('service-sv1')), matching: find.text('Enquire Service')),
       );
-      await tester.tap(find.descendant(of: find.byKey(const ValueKey('product-p1')), matching: find.text('Get Quote')));
+      await openTab(tester, 'products');
+      await tester.tap(find.descendant(of: find.byKey(const ValueKey('product-p1')), matching: find.text('Enquiry')));
       expect(asked, [(_supplierId, 'sv1'), (_supplierId, 'p1')]);
       expect(mart.links.opened, isEmpty);
     });
 
-    testWidgets('a row opens its service or product page (the lead own, else the Marketplace own)', (tester) async {
+    testWidgets('with nothing wired, a product\'s Enquiry opens the card on Enquiry about it, not the product form', (
+      tester,
+    ) async {
+      final mart = await openSheet(
+        tester,
+        repo: repoWith(fullSupplier(_supplierId), services: [_service], products: [_product]),
+      );
+      await openTab(tester, 'products');
+      await tester.tap(find.descendant(of: find.byKey(const ValueKey('product-p1')), matching: find.text('Enquiry')));
+      await tester.pumpAndSettle();
+      // The website's `onProductEnquiry`: the card's Enquiry tab, its notes started with the product's name.
+      final enquiry = find.byKey(const ValueKey('quote-tab-enquiry'));
+      expect(enquiry, findsOneWidget);
+      expect(
+        tester
+            .widget<Semantics>(find.ancestor(of: enquiry, matching: find.byType(Semantics)).first)
+            .properties
+            .selected,
+        isTrue,
+      );
+      expect(
+        tester.widget<TextField>(find.byKey(const ValueKey('quote-notes'))).controller!.text,
+        'Enquiry about Biometric Access Terminal: ',
+      );
+      expect(find.byKey(const ValueKey('quote-quantity')), findsNothing, reason: 'not the product form');
+      expect(mart.links.opened, isEmpty);
+    });
+
+    testWidgets('a row opens its service or product page (the lead\'s own, else the Marketplace\'s own)', (
+      tester,
+    ) async {
       final opened = <String>[];
       final mart = await openSheet(
         tester,
@@ -411,10 +416,11 @@ void main() {
           ..productAnswer = ((id) => _product),
         navigation: MarketplaceNavigation(onOpenService: (id) => opened.add('service:$id')),
       );
-      await openTab(tester, 'catalog');
+      await openTab(tester, 'services');
       await tester.tap(find.text('Drone Facade Cleaning'));
       await tester.pump();
       expect(opened, ['service:sv1']);
+      await openTab(tester, 'products');
       await tester.tap(find.text('Biometric Access Terminal'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('item-title')), findsOneWidget);
@@ -424,50 +430,33 @@ void main() {
 
     testWidgets('nothing listed, and a failed read, say so', (tester) async {
       await openSheet(tester);
-      await openTab(tester, 'catalog');
-      expect(find.text('No Products or Services Listed Yet'), findsOneWidget);
+      await openTab(tester, 'services');
+      expect(find.text('No services listed yet.'), findsOneWidget);
+      await openTab(tester, 'products');
+      expect(find.text('No products listed yet.'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       final repo = repoWith(fullSupplier(_supplierId))..failing['servicesOf'] = ApiError('Services are down.');
       await openSheet(tester, repo: repo);
-      await openTab(tester, 'catalog');
+      await openTab(tester, 'services');
       expect(find.text('Services are down.'), findsOneWidget);
+      repo.failing.clear();
+      await tester.tap(find.byKey(const ValueKey('page-retry')));
+      await tester.pumpAndSettle();
+      expect(find.text('Services are down.'), findsNothing);
     });
   });
 
-  group('Compliances & Proofs', () {
-    const compliances = [
-      Compliance(
-        id: 'c1',
-        title: 'DGCA Commercial Drone License',
-        category: 'GOVERNMENT',
-        number: 'DGCA-KA-2024-UAV-781',
-      ),
-      Compliance(id: 'c2', title: 'ISO 9001:2015 Quality Management', category: 'ISO', issuer: 'TUV Rheinland'),
-      Compliance(id: 'c3', title: 'Escrow & Trade Assurance Policy', category: 'OTHER', note: '₹10 Crore Cover'),
-    ];
-
-    testWidgets('each compliance with what it says and where it stands', (tester) async {
-      await openSheet(tester, repo: repoWith(fullSupplier(_supplierId), compliances: compliances));
-      await openTab(tester, 'proofs');
-      expect(find.text('Compliances & Audited Proofs'), findsOneWidget);
-      expect(find.text('DGCA Commercial Drone License'), findsOneWidget);
-      expect(find.text('Reg: #DGCA-KA-2024-UAV-781'), findsOneWidget);
-      expect(find.text('Active'), findsOneWidget);
-      expect(find.text('Audited by TUV Rheinland'), findsOneWidget);
-      expect(find.text('Certified'), findsOneWidget);
-      expect(find.text('₹10 Crore Cover'), findsOneWidget);
-      expect(find.text('Insured'), findsOneWidget);
-    });
-
+  group('Reviews: what buyers said', () {
     testWidgets('a rating is anonymous: "Verified Buyer", what they are, the stars and what they said', (tester) async {
-      await openSheet(tester, repo: repoWith(fullSupplier(_supplierId), compliances: compliances));
-      await openTab(tester, 'proofs');
-      await scrollSheetTo(tester, find.text('Audited Enterprise Proofs'));
+      await openSheet(tester);
+      await openTab(tester, 'reviews');
+      await scrollSheetTo(tester, find.byKey(const ValueKey('recommendations')));
+      expect(find.text('Recommendations from the Customers'), findsOneWidget);
       expect(find.text('Verified Buyer'), findsNWidgets(2));
-      expect(find.text('ICR member • Oct 2026'), findsOneWidget);
-      expect(find.text('"Transitioned our 14-tower facade cleaning to drones."'), findsOneWidget);
-      expect(find.descendant(of: find.byType(ProofItem), matching: find.byIcon(Icons.star)), findsNWidgets(10));
+      expect(find.text('ICR member · Oct 2026'), findsOneWidget);
+      expect(find.text('\u201cTransitioned our 14-tower facade cleaning to drones.\u201d'), findsOneWidget);
+      expect(find.descendant(of: find.byType(RecommendationRow), matching: find.byIcon(Icons.star)), findsNWidgets(10));
     });
 
     testWidgets('the demo content keeps the design\'s own reviewers', (tester) async {
@@ -484,38 +473,18 @@ void main() {
         ],
       );
       await openSheet(tester, repo: repoWith(demo));
-      await openTab(tester, 'proofs');
-      await scrollSheetTo(tester, find.text('Audited Enterprise Proofs'));
+      await openTab(tester, 'reviews');
+      await scrollSheetTo(tester, find.byKey(const ValueKey('recommendations')));
       expect(find.text('Embassy TechZone (Pune SEZ Campus)'), findsOneWidget);
       expect(find.text('Facilities Director • 14 Towers Project'), findsOneWidget);
       expect(find.text('Verified Buyer'), findsNothing);
-    });
-
-    testWidgets('no compliances and no ratings say so', (tester) async {
-      await openSheet(tester, repo: repoWith(fullSupplier(_supplierId, reviews: const [], ratingCount: 0)));
-      await openTab(tester, 'proofs');
-      expect(find.text('No Compliances on File'), findsOneWidget);
-      await scrollSheetTo(tester, find.text('Audited Enterprise Proofs'));
-      expect(find.textContaining('You can rate'), findsOneWidget);
-    });
-
-    testWidgets('a failed read of the compliances says why and Try again reads them', (tester) async {
-      final repo = repoWith(fullSupplier(_supplierId), compliances: compliances)
-        ..failing['compliances'] = ApiError('Certificates are down.');
-      await openSheet(tester, repo: repo);
-      await openTab(tester, 'proofs');
-      expect(find.text('Certificates are down.'), findsOneWidget);
-      repo.failing.clear();
-      await tester.tap(find.byKey(const ValueKey('retry')));
-      await tester.pumpAndSettle();
-      expect(find.text('DGCA Commercial Drone License'), findsOneWidget);
     });
   });
 
   group('rating a supplier', () {
     Future<MartUnderTest> openRate(WidgetTester tester, {SpyMarketplaceRepository? repo}) async {
       final mart = await openSheet(tester, repo: repo);
-      await openTab(tester, 'proofs');
+      await openTab(tester, 'reviews');
       await scrollSheetTo(tester, find.byKey(const ValueKey('rate-supplier')));
       await tester.tap(find.byKey(const ValueKey('rate-supplier')));
       await tester.pumpAndSettle();
@@ -561,21 +530,18 @@ void main() {
   });
 
   group('Request for Quote and Message', () {
-    testWidgets(
-      'Request for Quote calls the lead\'s screen with the supplier; with nothing wired it opens the quote page',
-      (tester) async {
-        final asked = <String>[];
-        final mart = await openSheet(
-          tester,
-          navigation: MarketplaceNavigation(onRequestQuote: (s, {service, product}) => asked.add(s.id)),
-        );
-        await tester.tap(find.byKey(const ValueKey('request-quote')));
-        expect(asked, [_supplierId]);
-        expect(mart.links.opened, isEmpty);
-      },
-    );
+    testWidgets('Request for Quote calls the lead\'s screen with the supplier', (tester) async {
+      final asked = <String>[];
+      final mart = await openSheet(
+        tester,
+        navigation: MarketplaceNavigation(onRequestQuote: (s, {service, product}) => asked.add(s.id)),
+      );
+      await tester.tap(find.byKey(const ValueKey('request-quote')));
+      expect(asked, [_supplierId]);
+      expect(mart.links.opened, isEmpty);
+    });
 
-    testWidgets('with nothing wired, Request for Quote opens the Marketplace own quote form', (tester) async {
+    testWidgets('with nothing wired, Request for Quote opens the Marketplace\'s own quote form', (tester) async {
       final mart = await openSheet(tester);
       await tester.tap(find.byKey(const ValueKey('request-quote')));
       await tester.pumpAndSettle();
@@ -583,37 +549,26 @@ void main() {
       expect(mart.links.opened, isEmpty);
     });
 
-    testWidgets('Message calls onMessageSupplier with the listing id', (tester) async {
+    testWidgets('Enquiry in the hero asks for a quote too', (tester) async {
+      final asked = <String>[];
+      await openSheet(
+        tester,
+        navigation: MarketplaceNavigation(onRequestQuote: (s, {service, product}) => asked.add(s.id)),
+      );
+      await tester.tap(find.byKey(const ValueKey('company-enquiry')));
+      expect(asked, [_supplierId]);
+    });
+
+    testWidgets('the bar\'s message icon opens Message on Sales & Quotes (no longer the lead\'s supplier hook)', (
+      tester,
+    ) async {
       final mart = await openSheet(tester, wire: true);
       await tester.tap(find.byKey(const ValueKey('message-supplier')));
-      expect(mart.events, ['message:$_supplierId']);
+      await tester.pumpAndSettle();
+      expect(find.text('Message Vikasha Aero Tech'), findsOneWidget);
+      expect(tester.widget<IcrChip>(find.byKey(const ValueKey('topic-sales'))).tone, ChipTone.primary);
+      expect(mart.events, isEmpty);
       expect(mart.repo.conversations, isEmpty);
-    });
-
-    testWidgets('with no callback the Marketplace opens the conversation itself and hands over its id', (tester) async {
-      final opened = <String>[];
-      final mart = await openSheet(tester, navigation: MarketplaceNavigation(onOpenConversation: opened.add));
-      await tester.tap(find.byKey(const ValueKey('message-supplier')));
-      await tester.pumpAndSettle();
-      expect(mart.repo.conversations, [_supplierId]);
-      expect(opened, ['conversation-$_supplierId']);
-    });
-
-    testWidgets('and with nowhere to hand it, the website\'s thread', (tester) async {
-      final mart = await openSheet(tester);
-      await tester.tap(find.byKey(const ValueKey('message-supplier')));
-      await tester.pumpAndSettle();
-      expect(mart.links.paths, ['/messaging?c=conversation-$_supplierId']);
-    });
-
-    testWidgets('a supplier with nobody to receive a message: the API\'s sentence, no conversation', (tester) async {
-      final repo = repoWith(fullSupplier(_supplierId))
-        ..failing['startConversation'] = ApiError('This supplier has no one to receive messages yet.', statusCode: 400);
-      final mart = await openSheet(tester, repo: repo);
-      await tester.tap(find.byKey(const ValueKey('message-supplier')));
-      await tester.pumpAndSettle();
-      expect(find.text('This supplier has no one to receive messages yet.'), findsOneWidget);
-      expect(mart.links.opened, isEmpty);
     });
   });
 }

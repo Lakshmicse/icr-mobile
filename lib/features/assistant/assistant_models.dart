@@ -81,7 +81,7 @@ class AssistantContext {
   /// Whether the member acts for a company; false nudges a person towards the doors a company opens.
   final bool? hasCompany;
 
-  /// Whether the member mentors (a listed mentor, or one with a live mentee): the chips offer their desk. The app's
+  /// Whether the member is a listed or paused mentor: the chips offer My Mentoring and their offerings there. The app's
   /// own, never sent to the API.
   final bool? mentor;
 
@@ -216,13 +216,13 @@ const _moduleSuggestions = <IcrModule, List<AssistantSuggestion>>{
 
 /// Three to six chips for where the person is (the website's `suggestionsEn`): the module's own on a module page,
 /// otherwise a general set that differs for a signed-in member — their role's own doors first (owner, 6 Nov 2026:
-/// a mentor's desk and offerings, a company's hiring, selling and buying) — and again for one with no company.
+/// a mentor's My Mentoring and offerings, a company's hiring, selling and buying) — and again for one with no company.
 List<AssistantSuggestion> suggestionsFor(AssistantContext ctx) {
   final module = IcrModule.forPath(ctx.path);
   if (module != null) return _moduleSuggestions[module]!;
   if (ctx.signedIn == true && ctx.hasCompany == false) {
     return [
-      if (ctx.mentor == true) const AssistantSuggestion.page('Mentor Dashboard', '/mentorship/mentor'),
+      if (ctx.mentor == true) const AssistantSuggestion.page('My Mentoring', '/mentorship/my'),
       ..._undecidedMember,
     ];
   }
@@ -235,8 +235,8 @@ List<AssistantSuggestion> suggestionsFor(AssistantContext ctx) {
     final chips = <AssistantSuggestion>[
       _askWhatIcrDoes,
       if (ctx.mentor == true) ...const [
-        AssistantSuggestion.page('Mentor Dashboard', '/mentorship/mentor'),
-        AssistantSuggestion.page('My Offerings', '/mentorship/mentor?tab=services'),
+        AssistantSuggestion.page('My Mentoring', '/mentorship/my'),
+        AssistantSuggestion.page('My Offerings', '/mentorship/my?tab=services'),
       ] else
         const AssistantSuggestion.ask('Find a Mentor', 'How do I find a mentor?'),
       if (hires) const AssistantSuggestion.page('Post a Job', '/manage/jobs'),

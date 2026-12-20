@@ -34,7 +34,62 @@ Future<MentorDeskRepository> deskFor(LivePerson who) async => MentorDeskReposito
 Future<MentorDeskController> loadedDesk() async {
   final c = MentorDeskController(await deskFor(anand));
   await c.start();
+  // The requests, sales and terms My Mentor Engagements reads through the Desk (its Overview no longer does).
+  await c.refreshCore();
   return c;
+}
+
+/// What the Desk once worked out itself (its Requests and Work tabs moved to My Mentor Engagements on 7 Dec 2026),
+/// worked out here from the same reads, so these checks of what the API answers keep their meaning.
+extension _Asked on MentorDeskController {
+  List<SoldRow> get _rows => sold.data ?? const <SoldRow>[];
+  List<PlanTerm> get _terms => terms.data ?? const <PlanTerm>[];
+
+  List<MentoringRequest> get freeRequests => mentoring.pendingReceived;
+  List<SoldRow> get sessionRequests => [
+    for (final r in _rows)
+      if (r.sessionRequest) r,
+  ];
+  List<SoldRow> get heldTimes => [
+    for (final r in _rows)
+      if (r.timeHeld) r,
+  ];
+  List<PlanTerm> get programmeRequests => [
+    for (final t in _terms)
+      if (t.status == 'PENDING_MENTOR') t,
+  ];
+  List<PlanTerm> get unpaidTerms => [
+    for (final t in _terms)
+      if (t.status == 'PENDING_PAYMENT') t,
+  ];
+  List<PlanTerm> get activeTerms => [
+    for (final t in _terms)
+      if (t.status == 'ACTIVE') t,
+  ];
+  int get requestCount => freeRequests.length + sessionRequests.length + programmeRequests.length;
+
+  DateTime _end(SoldRow r) => r.purchase.booking!.scheduledAt.add(Duration(minutes: r.purchase.booking!.durationMin));
+  List<SoldRow> get issues => [
+    for (final r in _rows)
+      if (r.openIssue) r,
+  ];
+  List<SoldRow> get endedCalls => [
+    for (final r in _rows)
+      if (r.bookedCall && !_end(r).isAfter(now)) r,
+  ];
+  List<SoldRow> get moveRequests => [
+    for (final r in _rows)
+      if (r.moveAskedByBuyer && _end(r).isAfter(now)) r,
+  ];
+  List<SoldRow> get upcomingCalls => [
+    for (final r in _rows)
+      if (r.bookedCall && _end(r).isAfter(now) && !r.moveAskedByBuyer && !r.moveAskedByMentor) r,
+  ];
+  List<SoldRow> get waiting => [
+    for (final r in _rows)
+      if (r.moveAskedByMentor || r.timeHeld || r.purchase.status == PurchaseStatus.confirmed) r,
+  ];
+  int get workCount => issues.length + endedCalls.length + moveRequests.length;
 }
 
 Future<void> clearPhone(ApiClient api) async {
@@ -180,7 +235,7 @@ void main() {
 
     liveTest('the calendar reads across mentees, paid calls and hosted clinics', () async {
       final c = await loadedDesk();
-      await c.ensureTab(DeskTab.calendar);
+      await c.mentoring.calendar.ensure();
       expect(c.mentoring.calendar.error, isNull);
       final kinds = {for (final i in c.mentoring.calendar.data!) i.kind};
       // The seed dates are relative to when it ran, so a month may hold none of a kind: what is read must parse.

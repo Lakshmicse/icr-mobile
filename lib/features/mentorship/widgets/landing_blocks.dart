@@ -1,12 +1,11 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/section_heading.dart';
 import '../../feed/widgets/feed_avatar.dart';
 import '../mentorship_models.dart';
 import '../mentorship_styles.dart';
@@ -347,12 +346,20 @@ class _BannerPhoto extends StatelessWidget {
   }
 }
 
-/// "● UPCOMING COHORT": the next programme open for applications.
+/// "● UPCOMING COHORT": a programme open for applications. Full width by default; given a [width], as wide as that
+/// (a card of the Cohort Programmes swipe row), its name kept clear of the Learn More button.
 class CohortCard extends StatelessWidget {
-  const CohortCard({super.key, required this.cohort, required this.onOpen});
+  const CohortCard({super.key, required this.cohort, required this.onOpen, this.width});
 
   final MentorCohort cohort;
   final VoidCallback onOpen;
+  final double? width;
+
+  /// The name's widest, on a full-width card.
+  static const _titleMax = 230.0;
+
+  /// The room the Learn More button takes at the right of a card, with the padding either side and a gap.
+  static const _buttonRoom = 19.3 + 104.4 + 18.8 + 8;
 
   static const _avatarSize = 19.3;
   static const _avatarStep = 14.5;
@@ -388,7 +395,9 @@ class CohortCard extends StatelessWidget {
       lefts.add(left);
       left += w - (cohort.avatars[i].photo != null ? _avatarSize - _avatarStep : 1);
     }
-    return DecoratedBox(
+    final given = width;
+    final titleMax = given == null ? _titleMax : math.min(_titleMax, given - _buttonRoom);
+    final card = DecoratedBox(
       decoration: const BoxDecoration(
         gradient: LinearGradient(colors: [MentorshipColors.cohortStart, MentorshipColors.cohortEnd]),
       ),
@@ -417,7 +426,7 @@ class CohortCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 8.3),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 230),
+                    constraints: BoxConstraints(maxWidth: titleMax),
                     child: Text(cohort.name, style: MentorshipText.cohortTitle, maxLines: 2),
                   ),
                   const SizedBox(height: 8.9),
@@ -474,6 +483,7 @@ class CohortCard extends StatelessWidget {
         ],
       ),
     );
+    return given == null ? card : SizedBox(width: given, child: card);
   }
 }
 
@@ -526,110 +536,6 @@ class _CohortAvatar extends StatelessWidget {
       child: avatar.photo == null
           ? Text(avatar.initials, style: MentorshipText.cohortInitials, maxLines: 1, softWrap: false)
           : FeedAvatar(photo: avatar.photo, initials: avatar.initials, size: CohortCard._avatarSize - 2),
-    );
-  }
-}
-
-/// "Featured Advisory Sessions": one card per offering, ruled apart.
-class AdvisorySessions extends StatelessWidget {
-  const AdvisorySessions({super.key, required this.services, required this.onOpen});
-
-  final List<MentorService> services;
-  final void Function(MentorService) onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        children: [
-          for (final (i, s) in services.indexed) ...[
-            if (i > 0) const Hairline(color: AppColors.cardRule),
-            Padding(
-              // The design rules its second divider closer to the card below.
-              padding: EdgeInsets.fromLTRB(
-                16,
-                i == 0 ? 0 : (i == 1 ? 21 : 16.6),
-                16,
-                i == services.length - 1 ? 0 : 10.4,
-              ),
-              child: _SessionCard(service: s, onTap: () => onOpen(s)),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _SessionCard extends StatelessWidget {
-  const _SessionCard({required this.service, required this.onTap});
-
-  final MentorService service;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final featured = service.featured;
-    final blurb = service.blurb;
-    final glyph = switch (service.glyphOrDefault) {
-      ServiceGlyph.diagnostic => const Icon(LucideIcons.briefcaseMedical, size: 20, color: AppColors.tertiary),
-      ServiceGlyph.session => const Icon(Symbols.record_voice_over, size: 20, color: AppColors.primary),
-      ServiceGlyph.query ||
-      ServiceGlyph.resource => const Icon(LucideIcons.fileText, size: 20, color: AppColors.onSurface),
-      ServiceGlyph.group => const Icon(LucideIcons.users, size: 20, color: AppColors.primary),
-    };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 21.7,
-          child: Row(
-            children: [
-              Container(
-                height: 21.7,
-                padding: const EdgeInsets.symmetric(horizontal: 10.3),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: featured ? AppColors.successBadge : AppColors.surfaceContainer,
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Text(service.pill, style: featured ? MentorshipText.pillFeatured : MentorshipText.pill),
-              ),
-              const Spacer(),
-              glyph,
-            ],
-          ),
-        ),
-        const SizedBox(height: 9.1),
-        Text(service.title, style: MentorshipText.serviceTitle, maxLines: 3),
-        if (blurb != null && blurb.isNotEmpty) ...[
-          const SizedBox(height: 7.9),
-          Text(blurb, style: MentorshipText.serviceBody, maxLines: 4, overflow: TextOverflow.ellipsis),
-        ],
-        const SizedBox(height: 13.5),
-        Material(
-          color: featured ? AppColors.primary : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(4.5),
-            side: featured ? BorderSide.none : const BorderSide(color: AppColors.cardRule),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(4.5),
-            onTap: onTap,
-            child: SizedBox(
-              height: 29,
-              width: double.infinity,
-              child: Center(
-                child: Text(
-                  service.buttonLabel,
-                  style: featured ? MentorshipText.serviceButton : MentorshipText.serviceButtonOutlined,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

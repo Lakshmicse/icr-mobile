@@ -518,6 +518,41 @@ class UploadField extends StatelessWidget {
   }
 }
 
+/// A switch in a form (the website's `FormControlLabel` with a `Switch`, "Award a certificate"): the label on the
+/// left, the switch on the right, and what it does in a line under them.
+class ConsoleSwitch extends StatelessWidget {
+  const ConsoleSwitch({super.key, required this.label, required this.value, required this.onChanged, this.caption});
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final String? caption;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MergeSemantics(
+          child: InkWell(
+            // The words switch it too, as a tap on the website's label does.
+            onTap: onChanged == null ? null : () => onChanged!(!value),
+            child: Row(
+              children: [
+                Expanded(child: Text(label, style: AccountText.label)),
+                const SizedBox(width: 12),
+                Switch(value: value, onChanged: onChanged, activeTrackColor: AppColors.primary),
+              ],
+            ),
+          ),
+        ),
+        if (caption != null) Text(caption!, style: SiteText.meta),
+      ],
+    ),
+  );
+}
+
 /// A tinted note in a form: information, or (amber) something to look at before saving.
 class ConsoleNote extends StatelessWidget {
   const ConsoleNote(this.text, {super.key, this.warn = false});

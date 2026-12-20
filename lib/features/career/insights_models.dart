@@ -8,12 +8,15 @@ import '../feed/feed_models.dart' show FeedPicture;
 
 /// A person who works at a company, from its People tab (`GET /companies/:id/people`).
 class CompanyPerson {
-  const CompanyPerson({required this.id, required this.name, this.headline, this.photo});
+  const CompanyPerson({required this.id, required this.name, this.headline, this.photo, this.years});
 
   final String id;
   final String name;
   final String? headline;
   final FeedPicture? photo;
+
+  /// Whole years of experience ("6 years experience"), when the person gave them.
+  final int? years;
 
   String get initials {
     final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
@@ -34,13 +37,14 @@ class InsightPage<T> {
   final Map<String, double> averages;
 }
 
-/// The five sub-ratings of a review, in the order the website lists them.
+/// The five sub-ratings of a review, in the order and words of the website's rating summary (`RatingSummaryCard`).
+/// The review form reads them too, so the form and the summary agree.
 const reviewSubRatings = <String, String>{
   'workLife': 'Work-Life Balance',
-  'compensation': 'Pay and Benefits',
-  'culture': 'Culture',
+  'compensation': 'Compensation & Benefits',
+  'culture': 'Workplace Culture',
   'management': 'Management',
-  'growth': 'Growth',
+  'growth': 'Career Growth',
 };
 
 /// What the "Write a review" form sends (`POST /companies/:id/reviews`, `SubmitReviewDto`).

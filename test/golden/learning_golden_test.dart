@@ -567,29 +567,32 @@ void main() {
     await expectLater(find.byType(PartnerScreen), matchesGoldenFile('goldens/partner_institute.png'));
   });
 
-  shadowedWidgets('course sheet (demo content) at 390 × 2063.5', (tester) async {
+  // 11 Dec 2026 (P11): taller by the price line and the website's further sections (Awarded By, What You Get,
+  // Frequently Asked…); 12 Dec re-recorded with `--update-goldens --plain-name "course sheet"`. Each height is the
+  // sheet's whole content (scrolled to its end at 1000 dp: 1000 + the scroll extent).
+  shadowedWidgets('course sheet (demo content) at 390 × 2515', (tester) async {
     final repo = DemoLearningRepository();
-    await pumpSheet(tester, repo, repo.course, 2063.5);
+    await pumpSheet(tester, repo, repo.course, 2515);
     await export(tester, find.byType(DetailSheetFrame), 'course_sheet');
     await expectLater(find.byType(DetailSheetFrame), matchesGoldenFile('goldens/course_sheet.png'));
   });
 
-  shadowedWidgets("course sheet (the live API's CALS, Bharat holding the Riyadh place) at 390 × 2400", (tester) async {
+  shadowedWidgets("course sheet (the live API's CALS, Bharat holding the Riyadh place) at 390 × 2897", (tester) async {
     final client = ApiClient(tokens: _NoTokens(), baseUrl: 'http://api.test/api/v1');
     client.dio.httpClientAdapter = _Recorded(enrolled: true);
     final repo = _WithBundledPictures(ApiLearningRepository(api: client));
     final seed = (await tester.runAsync(repo.courses))!.single;
-    await pumpSheet(tester, repo, seed, 2400);
+    await pumpSheet(tester, repo, seed, 2897);
     await export(tester, find.byType(DetailSheetFrame), 'course_sheet_live');
     await expectLater(find.byType(DetailSheetFrame), matchesGoldenFile('goldens/course_sheet_live.png'));
   });
 
-  shadowedWidgets("course sheet (the live API's CALS, no place held) at 390 × 2400", (tester) async {
+  shadowedWidgets("course sheet (the live API's CALS, no place held) at 390 × 2845", (tester) async {
     final client = ApiClient(tokens: _NoTokens(), baseUrl: 'http://api.test/api/v1');
     client.dio.httpClientAdapter = _Recorded(enrolled: false);
     final repo = _WithBundledPictures(ApiLearningRepository(api: client));
     final seed = (await tester.runAsync(repo.courses))!.single;
-    await pumpSheet(tester, repo, seed, 2400);
+    await pumpSheet(tester, repo, seed, 2845);
     await export(tester, find.byType(DetailSheetFrame), 'course_sheet_live_open');
   });
 }

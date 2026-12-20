@@ -17,6 +17,9 @@ class ProfileBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = actions.onPrimary != null;
+    // An ask already made ("Request Pending") is the quiet button, as on the hero: white inside a hairline, no lift.
+    final quiet = actions.quiet;
+    final radius = BorderRadius.circular(12);
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -29,16 +32,22 @@ class ProfileBottomBar extends StatelessWidget {
           child: Row(
             children: [
               if (actions.onMessage != null) ...[
+                // Greyed and still when the viewer may neither message nor ask, as the hero's Send Message.
                 Semantics(
                   button: true,
+                  enabled: actions.messageEnabled,
                   label: 'Message the mentor',
                   child: InkResponse(
-                    onTap: actions.onMessage,
+                    onTap: actions.messageEnabled ? actions.onMessage : null,
                     radius: 28,
-                    child: const SizedBox(
+                    child: SizedBox(
                       width: 48,
                       height: 45,
-                      child: Icon(LucideIcons.messageSquare, size: 18, color: AppColors.primary),
+                      child: Icon(
+                        LucideIcons.messageSquare,
+                        size: 18,
+                        color: actions.messageEnabled ? AppColors.primary : AppColors.primary.withValues(alpha: 0.4),
+                      ),
                     ),
                   ),
                 ),
@@ -47,8 +56,8 @@ class ProfileBottomBar extends StatelessWidget {
               Expanded(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: enabled
+                    borderRadius: radius,
+                    boxShadow: enabled && !quiet
                         ? [
                             BoxShadow(
                               color: AppColors.primary.withValues(alpha: 0.22),
@@ -59,22 +68,31 @@ class ProfileBottomBar extends StatelessWidget {
                         : null,
                   ),
                   child: Material(
-                    color: enabled ? AppColors.primary : AppColors.primary.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(12),
+                    color: quiet
+                        ? Colors.white
+                        : enabled
+                        ? AppColors.primary
+                        : AppColors.primary.withValues(alpha: 0.5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: radius,
+                      side: quiet ? const BorderSide(color: MentorColors.quietBorder) : BorderSide.none,
+                    ),
                     child: InkWell(
                       onTap: actions.onPrimary,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: radius,
                       child: SizedBox(
                         height: 45,
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(actions.primaryIcon, size: 16, color: Colors.white),
-                            const SizedBox(width: 8),
+                            if (actions.primaryIcon != null) ...[
+                              Icon(actions.primaryIcon, size: 16, color: Colors.white),
+                              const SizedBox(width: 8),
+                            ],
                             Flexible(
                               child: Text(
                                 actions.barLabel ?? actions.primaryLabel,
-                                style: MentorText.barButton,
+                                style: quiet ? MentorText.barQuietButton : MentorText.barButton,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),

@@ -58,6 +58,7 @@ class UnreadCounts extends ChangeNotifier with WidgetsBindingObserver {
   static UnreadCounts? current;
 
   int _notifications = 0;
+  bool _hasRead = false;
   int _messages = 0;
   Timer? _timer;
   bool _observing = false;
@@ -66,6 +67,11 @@ class UnreadCounts extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Unread notifications: the bell's dot.
   int get notifications => _notifications;
+
+  /// The notifications count has been answered at least once: by a read, or by a screen that set it. Until then
+  /// [notifications] is the 0 the counts start at, not what the member has waiting, so a rise from it is no new
+  /// notice. The answer that makes this true always tells the listeners, even when it is that same 0.
+  bool get hasRead => _hasRead;
 
   /// Unread messages, every inbox.
   int get messages => _messages;
@@ -108,9 +114,11 @@ class UnreadCounts extends ChangeNotifier with WidgetsBindingObserver {
       source.messages().then<int?>((n) => n).catchError((Object _) => null),
     ]);
     if (_disposed) return;
+    final first = !_hasRead && results[0] != null;
+    if (first) _hasRead = true;
     final n = results[0] ?? _notifications;
     final m = results[1] ?? _messages;
-    if (n == _notifications && m == _messages) return;
+    if (!first && n == _notifications && m == _messages) return;
     _notifications = n;
     _messages = m;
     notifyListeners();
@@ -119,7 +127,10 @@ class UnreadCounts extends ChangeNotifier with WidgetsBindingObserver {
   /// A screen read something: the dot follows without waiting for the next read.
   void setNotifications(int count) {
     final next = count < 0 ? 0 : count;
-    if (next == _notifications || _disposed) return;
+    if (_disposed) return;
+    final first = !_hasRead;
+    _hasRead = true;
+    if (next == _notifications && !first) return;
     _notifications = next;
     notifyListeners();
   }

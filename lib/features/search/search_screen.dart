@@ -13,6 +13,11 @@ typedef SearchOpener = Future<void> Function(BuildContext context, SearchHit hit
 /// Opens one of the app's own places by its catalogue id.
 typedef FeatureOpener = Future<void> Function(BuildContext context);
 
+/// A record's own action at the end of its row (a group's Join pill), built from
+/// [context], the context the search was opened from (where the feature's
+/// controllers are in reach); null keeps the row's kind label.
+typedef SearchRowAction = Widget? Function(BuildContext context, SearchHit hit);
+
 /// What the app wires into the search once, because the search does not import
 /// the features it opens (`lib/app_search.dart` builds it; `lib/app.dart` sets
 /// [current]).
@@ -23,6 +28,7 @@ class SearchEnvironment {
     required this.features,
     this.recents,
     this.offered,
+    this.rowActions = const {},
   });
 
   /// The sources to ask, built for the context the search was opened from (the
@@ -42,6 +48,10 @@ class SearchEnvironment {
 
   /// Where the recent searches are kept; in memory when null.
   final RecentStore Function(BuildContext context)? recents;
+
+  /// A row's own action per kind (a group's Join pill, GROUPS.md §2.20), in
+  /// place of its kind label; a kind with none keeps the label.
+  final Map<SearchKind, SearchRowAction> rowActions;
 
   /// The app's, set once the signed-in app is built.
   static SearchEnvironment? current;
@@ -74,6 +84,12 @@ Future<void> openGlobalSearch(BuildContext context, {String? query}) {
           final open = env.features[id];
           if (open != null && context.mounted) await open(context);
         },
+        rowAction: env.rowActions.isEmpty
+            ? null
+            : (hit) {
+                final build = env.rowActions[hit.kind];
+                return build == null || !context.mounted ? null : build(context, hit);
+              },
       ),
     ),
   );
@@ -91,12 +107,17 @@ class SearchScreen extends StatefulWidget {
     this.initialQuery,
     this.ownsController = false,
     this.onBack,
+    this.rowAction,
   });
 
   final GlobalSearchController controller;
   final Future<void> Function(SearchHit hit) onOpenHit;
   final Future<void> Function(String featureId) onOpenFeature;
   final String? initialQuery;
+
+  /// A hit's own action at the end of its row (a group's Join pill), or null
+  /// for its kind label ([SearchEnvironment.rowActions]).
+  final Widget? Function(SearchHit hit)? rowAction;
 
   /// The screen disposes the controller (the one [openGlobalSearch] makes).
   final bool ownsController;
@@ -233,7 +254,7 @@ class _SearchScreenState extends State<SearchScreen> {
       if (children.isNotEmpty) children.add(const GroupRule());
       children.add(GroupHeader(kind));
       for (final h in shown) {
-        children.add(HitRow(key: ValueKey(h.key), hit: h, onTap: () => _open(h)));
+        children.add(HitRow(key: ValueKey(h.key), hit: h, onTap: () => _open(h), trailing: widget.rowAction?.call(h)));
       }
       if (more) children.add(SeeAllRow(kind: kind, onTap: () => _c.setScope(kind)));
     }
@@ -266,7 +287,14 @@ class _SearchScreenState extends State<SearchScreen> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        for (final h in hits) HitRow(key: ValueKey(h.key), hit: h, onTap: () => _open(h), showKind: false),
+        for (final h in hits)
+          HitRow(
+            key: ValueKey(h.key),
+            hit: h,
+            onTap: () => _open(h),
+            showKind: false,
+            trailing: widget.rowAction?.call(h),
+          ),
         if (g.loadingMore)
           const Padding(
             padding: EdgeInsets.all(16),

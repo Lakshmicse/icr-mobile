@@ -1,0 +1,95 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/network/suggestions/cohort?signal=COMPANY&name=E2E+Test+Vendor+Co&limit=24&page=1",
+    "viewer": "vendor",
+    "viewerId": "cmuwohhe7000gmyasu76joi1p",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:35Z",
+    "ms": 116,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "119",
+      "X-RateLimit-Reset": "60",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"478-EmBOgmOI6vlG5XqaGpJIOcNf8bA\""
+    },
+    "state": "Section \"People you may know from E2E Test Vendor Co\": everyone who shares that company, in the whole list's order, whatever reason their own card shows",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": [
+    {
+      "id": "cmuwohiby000rmyaswygfl99c",
+      "profileSlug": "farah-founder",
+      "firstName": "Farah",
+      "lastName": "Founder",
+      "avatarUrl": null,
+      "headline": null,
+      "company": "E2E Test Vendor Co",
+      "coverImage": null,
+      "nextRole": false,
+      "score": 31,
+      "reason": {
+        "signal": "COMPANY",
+        "name": "E2E Test Vendor Co"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmuy2p1e9005ymy1k7tlg9ytp",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P01",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 31,
+      "reason": {
+        "signal": "COMPANY",
+        "name": "E2E Test Vendor Co"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmuy2r2240087my1ki4puub3m",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P02",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 31,
+      "reason": {
+        "signal": "COMPANY",
+        "name": "E2E Test Vendor Co"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "cmuy2rt4s00aymy1k9kslkzdh",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P03",
+      "avatarUrl": null,
+      "headline": "Facility Executive",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 21,
+      "reason": {
+        "signal": "COMPANY",
+        "name": "E2E Test Vendor Co"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    }
+  ]
+}

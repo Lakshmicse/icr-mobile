@@ -7,13 +7,15 @@ import '../../core/config.dart';
 import 'mentor_profile_format.dart';
 import 'mentor_profile_models.dart';
 import 'mentor_profile_repository.dart';
+import '../mentorship_my/mentoring_models.dart' show meetingModes;
 import '../payments/checkout_start.dart' show CheckoutStart;
 
 /// The Mentor Profile screens from the API: the public profile
 /// (`GET /mentorship/mentors/:id`), the storefront
 /// (`GET /mentor-services/mentors/:id`), the plans
-/// (`GET /mentor-plans/by-mentor/:id`), the mentor's upcoming group sessions,
-/// and the reviews behind the rating.
+/// (`GET /mentor-plans/by-mentor/:id`, programmes only), the mentor's upcoming
+/// group sessions, the reviews behind the rating, similar mentors and the
+/// member's save.
 class ApiMentorProfileRepository implements MentorProfileRepository {
   ApiMentorProfileRepository({required this.api});
 
@@ -63,14 +65,15 @@ class ApiMentorProfileRepository implements MentorProfileRepository {
       for (final p in plans.where((p) => p['kind'] == 'CURRICULUM'))
         _plan(p, mentor, waitingId: waiting[p['id']] as String?),
     ];
-    final recurring = [for (final p in plans.where((p) => p['kind'] != 'CURRICULUM')) _plan(p, mentor)];
     final now = DateTime.now();
     final sessions = [
       for (final g in groups)
         if (g['status'] == 'SCHEDULED' && (_date(g['scheduledAt'])?.isAfter(now) ?? false)) _group(g),
     ];
-    // A programme is the 1:1 mentoring on offer; a single session follows it, as the design lists them.
-    return [...programs, ...singles, ...recurring, ...resources, ...queries, ...sessions];
+    // A programme is the 1:1 mentoring on offer; a single session follows it, as the design lists them. An ongoing
+    // (`RECURRING`) plan is not offered: the website stopped listing them on 22 Oct 2026 ("group sessions took their
+    // place", `MentorOfferings.tsx`), so only programmes (`CURRICULUM`) are read from the plans.
+    return [...programs, ...singles, ...resources, ...queries, ...sessions];
   }
 
   @override
@@ -164,10 +167,7 @@ class ApiMentorProfileRepository implements MentorProfileRepository {
         if (!offering.free && res?['devActivated'] != true) {
           return CheckoutOutcome(CheckoutState.pay, payment: CheckoutStart.fromJson(res ?? const {}));
         }
-        return const CheckoutOutcome(
-          CheckoutState.completed,
-          message: 'Added to your purchases. Find it in My Mentoring, under Purchases.',
-        );
+        return const CheckoutOutcome(CheckoutState.completed, message: 'Added. Find it in My Mentoring Sessions.');
       case OfferingKind.plan:
         final res = await _send('POST', '/mentor-plans/${offering.id}/subscribe', phoneBody) as Map<String, dynamic>?;
         if (res?['devActivated'] == false) {
@@ -176,14 +176,15 @@ class ApiMentorProfileRepository implements MentorProfileRepository {
         final mentorshipId = res?['mentorshipId'] as String?;
         return CheckoutOutcome(
           CheckoutState.completed,
-          message: 'You have joined ${offering.title}. Schedule your first session from My Mentoring.',
-          sitePath: mentorshipId == null ? '/mentorship/my' : '/mentorship/my/$mentorshipId',
+          message: 'You have joined ${offering.title}. Schedule your first session from My Mentoring Sessions.',
+          // The plan's mentorship, or My Mentoring Sessions while the API has not made one yet.
+          sitePath: mentorshipId == null ? '/mentorship/my?tab=purchases' : '/mentorship/my/$mentorshipId',
         );
       case OfferingKind.program:
         await _send('POST', '/mentor-plans/${offering.id}/request', phoneBody);
         return CheckoutOutcome(
           CheckoutState.requested,
-          message: 'Request sent. Once ${mentor.firstName} accepts, you pay from My Mentoring, under Purchases.',
+          message: 'Request sent. Once ${mentor.firstName} accepts, you pay from My Mentoring Sessions.',
           sitePath: '/mentorship/my?tab=purchases',
         );
       case OfferingKind.groupSession:
@@ -197,6 +198,28 @@ class ApiMentorProfileRepository implements MentorProfileRepository {
   @override
   Uri link(MentorProfile mentor) => AppConfig.sitePage('/mentorship/mentors/${mentor.id}');
 
+  @override
+  Future<List<SimilarMentor>> similar(MentorProfile mentor) async {
+    final res = await _quiet(
+      () => api.dio.get<dynamic>('/mentorship/mentors/${mentor.id}/similar').then((r) => r.data),
+    );
+    return [
+      for (final m in (res is List ? res : const []).whereType<Map<String, dynamic>>().take(4))
+        if (m['id'] is String) _similar(m),
+    ];
+  }
+
+  @override
+  Future<bool> isSaved(MentorProfile mentor) async {
+    final res = await _quiet(() => _get('/mentorship/mentors/saved/ids'));
+    return _strings(res?['ids']).contains(mentor.id);
+  }
+
+  @override
+  Future<void> setSaved(MentorProfile mentor, bool saved) async {
+    await _send(saved ? 'POST' : 'DELETE', '/mentorship/mentors/${mentor.id}/save');
+  }
+
   // --- mapping -------------------------------------------------------------
 
   MentorProfile _profile(Map<String, dynamic> json) {
@@ -206,7 +229,8 @@ class ApiMentorProfileRepository implements MentorProfileRepository {
     // The portal keeps no limit on mentees since 27 Oct 2026 (`discoverable` alone stops requests), so the
     // directory sends no `openSlots`; an older API's count is still worded.
     final openSlots = (json['openSlots'] as num?)?.toInt();
-    final modes = _strings(json['preferredModes']).map(_modeLabel).whereType<String>().toList();
+    // The app's one map, as the request sheet words them; a mode the app does not know is left out.
+    final modes = _strings(json['preferredModes']).map((m) => meetingModes[m]).whereType<String>().toList();
     return MentorProfile(
       id: json['id'] as String,
       userId: user['id'] as String? ?? '',
@@ -277,6 +301,32 @@ class ApiMentorProfileRepository implements MentorProfileRepository {
         null || 0 => null,
         final n => n == 1 ? '1 Year Experience' : '$n+ Years Experience',
       },
+      credentials: [
+        for (final c in (json['credentials'] as List? ?? const []).whereType<Map<String, dynamic>>())
+          if (c['name'] is String)
+            MentorCredential(
+              id: c['id'] as String? ?? '${c['name']}',
+              name: c['name'] as String,
+              code: c['code'] as String?,
+              issuer: c['issuer'] as String?,
+              issuedAt: _date(c['issuedAt']),
+              status: c['status'] as String?,
+            ),
+      ],
+      claimedCodes: _strings(json['certifications']),
+    );
+  }
+
+  /// One of Similar Mentors (`MentorCardDto`): the name, the headline, the photo.
+  SimilarMentor _similar(Map<String, dynamic> m) {
+    final user = m['user'] as Map<String, dynamic>? ?? const {};
+    final name = '${user['firstName'] as String? ?? ''} ${user['lastName'] as String? ?? ''}'.trim();
+    final headline = (m['headline'] as String?)?.trim();
+    return SimilarMentor(
+      id: m['id'] as String,
+      name: name,
+      headline: headline == null || headline.isEmpty ? null : headline,
+      photo: _picture(user['avatarUrl'] as String?),
     );
   }
 
@@ -314,7 +364,8 @@ class ApiMentorProfileRepository implements MentorProfileRepository {
       openId: open?['purchaseId'] as String?,
       bookingAt: _date(s['myUpcomingBookingAt']),
     );
-    final modeWord = mentor.modes.contains('Video') ? 'Video' : (mentor.modes.firstOrNull ?? 'Call');
+    // "1:1 Video Call": the code decides, since the mode's own word ("Video Call") already ends in "Call".
+    final modeWord = mentor.modeKeys.contains('VIDEO') ? 'Video' : (mentor.modes.firstOrNull ?? 'Call');
     switch (type) {
       case 'ONE_ON_ONE':
         return MentorOffering(
@@ -462,7 +513,8 @@ class ApiMentorProfileRepository implements MentorProfileRepository {
     final subscribers = (p['subscribersCount'] as num?)?.toInt() ?? 0;
     final best = subscribers >= bestSellerMinSales;
     final slots = mentor.openSlots;
-    final modeWord = mentor.modes.contains('Video') ? 'Video' : (mentor.modes.firstOrNull ?? 'Live');
+    // As a service's: the code decides, so the fact reads "1:1 Video Call", never "1:1 Video Call Call".
+    final modeWord = mentor.modeKeys.contains('VIDEO') ? 'Video' : (mentor.modes.firstOrNull ?? 'Live');
     final slotDays = slotDaysLabel(mentor.availability);
     return MentorOffering(
       id: p['id'] as String,
@@ -617,14 +669,6 @@ class ApiMentorProfileRepository implements MentorProfileRepository {
       ],
     );
   }
-
-  static String? _modeLabel(String mode) => switch (mode) {
-    'VIDEO' => 'Video',
-    'PHONE' => 'Phone',
-    'IN_PERSON' => 'In Person',
-    'CHAT' => 'Chat',
-    _ => null,
-  };
 
   static DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;
 

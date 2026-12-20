@@ -260,6 +260,24 @@ void main() {
       );
       expect(a.bodyOf('PATCH', '/forum/threads/t1').containsKey('pollOptions'), isFalse);
     });
+
+    test("an edit keeps a celebration's kind by naming none: the API's form takes no CELEBRATION", () async {
+      final a = FakeForum({'PATCH /forum/threads/t1': (_) => fixture('thread_sarah')});
+      final r = forumOn(a);
+      await r.update(
+        't1',
+        const ForumDraft(
+          categoryKey: 'X',
+          title: 'Certified Facility Manager',
+          body: 'x',
+          kind: ThreadKind.celebration,
+        ),
+      );
+      expect(a.bodyOf('PATCH', '/forum/threads/t1').containsKey('kind'), isFalse);
+      // Every other kind is still named, as the website's composer names it.
+      await r.update('t1', const ForumDraft(categoryKey: 'X', title: 'A question kept', kind: ThreadKind.question));
+      expect(a.bodyOf('PATCH', '/forum/threads/t1')['kind'], 'QUESTION');
+    });
   });
 
   group('the reply tree', () {
@@ -446,7 +464,7 @@ void main() {
       expect(moved.reactions, 4);
       expect(moved.reactionCounts[ReactionKind.like], 2);
       expect(moved.reactionCounts[ReactionKind.celebrate], 1);
-      // Ties between kinds go in the picker's order (Like, Celebrate, Support, Insightful, Sustainable).
+      // Ties between kinds go in the picker's order, LinkedIn's (Like, Celebrate, Support, Love, Insightful, Funny).
       expect(moved.reactionKinds, [ReactionKind.like, ReactionKind.celebrate, ReactionKind.insightful]);
       final back = withReaction(moved, null);
       expect(back.reactions, 3);

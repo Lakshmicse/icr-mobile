@@ -102,10 +102,11 @@ void main() {
       expect(find.text('Monthly leadership coaching'), findsOneWidget);
       expect(find.text('Ongoing plan · ₹2,999 a month'), findsOneWidget);
       expect(find.text('2 sessions a month of 45 min'), findsOneWidget);
-      expect(find.text('2 members'), findsOneWidget);
+      // The website's PlanRow words (T3-12): subscribers, sessions in order, use within.
+      expect(find.text('2 subscribers'), findsOneWidget);
       expect(find.text('Site to portfolio: a 3-session programme'), findsOneWidget);
       expect(find.text('Programme · ₹5,999 (was ₹8,999)'), findsOneWidget);
-      expect(find.text('3 sessions · 3 months to use them'), findsOneWidget);
+      expect(find.text('3 sessions in order · use within 3 months'), findsOneWidget);
       expect(find.text('No Ongoing Plans Yet'), findsNothing);
     });
 
@@ -124,7 +125,7 @@ void main() {
           'GET /mentor-plans/mine': (_) => fail ? refuse('You do not have a mentor profile.', status: 404) : w.plans,
         },
       );
-      expect(find.text('Unable to Load Your Plans'), findsOneWidget);
+      expect(find.text('Unable to Load My Plans'), findsOneWidget);
       expect(find.text('Career clarity call'), findsOneWidget, reason: 'the storefront still shows');
       fail = false;
       await tapText(tester, 'Try Again');
@@ -181,6 +182,41 @@ void main() {
   });
 
   group('group sessions: the list', () {
+    testWidgets('a series under way reads In Progress, one with every day done reads Completed (owner, 16 Nov 2026)', (
+      tester,
+    ) async {
+      Map<String, Object?> occ(String id, int seq, int days, String status) => {
+        'id': id,
+        'seq': seq,
+        'title': null,
+        'scheduledAt': iso(offeringsNow.add(Duration(days: days))),
+        'durationMin': 60,
+        'status': status,
+      };
+      final w = OfferingsWorld(
+        sessions: [
+          hostedJson(
+            'grp-running',
+            title: 'ESG - 2030',
+            at: offeringsNow.subtract(const Duration(days: 14)),
+            occurrences: [occ('r1', 1, -14, 'COMPLETED'), occ('r2', 2, -7, 'COMPLETED'), occ('r3', 3, 7, 'SCHEDULED')],
+          ),
+          hostedJson(
+            'grp-done',
+            title: 'CRE Strategy',
+            at: offeringsNow.subtract(const Duration(days: 20)),
+            occurrences: [occ('d1', 1, -20, 'COMPLETED'), occ('d2', 2, -13, 'COMPLETED')],
+          ),
+        ],
+      );
+      await pumpOfferings(tester, w);
+      await openOfferingsTab(tester, 'Group Mentoring');
+      expect(find.text('In Progress'), findsOneWidget);
+      expect(find.text('Completed'), findsOneWidget);
+      expect(find.text('Open for Registration'), findsNothing);
+      expect(find.text('Held'), findsNothing);
+    });
+
     testWidgets('a draft, an open session, a held one and a cancelled one each read as what they are', (tester) async {
       final w = OfferingsWorld(
         sessions: [
@@ -201,7 +237,7 @@ void main() {
       await openOfferingsTab(tester, 'Group Mentoring');
       expect(find.text('Draft'), findsOneWidget);
       expect(find.text('Open for Registration'), findsNWidgets(2));
-      expect(find.text('Held'), findsOneWidget);
+      expect(find.text('Completed'), findsOneWidget);
       expect(find.text('Cancelled'), findsOneWidget);
       expect(find.text('Free · 3 of 25 seats · 2 waiting'), findsOneWidget);
       expect(find.text('₹299 · 0 of 15 seats'), findsOneWidget);
@@ -250,7 +286,7 @@ void main() {
         },
       );
       await openOfferingsTab(tester, 'Group Mentoring');
-      expect(find.text('Unable to Load Your Group Sessions'), findsOneWidget);
+      expect(find.text('Unable to Load My Group Sessions'), findsOneWidget);
       fail = false;
       await tapText(tester, 'Try Again');
       expect(
@@ -986,7 +1022,7 @@ void main() {
         'note': 'Good questions',
       });
       expect(find.text('Attendance recorded.'), findsOneWidget);
-      expect(find.text('Held'), findsWidgets);
+      expect(find.text('Completed'), findsWidgets);
       expect(find.byKey(const ValueKey('session-attendance')), findsNothing);
     });
 

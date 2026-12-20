@@ -13,7 +13,10 @@ import 'package:icr_mobile/features/jobs/employer/interview_brief_screen.dart';
 import 'package:icr_mobile/features/jobs/job_models.dart';
 import 'package:icr_mobile/features/jobs/jobs_controller.dart';
 import 'package:icr_mobile/features/career/company_insights_controller.dart' show InsightsTab;
-import 'package:icr_mobile/features/mentor_desk/mentor_desk_controller.dart' show DeskTab;
+import 'package:icr_mobile/features/groups/data/group_models.dart' show GroupManageSection, GroupsTab;
+import 'package:icr_mobile/features/groups/groups_nav.dart';
+import 'package:icr_mobile/features/mentorship_my/hub/hub_model.dart' show HubPlace, HubTab, deskPlaceOf;
+import 'package:icr_mobile/features/mentorship_my/sessions/sides.dart' show MentorTab;
 import 'package:icr_mobile/features/notifications/notification_router.dart';
 import 'package:icr_mobile/features/notifications/notification_target.dart';
 import 'package:icr_mobile/features/notifications/notifications_screen.dart';
@@ -24,6 +27,8 @@ import 'package:provider/provider.dart';
 
 import 'helpers/account_harness.dart' show FakeApi;
 import 'helpers/fonts.dart';
+import 'helpers/groups_harness.dart' show GroupsNavSpy;
+import 'helpers/timeline_harness.dart';
 import 'live/live.dart' show MemoryTokens;
 import 'notifications_fakes.dart';
 
@@ -72,6 +77,7 @@ void main() {
     NotificationKinds.learningAssessment: '/learning/assessment/ABC/paper',
     NotificationKinds.learningCourse: '/learning/professional-development/ABC',
     NotificationKinds.learningWorkspace: '/learning/courses/ABC',
+    NotificationKinds.learningLesson: '/learning/courses/ABC/learn/l1',
     NotificationKinds.adminLearning: '/admin/learning/courses',
     NotificationKinds.learningPartners: '/learning/partners',
     NotificationKinds.learningTeaching: '/learning/teaching?batch=b1',
@@ -81,8 +87,13 @@ void main() {
     NotificationKinds.adminForum: '/admin/forum?tab=reports',
     NotificationKinds.blog: '/blogs/post',
     NotificationKinds.articlesMine: '/manage/articles',
+    NotificationKinds.group: '/groups/pune-site-heads',
+    NotificationKinds.groupManage: '/groups/pune-site-heads/manage?tab=requests',
+    NotificationKinds.groupMembers: '/groups/pune-site-heads/members',
+    NotificationKinds.groups: '/groups?tab=invitations',
     NotificationKinds.adminBlogs: '/admin/blogs',
     NotificationKinds.member: '/members/u1',
+    NotificationKinds.network: '/network?tab=invitations&focus=i1',
     NotificationKinds.documents: '/documents',
     NotificationKinds.adminDocumentReports: '/admin/documents/reports',
     NotificationKinds.conversation: '/messaging?c=c1',
@@ -117,6 +128,8 @@ void main() {
           providers: [
             ChangeNotifierProvider<JobsController>(create: (_) => JobsController(DemoJobsRepository())),
             ChangeNotifierProvider<FeedController>(create: (_) => FeedController(DemoFeedRepository())),
+            // Posts open through the timeline (`openPostBySlug`), as `lib/app.dart` provides it.
+            ...timelineProviders(),
           ],
           child: Builder(
             builder: (shell) {
@@ -155,7 +168,7 @@ void main() {
       await pumpShell(tester, (_) => const SizedBox());
       final inApp = {...openers.keys, ...NotificationRouter.builtInKinds};
       expect(openers.keys.toSet(), appNotificationKinds, reason: 'the constant and the map say the same');
-      expect(inApp.length, 47, reason: '44 registered openers + the 3 the router has built in');
+      expect(inApp.length, 53, reason: '50 registered openers + the 3 the router has built in');
       expect(NotificationRouter.staffKinds.length, 13);
       expect(webViewKinds.length - 1, 5, reason: 'without the catch-all `path`');
     });
@@ -240,6 +253,8 @@ void main() {
             Provider<ApiClient>.value(value: api),
             ChangeNotifierProvider<JobsController>(create: (_) => JobsController(DemoJobsRepository())),
             ChangeNotifierProvider<FeedController>(create: (_) => FeedController(DemoFeedRepository())),
+            // Posts open through the timeline (`openPostBySlug`), as `lib/app.dart` provides it.
+            ...timelineProviders(),
           ],
           child: MaterialApp(
             theme: buildAppTheme(),
@@ -281,28 +296,82 @@ void main() {
       expect(sites, isEmpty);
       expect(find.textContaining('staff tools'), findsOneWidget);
     });
+
+    testWidgets("a group notice opens the groups feature's own screen, its nav read from the shell when opened", (
+      tester,
+    ) async {
+      // The shell above holds no groups nav, yet its openers were built: they read it only when a notice is opened.
+      await pumpShell(tester, (_) => const SizedBox());
+      final spy = GroupsNavSpy();
+      final sites = <String>[];
+      late NotificationRouter router;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: Provider<GroupsNav>.value(
+            value: spy.nav,
+            child: Builder(
+              builder: (shell) {
+                router = NotificationRouter(
+                  openers: appNotificationOpeners(shell: shell, viewer: DemoFeedRepository.me),
+                  openSite: (context, path) async => sites.add(path),
+                );
+                return const Scaffold(body: SizedBox(key: ValueKey('ctx')));
+              },
+            ),
+          ),
+        ),
+      );
+      final context = tester.element(find.byKey(const ValueKey('ctx')));
+      await router.open(context, NotificationTarget.parse(hrefs[NotificationKinds.groupManage]));
+      await router.open(context, NotificationTarget.parse(hrefs[NotificationKinds.groups]));
+      await tester.pump();
+      expect(spy.calls, [
+        ('manage', (slug: 'pune-site-heads', section: GroupManageSection.requests)),
+        ('groups', (tab: GroupsTab.mine, search: null, showInvitations: true, replace: false)),
+      ]);
+      expect(sites, isEmpty);
+    });
   });
 
   group('the tab a link names', () {
-    test('the mentor desk opens on the tab a link names', () {
-      expect(deskTabOf('work'), DeskTab.work);
-      expect(deskTabOf('sales'), DeskTab.earnings);
-      for (final tab in ['services', 'plans', 'cohorts']) {
-        expect(deskTabOf(tab), DeskTab.offerings, reason: tab);
+    test('the Mentor Dashboard\'s links open My Mentoring on the tab they name (owner, 10 Dec 2026)', () {
+      const availability = HubPlace(tab: HubTab.settings, section: 'availability');
+      expect(deskPlaceOf({'tab': 'sales'}), const HubPlace(tab: HubTab.sales));
+      expect(deskPlaceOf({'tab': 'earnings'}), const HubPlace(tab: HubTab.sales));
+      expect(deskPlaceOf({'tab': 'services'}), const HubPlace(tab: HubTab.services));
+      for (final tab in ['plans', 'mentoring']) {
+        expect(
+          deskPlaceOf({'tab': tab}),
+          HubPlace(tab: HubTab.services, section: tab),
+          reason: tab,
+        );
       }
-      expect(deskTabOf('mentoring'), DeskTab.mentees);
-      expect(deskTabOf('settings'), DeskTab.settings);
-      expect(deskTabOf(null), DeskTab.overview);
-      expect(deskTabOf('overview'), DeskTab.overview);
+      expect(deskPlaceOf({'tab': 'cohorts'}), const HubPlace(tab: HubTab.cohorts));
+      expect(deskPlaceOf({'tab': 'settings'}), const HubPlace(tab: HubTab.settings));
+      expect(deskPlaceOf({'tab': 'settings', 'section': 'availability'}), availability);
+      expect(deskPlaceOf({'tab': 'hours'}), availability, reason: 'the tab read "Hours" until 7 Dec 2026');
+      expect(deskPlaceOf({'tab': 'availability'}), availability);
+      // The reviews are reached from the Overview's reputation card, as on the website.
+      expect(deskPlaceOf({'tab': 'reviews'}), const HubPlace());
+      // Work, Requests and Mentees are Mentor Engagements, on the sub-tab they name.
+      expect(deskPlaceOf({'tab': 'work'}), const HubPlace(tab: HubTab.work));
+      expect(deskPlaceOf({'tab': 'requests'}), const HubPlace(tab: HubTab.work, mentorSub: MentorTab.requests));
+      expect(deskPlaceOf({'tab': 'mentees'}), const HubPlace(tab: HubTab.work, mentorSub: MentorTab.mentees));
+      expect(deskPlaceOf(const {}), const HubPlace());
+      expect(deskPlaceOf({'tab': 'overview'}), const HubPlace());
     });
 
-    test('a company page opens on its tab, Overview and anything else on the first', () {
+    test('a company page opens on its tab; a retired or unknown one opens Overview, the first', () {
       expect(insightsTabOf('reviews'), InsightsTab.reviews);
-      expect(insightsTabOf('interviews'), InsightsTab.interviews);
+      expect(insightsTabOf('interviews'), InsightsTab.overview);
+      expect(insightsTabOf('salaries'), InsightsTab.overview);
+      expect(insightsTabOf('services'), InsightsTab.services);
+      expect(insightsTabOf('products'), InsightsTab.products);
       expect(insightsTabOf('people'), InsightsTab.people);
       expect(insightsTabOf('jobs'), InsightsTab.jobs);
-      expect(insightsTabOf('overview'), InsightsTab.jobs);
-      expect(insightsTabOf(null), InsightsTab.jobs);
+      expect(insightsTabOf('overview'), InsightsTab.overview);
+      expect(insightsTabOf(null), InsightsTab.overview);
     });
   });
 
@@ -387,6 +456,8 @@ void main() {
             providers: [
               ChangeNotifierProvider<JobsController>(create: (_) => JobsController(_GoneJobs())),
               ChangeNotifierProvider<FeedController>(create: (_) => FeedController(DemoFeedRepository())),
+              // Posts open through the timeline (`openPostBySlug`), as `lib/app.dart` provides it.
+              ...timelineProviders(),
             ],
             child: Builder(
               builder: (shell) {

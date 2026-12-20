@@ -188,7 +188,10 @@ ConversationDisplay conversationDisplay({
   final k = kind ?? (title == null || title.isEmpty ? ConversationKind.direct : null);
   final company = counterpartCompany;
 
-  if (k == ConversationKind.groupSession || (person == null && others.length > 1 && company == null)) {
+  // A batch's group is a room however few have joined it yet.
+  if (k == ConversationKind.groupSession ||
+      k == ConversationKind.batch ||
+      (person == null && others.length > 1 && company == null)) {
     final names = others.map((p) => p.fullName).join(', ');
     return ConversationDisplay(name: _first([contextLabel, title, names]) ?? fallback, avatar: AvatarKind.group);
   }
@@ -208,6 +211,9 @@ ConversationDisplay conversationDisplay({
   if (company != null) return ConversationDisplay(name: company.name, avatar: AvatarKind.company, company: company);
   return ConversationDisplay(name: _first([title]) ?? fallback, avatar: AvatarKind.group);
 }
+
+/// How many people a room holds: "1 person", "3 people" (the website's `support.ChatHeader.people`).
+String peopleCount(int count) => count == 1 ? '1 person' : '$count people';
 
 String? _first(List<String?> values) {
   for (final v in values) {

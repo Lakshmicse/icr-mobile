@@ -1,0 +1,16 @@
+{
+  "_request": {
+    "method": "POST",
+    "path": "/api/v1/uploads?purpose=group-logo",
+    "viewer": "branchadmin@icr.test",
+    "status": 201,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §9.4"
+  },
+  "body": {
+    "url": "/uploads/3f0a9c2b7d1e4a5b9c8d7e6f.png",
+    "name": "group-logo.png",
+    "size": 48213,
+    "mimeType": "image/png"
+  }
+}

@@ -5,12 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/api/api_client.dart';
 import 'package:icr_mobile/features/events/api_events_repository.dart';
 import 'package:icr_mobile/features/feed/api_feed_repository.dart';
+import 'package:icr_mobile/features/groups/data/api_groups_repository.dart';
 import 'package:icr_mobile/features/jobs/api_jobs_repository.dart';
 import 'package:icr_mobile/features/learning/api_learning_repository.dart';
 import 'package:icr_mobile/features/library/api_library_repository.dart';
 import 'package:icr_mobile/features/marketplace/api_marketplace_repository.dart';
 import 'package:icr_mobile/features/mentorship/api_mentorship_repository.dart';
-import 'package:icr_mobile/features/messaging/api_messaging_repository.dart';
+import 'package:icr_mobile/features/network/connections/api_connections_repository.dart';
 import 'package:icr_mobile/features/search/recent_searches.dart';
 import 'package:icr_mobile/features/search/repository_sources.dart';
 import 'package:icr_mobile/features/search/search_controller.dart';
@@ -23,18 +24,19 @@ import 'live.dart';
 /// the API really gives parses into hits a row can draw and an opener can open.
 ///
 /// Read-only. Signed in as Bharat Buyer (`buyer@icr.dev`); people are found
-/// through `GET /messaging/recipients`, which never returns the caller, so the
-/// person searched for is Pooja Professional.
+/// through My Network's `GET /network/people` (NETWORK.md D3), which never returns
+/// the caller, so the person searched for is Pooja Professional.
 ///
 /// Run: `flutter test test/live/search_live_test.dart --concurrency=1`
 void main() {
   List<SearchSource> realSources(ApiClient api) => repositorySources(
-    messaging: ApiMessagingRepository(api: api),
+    people: ApiConnectionsRepository(api: api),
     jobs: ApiJobsRepository(api: api),
     mentorship: ApiMentorshipRepository(api: api),
     learning: ApiLearningRepository(api: api),
     marketplace: ApiMarketplaceRepository(api: api),
     events: ApiEventsRepository(api: api),
+    groups: ApiGroupsRepository(api: api, viewerId: null),
     feed: ApiFeedRepository(api: api, viewerId: null),
     library: ApiLibraryRepository(api: api),
   );

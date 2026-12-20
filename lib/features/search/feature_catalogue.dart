@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/auth/session_user.dart';
+import '../workspaces/workspaces.dart' show actsAsMentor;
 
 /// One place a person can go in the app, as the search names it. The catalogue
 /// lists what exists; whether the running app can open it is the wiring's call
@@ -79,6 +80,31 @@ const featureCatalogue = <AppFeature>[
     Icons.forum_outlined,
     'forum forums community discussions discussion threads questions ask answer topics',
     group: 'Community',
+  ),
+  // My Network (docs/network/NETWORK.md D1, D13): the tab, its Invitation manager and the reader's connections.
+  AppFeature(
+    'my_network',
+    'My Network',
+    'Invitations and people you may know',
+    Icons.people_alt_outlined,
+    'my network network connect connections people you may know suggestions invitations invite grow follow',
+    group: 'My Network',
+  ),
+  AppFeature(
+    'invitations',
+    'Invitations',
+    'Invitations to connect, received and sent',
+    Icons.mail_outline,
+    'invitations invitation invites invite requests connection requests pending received sent accept ignore withdraw',
+    group: 'My Network',
+  ),
+  AppFeature(
+    'connections',
+    'Connections',
+    'The people you are connected with',
+    Icons.people_outline,
+    'connections connection my connections contacts network friends remove connection',
+    group: 'My Network',
   ),
 
   // Learning.
@@ -200,20 +226,31 @@ const featureCatalogue = <AppFeature>[
     'become mentor apply teach guide volunteer offer sessions paid mentoring join',
     group: 'Mentorship',
   ),
+  // My Mentoring, the one mentoring page (owner, 10 Dec 2026), and its two sides' tabs
+  // (`docs/mentoring/MENTORING_SIDES.md` §6.5 and §10), each for whom the drawer lists it ([featureOfferedTo]).
   AppFeature(
     'my_mentoring',
     'My Mentoring',
-    'Your pairings, sessions, goals and purchases',
-    Icons.handshake_outlined,
-    'my mentoring pairing pairings sessions goals tasks purchases booked',
+    'Overview, sessions, offerings, calendar and earnings',
+    Icons.support_agent_outlined,
+    'my mentoring mentor dashboard desk overview offerings availability hours earnings payouts reviews settings '
+        'cohorts calendar saved mentors reports',
     group: 'Mentorship',
   ),
   AppFeature(
-    'mentor_desk',
-    'Mentor Desk',
-    'Requests, plans and earnings for mentors',
-    Icons.support_agent_outlined,
-    'mentor desk requests plans earnings payouts offerings services mentee',
+    'mentor_engagements',
+    'My Mentor Engagements',
+    'Mentees, sessions and requests for the people I mentor',
+    Icons.handshake_outlined,
+    'mentor engagements mentees mentee requests sessions goals mentoring requests',
+    group: 'Mentorship',
+  ),
+  AppFeature(
+    'mentoring_sessions',
+    'My Mentoring Sessions',
+    'My mentors, sessions, requests and goals',
+    Icons.event_note_outlined,
+    'my mentoring sessions mentors booked purchases requests goals calendar',
     group: 'Mentorship',
   ),
   AppFeature(
@@ -291,6 +328,15 @@ const featureCatalogue = <AppFeature>[
     'ICR chapters in your city',
     Icons.public,
     'chapters chapter regional city local bengaluru mumbai delhi meetup',
+    group: 'Community',
+  ),
+  // The Groups page (GROUPS.md §2.20): the member's groups, their requests and invitations, and groups to discover.
+  AppFeature(
+    'groups',
+    'Groups',
+    'Places members run themselves',
+    Icons.groups_outlined,
+    'groups communities member groups',
     group: 'Community',
   ),
   AppFeature(
@@ -446,9 +492,11 @@ int _scoreWord(String title, Set<String> keywords, String subtitle, String w) {
 
 String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
 
-/// Whether a feature is for [user] at all (the website's palette gates its rows the same way): "Become a mentor"
-/// only for someone who may apply (`canOfferToMentor`), everything else for everyone.
+/// Whether a feature is for [user] at all (the website's palette gates its rows the same way, and the drawer its
+/// Mentorship row): "Become a mentor" only for someone who may apply (`canOfferToMentor`), My Mentor Engagements for
+/// someone who mentors (`actsAsMentor`), everything else (My Mentoring included, as the website's row) for everyone.
 bool featureOfferedTo(String id, SessionUser? user) => switch (id) {
   'become_mentor' => canOfferToMentor(user),
+  'mentor_engagements' => user != null && actsAsMentor(user),
   _ => true,
 };

@@ -1,4 +1,27 @@
-# Supplier profile (the sheet a card opens)
+# Supplier profile: now the company page
+
+The supplier sheet is gone. The supplier profile is now the company page described in **`docs/screens/company_page.md`**. Everything below the 11 Dec entry describes the old sheet and is kept as history.
+
+## 11 Dec 2026: the sheet became the company page
+
+Before this, a card opened a supplier sheet and the career screens opened a company insights page. Since 11 Dec 2026 both open one full page, laid out like the website's `/companies/<id>`. These openers all lead there, through `openCompanyPage` in `lib/features/company_page/`:
+
+- `showSupplierSheet`;
+- `showSupplierSheetById`;
+- `showSupplierSheetForCompany`;
+- the career screens' `CompanyInsightsScreen`.
+
+What changed from the old sheet:
+
+- **Tabs.** The old tabs were Overview, Products & Services, Compliances & Proofs. The new tabs are Overview, Services, Products, Jobs, People, Reviews. The Compliances tab is gone, as it is on the website. The buyers' ratings are on Reviews, laid out as the website's `SupplierReviews`.
+- **Head.** "Call HQ" and "WhatsApp" are gone. The phone is a tappable line in the head, and Contact Info lists the rest. The buttons are Enquiry, Website and Message. The company's editors get Edit Listing and can change the logo and banner.
+- **Button words.** A service's "Get Quote" or "Book Service" is now "Enquire Service". A product's "Get Quote" is now "Enquiry".
+- **Message.** The bar's message icon asks what the message is about, then opens the company's inbox thread. Before, it called `onMessage`.
+- **Goldens.** `supplier_overview.png` and `supplier_services.png` are now full-page shots. `supplier_reviews.png` and `company_overview.png` are new. `supplier_compliances.png` is retired.
+
+---
+
+# History: the supplier sheet (until 11 Dec 2026)
 
 Designs: `docs/designs/hires/supplier-overview.png`, `supplier-services.png`, `supplier-compliances.png` (the three tabs of one sheet). Code: `lib/features/marketplace/supplier_sheet.dart` (the sheet: frame, handle, save and share, header, tabs, the bar), `supplier_controller.dart` (its state), `widgets/supplier_overview_tab.dart`, `supplier_catalog_tab.dart`, `supplier_proofs_tab.dart`, `hubs_sheet.dart`, `rate_sheet.dart`, `clamped_text.dart`. Goldens: `build/screens/supplier_overview.png`, `supplier_services.png`, `supplier_compliances.png` (demo content, at the designs' frames 390 x 780 / 1095 / 898). Tests: `test/marketplace_sheet_test.dart` (every control tapped), `test/marketplace_test.dart` (the parsers, against the real API's captured answers), `test/live/marketplace_live_test.dart` ("a supplier's profile": the real API).
 

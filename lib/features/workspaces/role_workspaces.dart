@@ -78,7 +78,11 @@ List<Workspace> workspacesFor(SessionUser user, {required bool Function(String p
       ],
     ]);
 
+    // Everyone who hires or interviews for the company: the website's pinned Hire dashboard first, and My Interviews
+    // (P06; until 11 Dec 2026 only a hiring manager had Interviews).
+    final hiringTeam = hires || (role == 'HIRING_MANAGER' && forCompany);
     add('jobs', 'Jobs', LucideIcons500.briefcase, 'Your applications, saved jobs and the board', _orange, [
+      if (hiringTeam) const WorkspaceItem('Hire Dashboard', Icons.dashboard_outlined, '/dashboard/hire'),
       // The company's hiring, for the roles that hire: the jobs, the hiring team, candidates, projects.
       if (hires) ...const [
         WorkspaceItem('Manage Jobs', Icons.work_outline, '/manage/jobs'),
@@ -86,35 +90,47 @@ List<Workspace> workspacesFor(SessionUser user, {required bool Function(String p
         WorkspaceItem('Source Candidates', Icons.person_search_outlined, '/talent'),
         WorkspaceItem('Projects', Icons.folder_special_outlined, '/manage/projects'),
       ],
-      if (role == 'HIRING_MANAGER' && forCompany) _interviews,
+      if (hiringTeam) _myInterviews,
       const WorkspaceItem('My Applications', Icons.assignment_ind_outlined, '/career/applications'),
       const WorkspaceItem('My Saved Jobs', Icons.bookmark_border, '/career/saved'),
     ]);
 
-    add(
-      'learning',
-      'Learning',
-      LucideIcons500.graduationCap,
-      'Your courses, attempts and certificates',
-      _violet,
-      const [
-        WorkspaceItem('My Courses', Icons.school_outlined, '/learning?mine=1'),
-        WorkspaceItem('My Attempts', Icons.history, '/learning/attempts'),
-        WorkspaceItem('My Certificates', Icons.workspace_premium_outlined, '/learning/certificates'),
+    // Learning: a partner institute's staff run it from here, with no row of their own (owner, 16 Nov 2026: "We
+    // don't have to give separate tab, if they are learning partner make the admin modules details reflect else it
+    // will be only 3 tabs My Courses, My Attempts and My Certificates"). The institute's pages come first, as the
+    // company's hiring does in Jobs; the member's own three follow.
+    add('learning', 'Learning', LucideIcons500.graduationCap, 'Your courses, attempts and certificates', _violet, [
+      if (partnerStaff) ...const [
+        WorkspaceItem('Manage Courses', Icons.menu_book_outlined, '/admin/learning/courses'),
+        WorkspaceItem('Manage Team', Icons.group_add_outlined, '/manage/team'),
+        WorkspaceItem('Manage Batches', Icons.event_outlined, '/admin/learning/batches'),
+        WorkspaceItem('Enrolment', Icons.how_to_reg_outlined, '/admin/learning/enrolments'),
+        // The enquiries from its course pages and its own page (the website's Enquiries console), native.
+        WorkspaceItem('Enquiries', Icons.mark_email_unread_outlined, '/admin/learning/enquiries'),
       ],
-    );
+      const WorkspaceItem('My Courses', Icons.school_outlined, '/learning?mine=1'),
+      // The learner's class calendar (P13, the website's `/learning/calendar`).
+      const WorkspaceItem('My Calendar', Icons.calendar_month_outlined, '/learning/calendar'),
+      const WorkspaceItem('My Attempts', Icons.history, '/learning/attempts'),
+      const WorkspaceItem('My Certificates', Icons.workspace_premium_outlined, '/learning/certificates'),
+    ]);
 
+    // My Mentoring, the one mentoring page, for everyone as the website's row (owner, 10 Dec 2026; it replaced the
+    // Mentor Dashboard; `docs/mentoring/MENTORING_SIDES.md` §6.1 and §10), opening on Overview; then its two sides'
+    // tabs: My Mentor Engagements for anyone who mentors, then My Mentoring Sessions (the drawer drops it for a member
+    // who only mentors, once it knows: `ProfileDrawerData`); then an applicant's profile.
     add('mentorship', 'Mentorship', LucideIcons500.users, 'Your sessions and mentors', _blue, [
-      // A mentor's own desk first; then everyone's engagements (My mentoring: pairings, requests, goals) and
-      // sessions; an applicant's profile while it is reviewed.
+      const WorkspaceItem('My Mentoring', Icons.volunteer_activism_outlined, myMentoringPath),
       if (actsAsMentor(user))
-        const WorkspaceItem('Mentor Dashboard', Icons.volunteer_activism_outlined, '/mentorship/mentor'),
-      const WorkspaceItem('Mentor Engagements', Icons.handshake_outlined, '/mentorship/my'),
-      const WorkspaceItem('Mentoring Sessions', Icons.event_note_outlined, '/mentorship/my?tab=calendar'),
-      if (!actsAsMentor(user) && user.mentorStatus != null)
+        const WorkspaceItem('My Mentor Engagements', Icons.handshake_outlined, mentorEngagementsPath),
+      const WorkspaceItem('My Mentoring Sessions', Icons.event_note_outlined, mentoringSessionsPath),
+      if (hasMentorApplication(user))
         const WorkspaceItem('My Mentor Profile', Icons.how_to_reg_outlined, '/mentorship/become-a-mentor')
       // The website's sidebar offers "Become a mentor" to anyone who may apply (`canOfferToMentor`); someone
       // acting for a company has no "Do more on ICR" door for it, so it sits here for them.
+      // It opens the form, as the website's console row and every "Become a mentor" button do (`useBecomeMentorHref`,
+      // `nav.ts`), and as the Start door below does. The page about mentoring on ICR (`/become-a-mentor`) is for a
+      // link from outside the app.
       else if (!actsAsMentor(user) && forCompany && canOfferToMentor(user))
         const WorkspaceItem('Become a Mentor', Icons.volunteer_activism_outlined, '/mentorship/become-a-mentor'),
     ]);
@@ -124,25 +140,9 @@ List<Workspace> workspacesFor(SessionUser user, {required bool Function(String p
       const WorkspaceItem('My Requirements', Icons.request_quote_outlined, '/manage/requirements'),
       if (sells) ..._myCatalogue,
       const WorkspaceItem('Enquiries and RFQ', Icons.list_alt_outlined, '/rfq'),
+      // The category browser, for every member (MART-9; the website's Market Place menu).
+      const WorkspaceItem('Categories', Icons.category_outlined, '/categories'),
     ]);
-
-    if (partnerStaff) {
-      add(
-        'partner',
-        'Learning Partner',
-        LucideIcons500.school,
-        'Courses, batches and the teaching team',
-        _violet,
-        const [
-          WorkspaceItem('Manage Courses', Icons.menu_book_outlined, '/admin/learning/courses'),
-          WorkspaceItem('Manage Team', Icons.group_add_outlined, '/manage/team'),
-          WorkspaceItem('Manage Batches', Icons.event_outlined, '/admin/learning/batches'),
-          WorkspaceItem('Enrolment', Icons.how_to_reg_outlined, '/admin/learning/enrolments'),
-          // The enquiries from its course pages and its own page (the website's Enquiries console), native.
-          WorkspaceItem('Enquiries', Icons.mark_email_unread_outlined, '/admin/learning/enquiries'),
-        ],
-      );
-    }
 
     // Account among the main rows (owner, 6 Nov 2026): the member's membership pages and Refer & Earn as its tabs.
     add('account', 'Account', LucideIcons500.user, 'Your membership and Refer & Earn', _blue, [
@@ -305,6 +305,7 @@ const _team = WorkspaceItem('Team', Icons.groups_outlined, '/manage/team');
 const _companies = WorkspaceItem('Companies', Icons.business_outlined, '/companies');
 const _yourCompanies = WorkspaceItem('My Companies', Icons.apartment_outlined, '/account/companies');
 const _interviews = WorkspaceItem('Interviews', Icons.event_note_outlined, '/manage/interviews');
+const _myInterviews = WorkspaceItem('My Interviews', Icons.event_note_outlined, '/manage/interviews');
 
 const _myBusiness = [
   WorkspaceItem('My Company', Icons.storefront_outlined, '/company'),

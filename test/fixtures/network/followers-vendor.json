@@ -1,0 +1,57 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/members/cmuwohhe7000gmyasu76joi1p/followers",
+    "viewer": "vendor",
+    "viewerId": "cmuwohhe7000gmyasu76joi1p",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:46Z",
+    "ms": 69,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "119",
+      "X-RateLimit-Reset": "60",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"263-tohsRARUpDg9n7sWuK7my2lH17Q\""
+    },
+    "state": "Vivek's followers: his two connections (accepting made each follow the other); viewerFollows true",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmuwohhij000hmyas5lcsccm4",
+        "profileSlug": "bhavna-buyer",
+        "firstName": "Bhavna",
+        "lastName": "Buyer",
+        "avatarUrl": null,
+        "designation": null,
+        "company": null,
+        "followedAt": "2026-11-25T06:46:37.524Z",
+        "viewerFollows": true
+      },
+      {
+        "id": "cmupai6id01ehmyzc9q8b4d7c",
+        "profileSlug": "bharat-buyer",
+        "firstName": "Bharat",
+        "lastName": "Buyer",
+        "avatarUrl": "/uploads/066be03694f7de86d61ce48a.jpg",
+        "designation": "Lead Operations Manager at TechCorp",
+        "company": {
+          "name": "TechCorp"
+        },
+        "followedAt": "2026-11-24T08:18:15.587Z",
+        "viewerFollows": true
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 20,
+      "total": 2,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

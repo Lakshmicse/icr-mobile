@@ -358,6 +358,7 @@ class ApiCareerRepository implements CareerRepository {
     employmentStatus: r['employmentStatus'] as String?,
     verifiedEmployee: r['isVerifiedEmployee'] == true,
     status: r['status'] as String?,
+    moderationNote: r['moderationNote'] as String?,
     subRatings: {
       for (final e in const {
         'workLife': 'ratingWorkLife',

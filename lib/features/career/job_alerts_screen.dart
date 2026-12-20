@@ -22,7 +22,8 @@ import 'job_alerts_controller.dart';
 
 /// Opens "Job alerts" over whatever is showing. [create] opens the "New alert" form on
 /// arrival, filled from [criteria] (the board saves the search it is showing this way);
-/// [onChanged] hears that the board's "N new" may have changed.
+/// [onChanged] hears that the board's "N new" may have changed. [openId] opens that saved search's matches on arrival
+/// (`/career/alerts?search=<id>`).
 Future<void> openJobAlerts(
   BuildContext context, {
   required CareerRepository repository,
@@ -31,6 +32,7 @@ Future<void> openJobAlerts(
   bool create = false,
   AlertCriteria? criteria,
   VoidCallback? onChanged,
+  String? openId,
 }) {
   return Navigator.of(context).push<void>(
     MaterialPageRoute(
@@ -41,6 +43,7 @@ Future<void> openJobAlerts(
         startWithForm: create,
         initialCriteria: criteria,
         onChanged: onChanged,
+        openId: openId,
       ),
     ),
   );
@@ -58,6 +61,7 @@ class JobAlertsScreen extends StatefulWidget {
     this.onChanged,
     this.startWithForm = false,
     this.initialCriteria,
+    this.openId,
   });
 
   final CareerRepository repository;
@@ -74,6 +78,9 @@ class JobAlertsScreen extends StatefulWidget {
   /// The filters the "New alert" form starts from.
   final AlertCriteria? initialCriteria;
 
+  /// The saved search whose matches are open on arrival (`/career/alerts?search=<id>`).
+  final String? openId;
+
   @override
   State<JobAlertsScreen> createState() => _JobAlertsScreenState();
 }
@@ -84,7 +91,7 @@ class _JobAlertsScreenState extends State<JobAlertsScreen> {
   @override
   void initState() {
     super.initState();
-    _c.start();
+    _c.start(openId: widget.openId);
     if (widget.startWithForm) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _newAlert(widget.initialCriteria);

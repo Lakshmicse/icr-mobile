@@ -6,10 +6,13 @@ import 'app_community_manage.dart';
 import 'app_records.dart';
 import 'app_screens.dart';
 import 'app_search.dart' show openMentorProfile;
+import 'app_site_pages.dart' show mentoringPlaceScreen;
+import 'features/mentorship_my/hub/hub_model.dart' show deskPlaceOf, mentoringPlaceOf;
 import 'core/api/api_client.dart';
 import 'core/config.dart';
 import 'features/account/companies/my_companies_screen.dart';
 import 'features/become_mentor/become_mentor_screen.dart';
+import 'features/become_mentor/pitch/become_mentor_pitch_screen.dart' show BecomeMentorPitchScreen;
 import 'features/career/career_hub_screen.dart';
 import 'features/career/career_routes.dart' show careerRepositoryOf;
 import 'features/career/invitations_screen.dart';
@@ -26,6 +29,7 @@ import 'features/feed/session_viewer.dart';
 import 'features/forum/forum_callbacks.dart';
 import 'features/forum/forums_controller.dart';
 import 'features/forum/forums_screen.dart';
+import 'features/hire/hire_entry.dart' show hireDashboardPage, myInterviewsPage;
 import 'features/jobs/jobs_controller.dart';
 import 'features/jobs/jobs_screen.dart';
 import 'features/learning_hub/learning_doors.dart' show LearningRoutes;
@@ -34,14 +38,11 @@ import 'features/membership/membership_models.dart';
 import 'features/membership/membership_screen.dart';
 import 'features/learning_hub/learning_hub_screen.dart';
 import 'features/learning_hub/my_courses_screen.dart';
-import 'features/mentor_desk/mentor_desk_controller.dart' show DeskTab;
-import 'features/mentor_desk/mentor_desk_screen.dart';
+import 'features/learning_workspace/learning_calendar_screen.dart';
 import 'features/mentorship/find_mentors_screen.dart';
 import 'features/mentorship/mentorship_controller.dart';
 import 'features/mentorship_my/group_sessions_screen.dart';
 import 'features/mentorship_my/mentoring_links.dart';
-import 'features/mentorship_my/my_mentoring_controller.dart' show MyTab;
-import 'features/mentorship_my/my_mentoring_screen.dart';
 import 'features/mentorship_my/programmes_screen.dart';
 import 'features/messaging/inbox_screen.dart';
 import 'features/notifications/notification_scope.dart';
@@ -72,13 +73,15 @@ import 'features/support/support_screen.dart';
 /// is a context below the signed-in app's providers (the menu's own): the option's screen is a route pushed above
 /// them, so the controllers its pages read — the tabs' (`JobsController`, `FeedController`, `ForumsController`,
 /// `MentorshipController`…), the mentoring links, the bell's scope — are handed on to it, as the same objects the tabs
-/// use.
+/// use. The Mentorship row's pages are screens of their own (owner, 7 Dec 2026, decision 4): each opens as its website
+/// page does, never as a tab of a workspace.
 Future<void> openWorkspaceSection(
   BuildContext shell,
   WorkspaceSection section, {
   int index = 0,
   required FeedAuthor viewer,
 }) {
+  if (section.key == 'mentorship') return openSitePage(shell, section.items[index].path);
   final screens = inAppScreens(viewer: viewer);
   final scope = NotificationScope.of(shell);
   final carried = MultiProvider(
@@ -140,6 +143,7 @@ const workspaceBuiltPaths = {
   '/mentorship/cpd',
   '/mentorship/mentor',
   '/mentorship/become-a-mentor',
+  '/become-a-mentor',
   '/account/companies',
   '/learning/assessment',
   '/learning/mock-tests',
@@ -147,6 +151,7 @@ const workspaceBuiltPaths = {
   '/learning/formulas',
   '/learning/attempts',
   '/learning/certificates',
+  '/learning/calendar',
   '/career',
   '/career/applications',
   '/career/invitations',
@@ -158,6 +163,8 @@ const workspaceBuiltPaths = {
   '/events',
   '/messaging',
   '/manage/jobs',
+  '/manage/interviews',
+  '/dashboard/hire',
   '/vendors',
   '/products',
   '/categories',
@@ -185,7 +192,6 @@ Widget? workspacePage(
   void back() => Navigator.of(context).maybePop();
   MentorshipLinks links() => MentorshipLinks.resolve(context, null);
   final uri = Uri.parse(item.path);
-  final tab = uri.queryParameters['tab'];
   const learning = LearningRoutes();
   switch (uri.path) {
     // Membership
@@ -197,17 +203,9 @@ Widget? workspacePage(
     case '/refer':
       return ReferScreen(onBack: back);
 
-    // Mentorship
+    // Mentorship: My Mentoring on the tab its link names, as a link to the page opens it (§6.3, §10).
     case '/mentorship/my':
-      return MyMentoringScreen(
-        initialTab: switch (tab) {
-          'calendar' => MyTab.calendar,
-          'goals' => MyTab.goals,
-          _ => MyTab.mentoring,
-        },
-        onBack: back,
-        links: links(),
-      );
+      return mentoringPlaceScreen(context, mentoringPlaceOf(uri.queryParameters), onBack: back, links: links());
     case '/mentorship/mentors':
       return FindMentorsScreen(onBack: back, onOpenMentor: openMentorProfile);
     case '/mentorship/groups':
@@ -218,18 +216,12 @@ Widget? workspacePage(
       // The CPD record and volunteering are one screen, with its controller (`/get-involved`'s builder).
       return getInvolvedScreen(context);
     case '/mentorship/mentor':
-      return MentorDeskScreen(
-        initialTab: switch (tab) {
-          'services' => DeskTab.offerings,
-          'work' => DeskTab.work,
-          'settings' => DeskTab.settings,
-          _ => DeskTab.overview,
-        },
-        onBack: back,
-        links: links(),
-      );
+      return mentoringPlaceScreen(context, deskPlaceOf(uri.queryParameters), onBack: back, links: links());
     case '/mentorship/become-a-mentor':
       return BecomeMentorScreen(onBack: back, links: links());
+    // The website's page about mentoring on ICR (P01); its Become a Mentor opens the form.
+    case '/become-a-mentor':
+      return BecomeMentorPitchScreen(onBack: back, links: links());
 
     // Company
     case '/account/companies':
@@ -251,6 +243,8 @@ Widget? workspacePage(
       return learning.myAttempts(context, back);
     case '/learning/certificates':
       return learning.certificates(context, back);
+    case '/learning/calendar':
+      return LearningCalendarScreen(onBack: back);
 
     // Jobs
     case '/career':
@@ -284,7 +278,7 @@ Widget? workspacePage(
     // The partner institute's enquiries (the Partner Institute row), the app's own since 7 Nov 2026.
     case '/admin/learning/enquiries':
       return PartnerEnquiriesScreen(onBack: back);
-    // The rest of the partner institute's console (the Learning Partner row), the app's own since 12 Nov 2026.
+    // The rest of the partner institute's console (in the Learning row since 16 Nov 2026), the app's own since 12 Nov 2026.
     case '/admin/learning/courses':
       return ManageCoursesScreen(onBack: back);
     case '/admin/learning/batches':
@@ -330,6 +324,11 @@ Widget? workspacePage(
         links: shell.read<JobsController>().links,
         navigation: appJobsNavigation(shell),
       );
+    // My Interviews and the Hire dashboard (P06).
+    case '/manage/interviews':
+      return myInterviewsPage(shell, navigation: appJobsNavigation(shell), onBack: back);
+    case '/dashboard/hire':
+      return hireDashboardPage(shell, navigation: appJobsNavigation(shell), onBack: back);
 
     // Company: buying, selling and finding companies
     case '/vendors':

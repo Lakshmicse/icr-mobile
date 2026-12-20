@@ -24,31 +24,24 @@ import 'widgets/mentor_picture.dart';
 /// the button all follow the term chosen. With one term there is no toggle.
 Future<void> showOfferingSheet(BuildContext context, MentorOffering offering) async {
   final controller = context.read<MentorProfileController>();
-  final pageContext = context;
   final terms = controller.variantsOf(offering);
   final selection = ValueNotifier<int>(math.max(0, terms.indexWhere((t) => t.id == offering.id)));
   await showDetailSheet<void>(
     context,
     topInset: 24,
+    // A refusal is drawn on the sheet, where the member is looking, not on the page under its scrim (B5).
+    ownMessages: true,
     body: (_) => OfferingSheetBody(offering: offering, terms: terms, selection: selection),
     bottomBar: (sheet) => ListenableBuilder(
       listenable: Listenable.merge([controller, selection]),
-      builder: (_, _) {
+      // [bar] sits inside the sheet's own messenger; [sheet] above it reaches the page's, which outlives the sheet.
+      builder: (bar, _) {
         final chosen = terms[selection.value.clamp(0, terms.length - 1)];
         final current = controller.offerings.firstWhere((o) => o.id == chosen.id, orElse: () => chosen);
-        final plan = controller.featuredPlan;
-        final showPlan = plan != null && plan.id != current.id;
         return OfferingSheetBar(
           offering: current,
-          plan: showPlan ? plan : null,
-          onPlans: showPlan
-              ? () {
-                  Navigator.pop(sheet);
-                  showOfferingSheet(pageContext, plan);
-                }
-              : null,
           onPrimary: () async {
-            final done = await runOfferingAction(sheet, controller, current);
+            final done = await runOfferingAction(sheet, controller, current, onSheet: bar);
             if (done && sheet.mounted) Navigator.pop(sheet);
           },
         );
@@ -472,17 +465,7 @@ class _BarPricing {
   final String? note;
 }
 
-_BarPricing _pricingFor(MentorOffering o, MentorOffering? plan) {
-  final trial = o.isRequested && o.kind != OfferingKind.query && o.free;
-  if (trial && plan != null) {
-    return _BarPricing(
-      label: 'Starts at',
-      amount: inr(plan.perMonthPaisa ?? plan.pricePaisa),
-      per: '/mo',
-      pill: 'Trial: ₹0',
-      note: '+ applicable taxes',
-    );
-  }
+_BarPricing _pricingFor(MentorOffering o) {
   final note = switch (o.kind) {
     OfferingKind.resource => 'Instant Download',
     OfferingKind.query => 'Answer within ${o.slaHours ?? 72}h',
@@ -502,21 +485,18 @@ _BarPricing _pricingFor(MentorOffering o, MentorOffering? plan) {
   );
 }
 
-/// The bar under the sheet: the price at the left, "Plans", and the way in.
+/// The bar under the sheet: the price at the left and the way in. (The "Plans" button that opened the mentor's
+/// ongoing plan went with the plan itself: the profile offers none since 11 Dec 2026, as the website.)
 class OfferingSheetBar extends StatelessWidget {
-  const OfferingSheetBar({super.key, required this.offering, this.plan, this.onPlans, this.onPrimary});
+  const OfferingSheetBar({super.key, required this.offering, this.onPrimary});
 
   final MentorOffering offering;
-
-  /// The mentor's ongoing plan, for "Starts at … /mo" and the Plans button.
-  final MentorOffering? plan;
-  final VoidCallback? onPlans;
   final VoidCallback? onPrimary;
 
   @override
   Widget build(BuildContext context) {
     final o = offering;
-    final pricing = _pricingFor(o, plan);
+    final pricing = _pricingFor(o);
     final trial = o.isRequested && o.kind != OfferingKind.query && o.free;
     final requested = o.myOpenRequestId != null;
     final label = requested
@@ -547,6 +527,8 @@ class OfferingSheetBar extends StatelessWidget {
             children: [
               Expanded(
                 child: Column(
+                  // As tall as its lines: the sheet's own Scaffold hands its foot the whole height to fill.
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // As tall as the price's line (a fixed 18 cut it at the app's 16 sp), with the gap below it
@@ -591,25 +573,6 @@ class OfferingSheetBar extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onPlans != null) ...[
-                const SizedBox(width: 8),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4.6),
-                  child: SizedBox(
-                    width: 59.8,
-                    height: 35.4,
-                    child: Material(
-                      color: const Color(0xFFF3F4F6),
-                      borderRadius: BorderRadius.circular(8),
-                      child: InkWell(
-                        onTap: onPlans,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Center(child: Text('Plans', style: MentorText.plansButton)),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
               const SizedBox(width: 7.8),
               Padding(
                 padding: const EdgeInsets.only(bottom: 4.6),

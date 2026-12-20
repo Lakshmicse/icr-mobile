@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../mentorship_my/mentoring_format.dart' show countLabel, minutesLabel;
+import '../../mentorship_my/mentoring_clock.dart';
 import '../../mentorship_my/widgets/kit.dart';
 import 'group_form.dart';
 import 'offering_fields.dart';
@@ -102,15 +103,16 @@ class PlanRow extends StatelessWidget {
                 '${p.programme ? 'Programme' : 'Ongoing plan'} · ${priceLine(p.pricePaisa, compareAt: p.compareAtPaisa)}'
                 '${p.free || p.programme ? '' : (p.billingPeriodMonths == 1 ? ' a month' : ' every ${p.billingPeriodMonths} months')}',
           ),
+          // The website's `PlanRow` words: "2 sessions in order · use within 6 months", "0 subscribers" (T3-12).
           MetaLine(
             icon: LucideIcons.layers,
             text: p.programme
-                ? '${countLabel(p.totalSessions ?? p.steps.length, 'session')}'
-                      '${p.accessMonths == null ? '' : ' · ${p.accessMonths} months to use them'}'
+                ? '${countLabel(p.totalSessions ?? p.steps.length, 'session')} in order'
+                      '${p.accessMonths == null ? '' : ' · use within ${countLabel(p.accessMonths!, 'month')}'}'
                 : '${countLabel(p.sessionsPerMonth, 'session')} a month'
                       '${p.sessionDurationMin == null ? '' : ' of ${minutesLabel(p.sessionDurationMin!)}'}',
           ),
-          MetaLine(icon: LucideIcons.users, text: countLabel(p.subscribersCount, 'member')),
+          MetaLine(icon: LucideIcons.users, text: countLabel(p.subscribersCount, 'subscriber')),
           ActionWrap(
             children: [
               QuietButton(label: 'Edit', icon: LucideIcons.pencil, onPressed: onEdit),
@@ -145,15 +147,7 @@ class SessionRow extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(s.title, style: MentoringText.cardTitle)),
-              StatusPill(
-                s.statusLabel,
-                tone: switch (s.status) {
-                  'SCHEDULED' => PillTone.mint,
-                  'DRAFT' => PillTone.amber,
-                  'COMPLETED' => PillTone.blue,
-                  _ => PillTone.grey,
-                },
-              ),
+              StatusPill(s.stateAt(mentoringNow()).label, tone: s.stateAt(mentoringNow()).tone),
             ],
           ),
           MetaLine(icon: LucideIcons.calendarClock, text: seriesLine(s)),

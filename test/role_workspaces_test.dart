@@ -57,28 +57,37 @@ void main() {
       expect(labels(w), design);
       expect(pages(w, 'Company'), ['/account/companies'], reason: 'My companies sits under Company, not Account');
       // The owner's document "Mobile Profile Screen Text Changes" (12 Nov 2026): no search rows (the tabs are
-      // those searches); My Requirements and "Enquiries and RFQ" under Marketplace; Mentor Engagements and
-      // Mentoring Sessions under Mentorship.
+      // those searches); My Requirements and "Enquiries and RFQ" under Marketplace; under Mentorship, My Mentoring and
+      // My Mentoring Sessions for a member who mentors nobody (owner, 7 Dec 2026, decision 2; My Mentoring, 10 Dec).
       expect(pages(w, 'Jobs'), ['/career/applications', '/career/saved']);
-      expect(pages(w, 'Learning'), ['/learning?mine=1', '/learning/attempts', '/learning/certificates']);
-      expect(pages(w, 'Mentorship'), ['/mentorship/my', '/mentorship/my?tab=calendar']);
-      expect(pages(w, 'Marketplace'), ['/manage/requirements', '/rfq']);
+      // My Calendar, the learner's class calendar (11 Dec 2026, P13).
+      expect(pages(w, 'Learning'), [
+        '/learning?mine=1',
+        '/learning/calendar',
+        '/learning/attempts',
+        '/learning/certificates',
+      ]);
+      expect(pages(w, 'Mentorship'), ['/mentorship/my', '/mentorship/my?tab=purchases']);
+      // Categories, the category browser for every member (11 Dec 2026, MART-9).
+      expect(pages(w, 'Marketplace'), ['/manage/requirements', '/rfq', '/categories']);
       expect(w.firstWhere((x) => x.label == 'Jobs').sections.single.items.map((i) => i.label), [
         'My Applications',
         'My Saved Jobs',
       ]);
       expect(w.firstWhere((x) => x.label == 'Learning').sections.single.items.map((i) => i.label), [
         'My Courses',
+        'My Calendar',
         'My Attempts',
         'My Certificates',
       ]);
       expect(w.firstWhere((x) => x.label == 'Mentorship').sections.single.items.map((i) => i.label), [
-        'Mentor Engagements',
-        'Mentoring Sessions',
+        'My Mentoring',
+        'My Mentoring Sessions',
       ]);
       expect(w.firstWhere((x) => x.label == 'Marketplace').sections.single.items.map((i) => i.label), [
         'My Requirements',
         'Enquiries and RFQ',
+        'Categories',
       ]);
       expect(w.firstWhere((x) => x.label == 'Company').sections.single.items.single.label, 'My Companies');
       expect(pages(w, 'Account'), [
@@ -191,14 +200,23 @@ void main() {
       },
     );
 
-    test('a mentor adds the Mentor Dashboard first under Mentorship', () {
+    test('a listed mentor adds My Mentor Engagements under Mentorship, after My Mentoring (owner, 10 Dec 2026)', () {
       final w = workspacesFor(user('PROFESSIONAL', companyId: null, mentorStatus: 'APPROVED'), opens: everything);
-      expect(pages(w, 'Mentorship'), ['/mentorship/mentor', '/mentorship/my', '/mentorship/my?tab=calendar']);
-      expect(w.firstWhere((x) => x.label == 'Mentorship').sections.single.items.first.label, 'Mentor Dashboard');
+      expect(pages(w, 'Mentorship'), ['/mentorship/my', '/mentorship/my?tab=work', '/mentorship/my?tab=purchases']);
+      expect(w.firstWhere((x) => x.label == 'Mentorship').sections.single.items.map((i) => i.label), [
+        'My Mentoring',
+        'My Mentor Engagements',
+        'My Mentoring Sessions',
+      ]);
       final applicant = workspacesFor(
         user('PROFESSIONAL', companyId: null, mentorStatus: 'PENDING'),
         opens: everything,
       );
+      expect(pages(applicant, 'Mentorship'), [
+        '/mentorship/my',
+        '/mentorship/my?tab=purchases',
+        '/mentorship/become-a-mentor',
+      ]);
       expect(pages(applicant, 'Mentorship').last, '/mentorship/become-a-mentor');
     });
 
@@ -212,28 +230,40 @@ void main() {
         'Dashboard',
         'Manage Team',
       ]);
+      // The pinned Hire dashboard first and My Interviews for everyone who hires (11 Dec 2026, P06).
       expect(pages(w, 'Jobs'), [
+        '/dashboard/hire',
         '/manage/jobs',
         '/manage/team',
         '/talent',
         '/manage/projects',
+        '/manage/interviews',
         '/career/applications',
         '/career/saved',
       ]);
       expect(w.firstWhere((x) => x.label == 'Jobs').sections.single.items.map((i) => i.label), [
+        'Hire Dashboard',
         'Manage Jobs',
         'Manage Hiring Team',
         'Source Candidates',
         'Projects',
+        'My Interviews',
         'My Applications',
         'My Saved Jobs',
       ]);
-      expect(pages(w, 'Marketplace'), ['/manage/requirements', '/manage/products', '/manage/services', '/rfq']);
+      expect(pages(w, 'Marketplace'), [
+        '/manage/requirements',
+        '/manage/products',
+        '/manage/services',
+        '/rfq',
+        '/categories',
+      ]);
       expect(w.firstWhere((x) => x.label == 'Marketplace').sections.single.items.map((i) => i.label), [
         'My Requirements',
         'My Products',
         'My Services',
         'Enquiries and RFQ',
+        'Categories',
       ]);
       expect(pages(w, 'Account'), isNot(contains('/account/companies')));
     });
@@ -242,7 +272,8 @@ void main() {
       final w = workspacesFor(user('BUYER'), opens: everything);
       expect(pages(w, 'Company'), ['/account/companies', '/company', '/manage/team']);
       expect(pages(w, 'Jobs'), isNot(contains('/manage/jobs')));
-      expect(pages(w, 'Marketplace'), ['/manage/requirements', '/rfq']);
+      expect(pages(w, 'Jobs'), isNot(contains('/dashboard/hire')), reason: 'a buyer does not hire');
+      expect(pages(w, 'Marketplace'), ['/manage/requirements', '/rfq', '/categories']);
     });
 
     test('a seller adds services and products under Marketplace; it does not hire', () {
@@ -251,10 +282,17 @@ void main() {
       expect(pages(w, 'Jobs'), isNot(contains('/manage/jobs')));
       // The catalogue moved from Company to Marketplace (the owner's document, 12 Nov 2026).
       expect(pages(w, 'Company'), isNot(contains('/manage/products')));
-      expect(pages(w, 'Marketplace'), ['/manage/requirements', '/manage/products', '/manage/services', '/rfq']);
+      expect(pages(w, 'Marketplace'), [
+        '/manage/requirements',
+        '/manage/products',
+        '/manage/services',
+        '/rfq',
+        '/categories',
+      ]);
     });
 
-    test('the hiring roles: a recruiter and an office admin hire; a hiring manager has Interviews only', () {
+    test('the hiring roles: a recruiter and an office admin hire; a hiring manager has the Hire dashboard and My '
+        'Interviews only', () {
       for (final role in ['RECRUITER', 'BRANCH_ADMIN']) {
         final w = workspacesFor(user(role), opens: everything);
         expect(pages(w, 'Company'), [
@@ -263,17 +301,24 @@ void main() {
           '/manage/team',
           '/manage/locations',
         ], reason: role);
-        expect(pages(w, 'Jobs').first, '/manage/jobs', reason: role);
-        expect(pages(w, 'Marketplace'), ['/manage/requirements', '/rfq'], reason: role);
+        expect(pages(w, 'Jobs').take(2), ['/dashboard/hire', '/manage/jobs'], reason: role);
+        expect(pages(w, 'Jobs'), contains('/manage/interviews'), reason: '$role: My Interviews');
+        expect(pages(w, 'Marketplace'), ['/manage/requirements', '/rfq', '/categories'], reason: role);
       }
       final manager = workspacesFor(user('HIRING_MANAGER'), opens: everything);
       expect(pages(manager, 'Company'), ['/account/companies'], reason: 'runs nothing; My companies only');
-      expect(pages(manager, 'Jobs').first, '/manage/interviews');
+      expect(pages(manager, 'Jobs').take(2), ['/dashboard/hire', '/manage/interviews']);
+      expect(manager.firstWhere((x) => x.label == 'Jobs').sections.single.items.take(2).map((i) => i.label), [
+        'Hire Dashboard',
+        'My Interviews',
+      ]);
       expect(pages(manager, 'Jobs'), isNot(contains('/manage/jobs')));
     });
 
     test('someone acting for a company who may mentor is offered Become a mentor under Mentorship', () {
       // The website's sidebar row (`canOfferToMentor`); a member acting as themselves has the door instead.
+      // It opens the form, as the website's console row and every "Become a mentor" button (`useBecomeMentorHref`);
+      // the page about mentoring on ICR is for a link from outside the app.
       expect(
         pages(workspacesFor(user('RECRUITER'), opens: everything), 'Mentorship').last,
         '/mentorship/become-a-mentor',
@@ -287,36 +332,46 @@ void main() {
       expect(w.firstWhere((x) => x.label == 'Mentorship').sections.single.items.last.label, 'Become a Mentor');
       expect(
         pages(workspacesFor(user('PROFESSIONAL', companyId: null), opens: everything), 'Mentorship'),
-        isNot(contains('/mentorship/become-a-mentor')),
+        allOf(isNot(contains('/mentorship/become-a-mentor')), isNot(contains('/become-a-mentor'))),
       );
     });
 
-    test("a partner institute's staff get the Learning Partner row", () {
-      final w = workspacesFor(user('COMPANY_ADMIN', learningRoles: ['TRAINER']), opens: everything);
-      expect(labels(w), ['Company', 'Jobs', 'Learning', 'Mentorship', 'Marketplace', 'Learning Partner', 'Account']);
-      expect(pages(w, 'Learning Partner'), [
+    test("a partner institute's staff run it from the Learning row; there is no Learning Partner row", () {
+      // Owner, 16 Nov 2026: no separate row. The institute's pages sit in Learning, before the member's own three.
+      const own = ['/learning?mine=1', '/learning/calendar', '/learning/attempts', '/learning/certificates'];
+      const institute = [
         '/admin/learning/courses',
         '/manage/team',
         '/admin/learning/batches',
         '/admin/learning/enrolments',
         '/admin/learning/enquiries',
-      ]);
-      expect(w.firstWhere((x) => x.label == 'Learning Partner').sections.single.items.map((i) => i.label), [
+      ];
+      final w = workspacesFor(user('COMPANY_ADMIN', learningRoles: ['TRAINER']), opens: everything);
+      expect(labels(w), ['Company', 'Jobs', 'Learning', 'Mentorship', 'Marketplace', 'Account']);
+      expect(pages(w, 'Learning'), [...institute, ...own]);
+      expect(w.firstWhere((x) => x.label == 'Learning').sections.single.items.map((i) => i.label), [
         'Manage Courses',
         'Manage Team',
         'Manage Batches',
         'Enrolment',
         'Enquiries',
+        'My Courses',
+        'My Calendar',
+        'My Attempts',
+        'My Certificates',
       ]);
       // The admin of a company ICR approved as a partner holds no learning role of their own, but runs it.
       final admin = workspacesFor(user('COMPANY_ADMIN', learningPartner: true), opens: everything);
-      expect(labels(admin), contains('Learning Partner'));
+      expect(pages(admin, 'Learning'), [...institute, ...own]);
+      expect(labels(admin), isNot(contains('Learning Partner')));
+      // Everyone else has only the three.
       expect(
-        labels(workspacesFor(user('RECRUITER', learningPartner: true), opens: everything)),
-        isNot(contains('Learning Partner')),
+        pages(workspacesFor(user('RECRUITER', learningPartner: true), opens: everything), 'Learning'),
+        own,
         reason: 'only the admin, as the website gives learning roles',
       );
-      expect(labels(workspacesFor(user('COMPANY_ADMIN'), opens: everything)), isNot(contains('Learning Partner')));
+      expect(pages(workspacesFor(user('COMPANY_ADMIN'), opens: everything), 'Learning'), own);
+      expect(pages(workspacesFor(user('PROFESSIONAL', companyId: null), opens: everything), 'Learning'), own);
     });
 
     test("ICR staff get their consoles and none of the member's rows", () {
@@ -417,6 +472,14 @@ void main() {
         expect(hasMentorApplication(user('VENDOR', mentorStatus: s)), isTrue, reason: s);
       }
       expect(hasMentorApplication(user('VENDOR', mentorStatus: 'APPROVED')), isFalse);
+    });
+
+    test('a listed mentor is a listed or paused one, in no other state (Saathi\'s My Mentoring and My Offerings)', () {
+      expect(listedMentor(user('VENDOR', mentorStatus: 'APPROVED')), isTrue);
+      expect(listedMentor(user('VENDOR', mentorStatus: 'PAUSED')), isTrue);
+      for (final s in ['DRAFT', 'PENDING', 'REJECTED', null]) {
+        expect(listedMentor(user('VENDOR', mentorStatus: s)), isFalse, reason: '$s');
+      }
     });
   });
 }

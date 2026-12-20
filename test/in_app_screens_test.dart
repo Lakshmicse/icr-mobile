@@ -68,32 +68,33 @@ Future<void> _frames(WidgetTester tester) async {
 void main() {
   setUpAll(loadAppFonts);
 
-  test(
-    'every Discover door is taken by the app; Hire opens Post a job, not the talent search the app has no screen for',
-    () {
-      final me = DemoFeedRepository.me;
-      bool native(String path) => inAppSiteRoute(Uri.parse('https://icr.org.in$path'), viewer: me, shell: null) != null;
-      final community = [
-        for (final row in DiscoverSheet.community) ...[row.left, row.right],
-      ];
-      expect(community, hasLength(4));
-      for (final d in community) {
-        expect(native(d.sitePath), isTrue, reason: d.label);
-      }
-      // The four business doors. Hire opens Post a job (owner, 3 Nov 2026: not the create-company screen, and not
-      // the talent search, which has no app screen); Post a job needs the shell's providers (web_test proves it with
-      // one). Sell is the website's: the Supplier Mart, the Marketplace tab.
-      final business = [
-        for (final row in DiscoverSheet.business) ...[row.left, row.right],
-      ];
-      expect(business.map((d) => d.sitePath), ['/manage/jobs/new', '/vendors', '/rfq/new', '/advertise']);
-      for (final path in ['/vendors', '/rfq/new', '/advertise']) {
-        expect(native(path), isTrue, reason: path);
-      }
-    },
-  );
+  test('every Discover door is taken by the app; Groups needs the shell', () {
+    final me = DemoFeedRepository.me;
+    bool native(String path) => inAppSiteRoute(Uri.parse('https://icr.org.in$path'), viewer: me, shell: null) != null;
+    // The owner's eight doors (15 Dec 2026). Marketplace is the Supplier Mart (`/vendors`, the Marketplace tab, which
+    // left the bottom bar that day) and Forums the Forums tab (`/community`); which tab or page each door opens, with
+    // the shell, is discover_test's "in the app Marketplace opens the Supplier Mart, Forums the forum and Groups the
+    // Groups page".
+    final doors = DiscoverSheet.doors.toList();
+    expect(doors.map((d) => d.sitePath), [
+      '/vendors',
+      '/community',
+      '/groups',
+      '/events',
+      '/chapters',
+      '/councils',
+      '/rfq/new',
+      '/documents',
+    ]);
+    // `/groups` is the groups feature's own page, opened through its nav on the shell's providers, so it needs a shell
+    // (site_pages_test and groups_wiring_test prove it with one); every other door is the app's own without one.
+    for (final d in doors.where((d) => d.sitePath != '/groups')) {
+      expect(native(d.sitePath), isTrue, reason: d.label);
+    }
+  });
 
-  test('Saathi\'s mentoring links open the mentor desk; the chapter and council forms are not a chapter or a council', () {
+  test('Saathi\'s mentoring links open the Mentor Dashboard and the two sides; the chapter and council forms are not a '
+      'chapter or a council', () {
     final me = DemoFeedRepository.me;
     bool native(String path) => inAppSiteRoute(Uri.parse('https://icr.org.in$path'), viewer: me, shell: null) != null;
     for (final path in [
@@ -102,6 +103,9 @@ void main() {
       '/mentorship/my?tab=sales',
       '/mentorship/my?tab=settings&section=availability',
       '/mentorship/mentor?tab=services',
+      '/mentorship/mentor',
+      '/mentorship/my?tab=work',
+      '/mentorship/my?tab=purchases',
       '/chapters/bengaluru',
       '/councils/workplace',
     ]) {

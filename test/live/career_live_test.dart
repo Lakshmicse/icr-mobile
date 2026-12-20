@@ -243,16 +243,10 @@ void main() {
       expect(c.summary, isNotNull);
       expect(c.reviews.loaded, isTrue);
       expect(c.reviews.items, isNotEmpty);
-      expect(c.people.loaded, isFalse);
-      await c.select(InsightsTab.people);
-      expect(c.people.items, isNotEmpty);
+      // People are the company page's own search (`CompanyPageController`); Salaries and Interviews left the website.
+      expect(c.jobs.loaded, isFalse);
       await c.select(InsightsTab.jobs);
       expect(c.jobs.items, isNotEmpty);
-      await c.select(InsightsTab.salaries);
-      expect(c.salaryState.loaded, isTrue);
-      expect(c.salaryState.items, isNotEmpty);
-      await c.select(InsightsTab.interviews);
-      expect(c.interviews.items, isNotEmpty);
       expect(c.mine?.status, anyOf('PENDING', 'APPROVED', 'REJECTED', isNull));
     });
   });

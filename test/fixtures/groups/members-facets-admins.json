@@ -1,0 +1,46 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/members/facets?admins=true",
+    "viewer": "buyer@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:17:54.240Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "location": [
+      {
+        "value": "Bengaluru",
+        "count": 2
+      }
+    ],
+    "company": [
+      {
+        "value": "Acme FM",
+        "count": 2
+      }
+    ],
+    "industry": [
+      {
+        "value": "FM_SERVICES",
+        "count": 2
+      }
+    ],
+    "school": [
+      {
+        "value": "IIT Madras",
+        "count": 1
+      }
+    ],
+    "title": [
+      {
+        "value": "Facility Manager",
+        "count": 1
+      },
+      {
+        "value": "Head of Facilities",
+        "count": 1
+      }
+    ]
+  }
+}

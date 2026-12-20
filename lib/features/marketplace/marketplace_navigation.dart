@@ -5,6 +5,7 @@ import 'catalog_models.dart';
 import 'marketplace_links.dart';
 import 'marketplace_models.dart';
 import 'catalog_pages.dart';
+import 'quote_models.dart' show QuoteMode;
 import 'widgets/request_quote_sheet.dart';
 
 /// Where the Marketplace hands over to the rest of the app. The lead wires the
@@ -122,17 +123,30 @@ class MarketplaceNavigation {
     await links.openSite(context, '/notifications');
   }
 
+  /// [mode] opens the card on a tab (an enquiry, or a request for quote); [enquiryAbout] names the product an
+  /// enquiry is about. Both go only to the Marketplace's own form: a wired [onRequestQuote] takes the item alone.
+  /// With a [mode] the card opens, so a [product] reaches it only as the enquiry's subject, never as the product
+  /// form's line item.
   Future<void> requestQuote(
     BuildContext context,
     MarketplaceLinks links,
     Supplier supplier, {
     CatalogService? service,
     CatalogProduct? product,
+    QuoteMode? mode,
+    String? enquiryAbout,
   }) async {
     final open = onRequestQuote;
     if (open != null) return open(supplier, service: service, product: product);
     // Nothing wired: the Marketplace's own form (the website's profile card, as a sheet).
-    await showRequestQuoteSheet(context, supplier, service: service, product: product);
+    await showRequestQuoteSheet(
+      context,
+      supplier,
+      service: service,
+      product: mode == null ? product : null,
+      mode: mode,
+      enquiryAbout: enquiryAbout ?? (mode == QuoteMode.enquiry ? product?.name : null),
+    );
   }
 
   Future<void> message(BuildContext context, MarketplaceLinks links, Supplier supplier) async {

@@ -61,5 +61,31 @@ class AppConfig {
     return '${uploadsOrigin(apiBase)}${path.startsWith('/') ? '' : '/'}$path';
   }
 
+  /// The widths `GET /uploads/<file>?w=` serves a picture at, as WebP (the portal's `UPLOAD_IMAGE_WIDTHS`,
+  /// `packages/shared/src/upload-images.ts`); any other width is rounded up to one of them.
+  static const uploadImageWidths = [64, 128, 256, 512, 1024];
+
+  static final _picture = RegExp(r'^/uploads/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp)$', caseSensitive: false);
+
+  /// The served width a picture drawn [pixels] physical pixels wide is asked at: the first of [uploadImageWidths] at
+  /// or above it, the largest when none is. A picture is decoded no wider than this either.
+  static int uploadWidthFor(int pixels) =>
+      uploadImageWidths.firstWhere((w) => w >= pixels, orElse: () => uploadImageWidths.last);
+
+  /// [url] as a thumbnail at least [pixels] physical pixels wide (a drawn size × the screen's density): a picture the
+  /// API stores (a jpg, png or webp under its own `/uploads/`) is asked at [uploadWidthFor] [pixels], which the API
+  /// resizes and sends as WebP. Anything else comes back as it is: another site's picture, a video or a document, an
+  /// address that carries its own query. A private upload is served whole whatever is asked, so asking is harmless
+  /// there.
+  ///
+  /// For drawing a picture small only (an avatar, a logo, a tile in the feed), never for a full-size view: the photo
+  /// viewer shows the original (`api_contract.md` §1.3).
+  static String sizedUpload(String url, int pixels, {String? apiBase}) {
+    final origin = '${uploadsOrigin(apiBase)}/';
+    if (!url.startsWith(origin)) return url;
+    if (!_picture.hasMatch(url.substring(origin.length - 1))) return url;
+    return '$url?w=${uploadWidthFor(pixels)}';
+  }
+
   static Uri sitePage(String path) => Uri.parse('$siteUrl$path');
 }

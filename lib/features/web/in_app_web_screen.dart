@@ -71,6 +71,9 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
 
   Uri get _site => widget.site ?? SitePolicy.site;
 
+  /// How long Try Again waits for a fresh token before it reloads with the one it has.
+  static const _tokenWait = Duration(seconds: 5);
+
   @override
   void initState() {
     super.initState();
@@ -152,6 +155,10 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
   Future<void> _onPageFinished(String url) async {
     final token = _pendingToken;
     if (!_primed && token != null) {
+      // The static page itself failed (offline): the session is kept for Try Again, whose reload brings that page
+      // back. Written into the web view's own error page it would be lost, since that page has no origin to keep
+      // it in, and the page would then open signed out, or never, under the white cover (18 Dec 2026).
+      if (_error != null) return;
       _primed = true;
       _pendingToken = null;
       await _web.runJavaScript(WebSessionBridge.script(token));
@@ -166,9 +173,11 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
     // inside its own finish handler (27 Oct 2026: the owner saw `robots.txt` in a dark page): it is still not the
     // page the person asked for, so the white cover stays.
     if (_isPrimingPage(url)) return;
-    final title = await _web.getTitle();
+    // A page that failed to load "finishes" as the web view's own error page, whose title ("Webpage not available")
+    // is not the page's: the bar keeps the app's own (18 Dec 2026, seen offline above "Unable to Load This Page").
+    final title = _error == null ? await _web.getTitle() : null;
     _set(() {
-      _pageTitle = title == null || title.trim().isEmpty ? null : title.trim();
+      if (_error == null) _pageTitle = title == null || title.trim().isEmpty ? null : title.trim();
       _shown = true;
     });
     await _refreshHistory();
@@ -187,6 +196,23 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
   Future<void> _refreshHistory() async {
     final can = await _web.canGoBack();
     _set(() => _canGoBack = can);
+  }
+
+  /// Try Again. While the session has not been carried across yet (the static page it is written from failed), the
+  /// token is asked for again first, since the one asked for at the start may have run out offline; the reload then
+  /// brings the static page back, which writes the session and opens the page. A renewal on a poor network is waited
+  /// for at most [_tokenWait], so the button never seems to do nothing.
+  Future<void> _retry() async {
+    if (!_primed && _pendingToken != null) {
+      try {
+        final token = await widget.accessToken?.call().timeout(_tokenWait);
+        if (token != null) _pendingToken = token;
+      } catch (_) {
+        // Not renewed in time, or not at all: the one asked for at the start.
+      }
+      if (!mounted) return;
+    }
+    await _web.reload();
   }
 
   FutureOr<NavigationDecision> _onNavigationRequest(NavigationRequest request) {
@@ -236,7 +262,9 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
   Widget build(BuildContext context) => SitePlace(path: sitePlaceOf(widget.uri), child: _buildPage(context));
 
   Widget _buildPage(BuildContext context) {
-    final title = _pageTitle ?? widget.title ?? (widget.uri.host.isEmpty ? 'ICR' : widget.uri.host);
+    // While the page has failed, the bar names what the app opened, not the last page that loaded.
+    final title =
+        (_error == null ? _pageTitle : null) ?? widget.title ?? (widget.uri.host.isEmpty ? 'ICR' : widget.uri.host);
     return PopScope(
       canPop: !_canGoBack,
       onPopInvokedWithResult: (didPop, _) {
@@ -263,7 +291,7 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
               ),
               Expanded(
                 child: _error != null
-                    ? _Failed(onRetry: () => _web.reload())
+                    ? _Failed(onRetry: () => unawaited(_retry()))
                     : Stack(
                         children: [
                           WebViewWidget(key: const Key('web.view'), controller: _web),

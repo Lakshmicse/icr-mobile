@@ -1,19 +1,22 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'applicants_controller.dart' show stageMoves;
+import '../../../core/api/api_error.dart';
+import 'applicants_controller.dart' show offerableStages, stageMoves;
 import 'hiring_models.dart';
 import 'hiring_repository.dart';
 import 'interview_brief_models.dart';
+import 'pipeline/pipeline_models.dart';
 
 /// The employer screens' sample content, bundled for design review and for tests that
 /// must not touch the API. It keeps what a test changes (a job posted, an applicant
-/// moved) in memory.
+/// moved) in memory. [applicants] replaces the sample applicants (a test's own pipeline of many).
 class DemoHiringRepository implements HiringRepository {
-  DemoHiringRepository({DateTime? now, HiringAccess? access})
+  DemoHiringRepository({DateTime? now, HiringAccess? access, List<Applicant>? applicants})
     : now = now ?? DateTime.now(),
       _access = access ?? const HiringAccess(userId: 'me', role: 'RECRUITER', companyId: 'northwind') {
     _jobs = _sampleJobs();
-    _applicants = _sampleApplicants();
+    _applicants = applicants ?? _sampleApplicants();
   }
 
   final DateTime now;
@@ -337,6 +340,41 @@ class DemoHiringRepository implements HiringRepository {
 
   // --- applicants ---------------------------------------------------------------------
 
+  /// The job's applicants under the list's filters, as the API's `pipelineWhere` reads them: every stage but
+  /// Withdrawn when no stage is asked.
+  List<Applicant> _matching(String jobId, {String? stage, int? minRating, bool qualifiedOnly = false}) => [
+    for (final a in _applicants)
+      if (a.jobId == jobId &&
+          (stage == null ? a.stage != 'WITHDRAWN' : a.stage == stage) &&
+          (minRating == null || (a.rating ?? 0) >= minRating) &&
+          (!qualifiedOnly || _qualified(a)))
+        a,
+  ];
+
+  static bool _qualified(Applicant a) =>
+      (a.qualificationsTotal ?? 0) > 0 && (a.qualificationsMet ?? 0) >= a.qualificationsTotal!;
+
+  /// The API's orders, each settled by the id so a row never shows on two pages.
+  static int Function(Applicant, Applicant) _order(String sort) {
+    int newest(Applicant a, Applicant b) {
+      final by = b.appliedAt.compareTo(a.appliedAt);
+      return by != 0 ? by : a.id.compareTo(b.id);
+    }
+
+    int desc(int? a, int? b) => a == null && b == null ? 0 : (a == null ? 1 : (b == null ? -1 : b.compareTo(a)));
+    return switch (sort) {
+      'match' => (a, b) {
+        final by = desc(a.matchScore, b.matchScore);
+        return by != 0 ? by : newest(a, b);
+      },
+      'qualifications' => (a, b) {
+        final by = desc(a.qualificationsMet, b.qualificationsMet);
+        return by != 0 ? by : newest(a, b);
+      },
+      _ => newest,
+    };
+  }
+
   @override
   Future<ApplicantsPage> applicants(
     String jobId, {
@@ -344,20 +382,87 @@ class DemoHiringRepository implements HiringRepository {
     String sort = 'recent',
     int? minRating,
     bool qualifiedOnly = false,
+    int page = 1,
+    int limit = pipelinePageSize,
   }) async {
-    calls.add('applicants $jobId stage=$stage sort=$sort minRating=$minRating');
-    final all = _applicants.where((a) => a.jobId == jobId).toList();
-    final counts = <String, int>{};
-    for (final a in all) {
-      counts[a.stage] = (counts[a.stage] ?? 0) + 1;
-    }
-    final rows = [
-      for (final a in all)
-        if ((stage == null || a.stage == stage) && (minRating == null || (a.rating ?? 0) >= minRating)) a,
+    calls.add('applicants $jobId stage=$stage sort=$sort minRating=$minRating page=$page');
+    final rows = _matching(jobId, stage: stage, minRating: minRating, qualifiedOnly: qualifiedOnly)..sort(_order(sort));
+    // The API's `skip: (page - 1) * limit` over the rows as they are now.
+    final from = math.min((page - 1) * limit, rows.length);
+    final to = math.min(from + limit, rows.length);
+    return ApplicantsPage(
+      applicants: rows.sublist(from, to),
+      total: rows.length,
+      page: page,
+      hasMore: to < rows.length,
+    );
+  }
+
+  @override
+  Future<PipelineSummary> pipelineSummary(
+    String jobId, {
+    String? stage,
+    int? minRating,
+    bool qualifiedOnly = false,
+  }) async {
+    calls.add('pipelineSummary $jobId stage=$stage minRating=$minRating');
+    final every = _matching(jobId, minRating: minRating, qualifiedOnly: qualifiedOnly);
+    final inStage = stage == null
+        ? every
+        : [
+            for (final a in every)
+              if (a.stage == stage) a,
+          ];
+    final rejected = [
+      for (final a in every)
+        if (a.stage == 'REJECTED') a,
     ];
-    if (sort == 'match') rows.sort((a, b) => (b.matchScore ?? 0).compareTo(a.matchScore ?? 0));
-    if (sort == 'recent') rows.sort((a, b) => b.appliedAt.compareTo(a.appliedAt));
-    return ApplicantsPage(applicants: rows, stageCounts: counts);
+    int count(Iterable<Applicant> rows, bool Function(Applicant) test) => rows.where(test).length;
+    const funnel = ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED'];
+    final scores = [for (final a in every) ?a.matchScore];
+    final skills = <String, int>{};
+    for (final a in every) {
+      for (final s in a.skills) {
+        skills[s] = (skills[s] ?? 0) + 1;
+      }
+    }
+    return PipelineSummary(
+      stageCounts: {for (final a in every) a.stage: count(every, (x) => x.stage == a.stage)},
+      // Where someone is now is as far as the demo knows they got.
+      reachedCounts: {
+        for (final (i, s) in funnel.indexed)
+          s: count(every, (a) => i == 0 || (funnel.contains(a.stage) && funnel.indexOf(a.stage) >= i)),
+      },
+      views: {
+        'all': inStage.length,
+        'unreviewed': count(inStage, (a) => !a.viewed),
+        'top': count(inStage, (a) => (a.matchScore ?? 0) >= 75),
+        'must': count(inStage, _qualified),
+        'new': count(inStage, (a) => now.difference(a.appliedAt).inDays < 7),
+      },
+      rejectionReasons: {
+        for (final a in rejected)
+          if (a.rejectionReason != null)
+            a.rejectionReason!: count(rejected, (x) => x.rejectionReason == a.rejectionReason),
+      },
+      rejectedWithoutReason: count(rejected, (a) => a.rejectionReason == null),
+      averageMatch: scores.isEmpty ? null : (scores.reduce((a, b) => a + b) / scores.length).round(),
+      qualified: count(every, _qualified),
+      screened: count(every, (a) => (a.qualificationsTotal ?? 0) > 0),
+      unviewed: count(every, (a) => !a.viewed),
+      skills: [
+        for (final e in (skills.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(20))
+          PipelineSkill(e.key, e.value),
+      ],
+    );
+  }
+
+  @override
+  Future<PipelineJob> pipelineJob(String jobId) async {
+    calls.add('pipelineJob $jobId');
+    final job = _jobs.where((j) => j.id == jobId).firstOrNull;
+    if (job == null) throw ApiError('Job not found', statusCode: 404);
+    return PipelineJob(id: job.id, title: job.title, status: job.status.api);
   }
 
   @override
@@ -404,10 +509,24 @@ class DemoHiringRepository implements HiringRepository {
   void _log(String id, ActivityEvent e) => _events[id] = [e, ...?_events[id]];
 
   @override
-  Future<void> moveStage(String applicationId, String stage, {String? note}) async {
+  Future<void> moveStage(
+    String applicationId,
+    String stage, {
+    String? note,
+    String? rejectionReason,
+    String? message,
+  }) async {
     calls.add('moveStage $applicationId $stage ${note ?? ''}'.trim());
     final from = _applicants.firstWhere((a) => a.id == applicationId).stage;
-    _patch(applicationId, (a) => a.copyWith(stage: stage));
+    if (from == stage) return;
+    // The API's table: nothing leads out of Rejected, Hired or Withdrawn.
+    if (!(stageMoves[from] ?? const []).contains(stage)) {
+      throw ApiError('Cannot move application from $from to $stage.', statusCode: 400);
+    }
+    _patch(
+      applicationId,
+      (a) => a.copyWith(stage: stage, rejectionReason: stage == 'REJECTED' ? rejectionReason : null),
+    );
     _log(
       applicationId,
       ActivityEvent(type: 'STAGE_CHANGE', at: now, fromStage: from, toStage: stage, note: note, actor: 'You'),
@@ -623,10 +742,7 @@ class DemoHiringRepository implements HiringRepository {
     if (send) {
       _patch(
         applicationId,
-        (a) => a.copyWith(
-          offerStatus: 'SENT',
-          stage: (stageMoves[a.stage] ?? const []).contains('OFFER') ? 'OFFER' : a.stage,
-        ),
+        (a) => a.copyWith(offerStatus: 'SENT', stage: offerableStages.contains(a.stage) ? 'OFFER' : a.stage),
       );
     }
     return made;
@@ -690,10 +806,7 @@ class DemoHiringRepository implements HiringRepository {
     if (appId != null) {
       _patch(
         appId!,
-        (a) => a.copyWith(
-          offerStatus: 'SENT',
-          stage: (stageMoves[a.stage] ?? const []).contains('OFFER') ? 'OFFER' : a.stage,
-        ),
+        (a) => a.copyWith(offerStatus: 'SENT', stage: offerableStages.contains(a.stage) ? 'OFFER' : a.stage),
       );
     }
     return out ?? (throw StateError('no offer $offerId'));

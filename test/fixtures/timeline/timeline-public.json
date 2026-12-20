@@ -1,0 +1,273 @@
+{
+  "data": [
+    {
+      "id": "design-home-thread-sarah",
+      "slug": "implementing-iot-sensors-for-hvac-efficiency-best-practices-home-design",
+      "title": "Implementing IoT sensors for HVAC efficiency: Best practices?",
+      "excerpt": "We are currently looking to retrofit a 15- year-old commercial building with modern IoT sensors to better manage our HVAC load during peak hours. Has anyone successfully implemented a system that integrates smoothly…",
+      "kind": "QUESTION",
+      "status": "OPEN",
+      "moderation": "APPROVED",
+      "pinned": true,
+      "tags": [
+        "HVAC",
+        "PropTech",
+        "SmartBMS"
+      ],
+      "category": {
+        "id": "cmupai5wt00gumyzcdgbdjrrg",
+        "key": "SUSTAINABILITY_ESG",
+        "name": "ESG & Sustainability",
+        "slug": "esg-sustainability",
+        "icon": "Grass"
+      },
+      "subcategory": {
+        "id": "design-home-cat-sustainability",
+        "key": "HOME_DESIGN_SUSTAINABILITY",
+        "name": "Sustainability",
+        "slug": "home-design-sustainability",
+        "icon": null
+      },
+      "author": {
+        "id": "design-home-user-sarah",
+        "firstName": "Sarah",
+        "lastName": "Jenkins",
+        "avatarUrl": "/uploads/design-home-avatar_sarah.jpg",
+        "headline": "Senior Facilities Manager at Google",
+        "reputation": 10
+      },
+      "replyCount": 52,
+      "viewCount": 2,
+      "score": 186,
+      "likes": 186,
+      "hasAcceptedAnswer": false,
+      "lastActivityAt": "2026-11-26T03:47:31.492Z",
+      "createdAt": "2026-10-30T12:12:11.635Z",
+      "myVote": null,
+      "myReaction": null,
+      "reactions": {
+        "INSIGHTFUL": 50,
+        "LIKE": 106,
+        "CELEBRATE": 30
+      },
+      "poll": null,
+      "saved": false,
+      "achievement": null,
+      "article": null,
+      "videos": [],
+      "images": [],
+      "audience": "ANYONE",
+      "group": null,
+      "repostOf": null,
+      "repostGone": false,
+      "repostCount": 0,
+      "latestReply": {
+        "id": "design-home-reply-sarah-r10",
+        "author": {
+          "id": "design-home-user-priya",
+          "firstName": "Priya",
+          "lastName": "Nambiar",
+          "avatarUrl": null,
+          "headline": "Facilities Lead at Infosys",
+          "reputation": 10
+        },
+        "excerpt": "Great tips everyone. The PICS point is going straight into our RFP.",
+        "createdAt": "2026-10-30T14:08:11.635Z"
+      },
+      "myRepostId": null,
+      "timeline": {
+        "source": "POPULAR",
+        "actor": null,
+        "action": null,
+        "topic": null,
+        "group": null,
+        "inGroup": false,
+        "degree": null,
+        "mutualCount": 0,
+        "reaction": null,
+        "followedBy": null
+      }
+    },
+    {
+      "id": "design-home-thread-elena",
+      "slug": "site-audit-implementing-sustainable-net-zero-solutions-home-design",
+      "title": "Site Audit: Implementing Sustainable Net-Zero Solutions",
+      "excerpt": "Just wrapped up an incredible site visit. It's fascinating to see how the integration of smart climate control systems and renewable energy sources can transform an existing structure into a beacon of sustainability.",
+      "kind": "DISCUSSION",
+      "status": "OPEN",
+      "moderation": "APPROVED",
+      "pinned": true,
+      "tags": [],
+      "category": {
+        "id": "cmupai5wt00gumyzcdgbdjrrg",
+        "key": "SUSTAINABILITY_ESG",
+        "name": "ESG & Sustainability",
+        "slug": "esg-sustainability",
+        "icon": "Grass"
+      },
+      "subcategory": {
+        "id": "design-home-cat-siteAudit",
+        "key": "HOME_DESIGN_SITE_AUDIT",
+        "name": "Site Audit",
+        "slug": "home-design-site-audit",
+        "icon": null
+      },
+      "author": {
+        "id": "design-home-user-elena",
+        "firstName": "Elena",
+        "lastName": "Rostova",
+        "avatarUrl": "/uploads/design-home-avatar_elena.jpg",
+        "headline": "Civil & Sustainability Engineer",
+        "reputation": 15
+      },
+      "replyCount": 52,
+      "viewCount": 2,
+      "score": 185,
+      "likes": 185,
+      "hasAcceptedAnswer": false,
+      "lastActivityAt": "2026-12-26T14:14:11.635Z",
+      "createdAt": "2026-10-30T06:12:11.635Z",
+      "myVote": null,
+      "myReaction": null,
+      "reactions": {
+        "INSIGHTFUL": 50,
+        "CELEBRATE": 30,
+        "LIKE": 105
+      },
+      "poll": null,
+      "saved": false,
+      "achievement": null,
+      "article": null,
+      "videos": [],
+      "images": [
+        "design-home-post_green_tower.jpg"
+      ],
+      "audience": "ANYONE",
+      "group": null,
+      "repostOf": null,
+      "repostGone": false,
+      "repostCount": 0,
+      "latestReply": {
+        "id": "design-home-reply-elena-f52",
+        "author": {
+          "id": "design-home-user-elena",
+          "firstName": "Elena",
+          "lastName": "Rostova",
+          "avatarUrl": "/uploads/design-home-avatar_elena.jpg",
+          "headline": "Civil & Sustainability Engineer",
+          "reputation": 15
+        },
+        "excerpt": "That makes sense, thank you.",
+        "createdAt": "2026-10-30T12:09:11.635Z"
+      },
+      "myRepostId": null,
+      "timeline": {
+        "source": "POPULAR",
+        "actor": null,
+        "action": null,
+        "topic": null,
+        "group": null,
+        "inGroup": false,
+        "degree": null,
+        "mutualCount": 0,
+        "reaction": null,
+        "followedBy": null
+      }
+    },
+    {
+      "id": "design-home-thread-david",
+      "slug": "the-impact-of-ai-on-preliminary-site-feasibility-analysis-home-design",
+      "title": "The impact of AI on preliminary site feasibility analysis",
+      "excerpt": "I've been experimenting with several new AI tools aimed at automating preliminary site feasibility studies. While the speed is impressive, I'm finding the data heavily relies on outdated municipal records in certain…",
+      "kind": "DISCUSSION",
+      "status": "OPEN",
+      "moderation": "APPROVED",
+      "pinned": true,
+      "tags": [],
+      "category": {
+        "id": "cmupai5ws00gimyzcjc5ib3fg",
+        "key": "TECHNOLOGY_INNOVATION",
+        "name": "Technology",
+        "slug": "technology",
+        "icon": "Laptop"
+      },
+      "subcategory": {
+        "id": "design-home-cat-realEstateTech",
+        "key": "HOME_DESIGN_REAL_ESTATE_TECH",
+        "name": "Real Estate Tech",
+        "slug": "home-design-real-estate-tech",
+        "icon": null
+      },
+      "author": {
+        "id": "design-home-user-david",
+        "firstName": "David",
+        "lastName": "Chen",
+        "avatarUrl": "/uploads/design-home-avatar_david.jpg",
+        "headline": "Project Director at BuildCo",
+        "reputation": 10
+      },
+      "replyCount": 52,
+      "viewCount": 1,
+      "score": 184,
+      "likes": 184,
+      "hasAcceptedAnswer": false,
+      "lastActivityAt": "2026-12-28T14:14:11.635Z",
+      "createdAt": "2026-10-30T09:12:11.635Z",
+      "myVote": null,
+      "myReaction": null,
+      "reactions": {
+        "CELEBRATE": 30,
+        "LIKE": 104,
+        "INSIGHTFUL": 50
+      },
+      "poll": null,
+      "saved": false,
+      "achievement": null,
+      "article": null,
+      "videos": [],
+      "images": [
+        "design-home-post_control_room.jpg"
+      ],
+      "audience": "ANYONE",
+      "group": null,
+      "repostOf": null,
+      "repostGone": false,
+      "repostCount": 0,
+      "latestReply": {
+        "id": "design-home-reply-david-f52",
+        "author": {
+          "id": "design-home-user-david",
+          "firstName": "David",
+          "lastName": "Chen",
+          "avatarUrl": "/uploads/design-home-avatar_david.jpg",
+          "headline": "Project Director at BuildCo",
+          "reputation": 10
+        },
+        "excerpt": "That makes sense, thank you.",
+        "createdAt": "2026-10-30T13:39:11.635Z"
+      },
+      "myRepostId": null,
+      "timeline": {
+        "source": "POPULAR",
+        "actor": null,
+        "action": null,
+        "topic": null,
+        "group": null,
+        "inGroup": false,
+        "degree": null,
+        "mutualCount": 0,
+        "reaction": null,
+        "followedBy": null
+      }
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "limit": 3,
+    "total": 29,
+    "totalPages": 10,
+    "hasNext": true,
+    "hasPrev": false
+  },
+  "asOf": "2026-12-01T07:29:51.172Z"
+}

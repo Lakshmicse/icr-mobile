@@ -1,0 +1,33 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/network/summary",
+    "viewer": "guest",
+    "viewerId": "cmuwohhza000nmyasab0ncr2o",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:25Z",
+    "ms": 82,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "115",
+      "X-RateLimit-Reset": "9",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"9f-d7DM+NyUJtuRN439Xnx0phlvqHY\""
+    },
+    "state": "Gita, the newcomer: no connections and no invitations either way; follows one member (Bharat Buyer)",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": {
+    "connections": 0,
+    "invitationsReceived": 0,
+    "invitationsSent": 0,
+    "following": 1,
+    "followers": 0,
+    "invitationsLeft": 100,
+    "groups": 0,
+    "chapters": 2,
+    "councils": 9,
+    "events": 2
+  }
+}

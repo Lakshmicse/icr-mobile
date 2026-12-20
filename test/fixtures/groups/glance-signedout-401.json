@@ -1,0 +1,16 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/glance",
+    "viewer": "anon",
+    "status": 401,
+    "capturedAt": "2026-12-03T05:17:22.696Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "statusCode": 401,
+    "message": "Unauthorized",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/glance",
+    "timestamp": "2026-12-03T05:17:22.684Z"
+  }
+}

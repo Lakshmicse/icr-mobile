@@ -1,0 +1,86 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/forum/groups/mine",
+    "viewer": "buyer@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:18:31.243Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": [
+    {
+      "kind": "CHAPTER",
+      "id": "cmvkdmj9a0001myzo02ls99ek",
+      "name": "ICR Chennai Chapter",
+      "slug": "chennai"
+    },
+    {
+      "kind": "CHAPTER",
+      "id": "cmvkdmj9o0005myzoiegu643t",
+      "name": "ICR Delhi NCR Chapter",
+      "slug": "delhi-ncr"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "cmvkdmja7000amyzo0l1v5o5s",
+      "name": "Corporate & Commercial Real Estate Council",
+      "slug": "corporate-commercial-real-estate"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "cmvkdmjau000hmyzofuxoo2tn",
+      "name": "Logistics, Warehousing & Supply Chain Council",
+      "slug": "logistics-warehousing-supply-chain"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "cmvkdmjbc000pmyzo1klnqsdz",
+      "name": "Government & Public Infrastructure Council",
+      "slug": "government-public-infrastructure"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "cmvkdmjbw000ymyzop8e5v2c3",
+      "name": "Health, Safety & Wellbeing Council",
+      "slug": "health-safety-wellbeing"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "cmvkdmjcd0016myzotr9ffafk",
+      "name": "Co-working & Flexible Workspace Council",
+      "slug": "coworking-flexible-workspace"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "design-council-sust",
+      "name": "Sustainability, ESG & Net-Zero Council",
+      "slug": "sustainability-esg-net-zero-design"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "design-council-smart",
+      "name": "Smart Buildings, BMS & PropTech Council",
+      "slug": "smart-buildings-bms-proptech-design"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "design-council-construction",
+      "name": "Construction, Projects & MEP Council",
+      "slug": "construction-projects-mep-design"
+    },
+    {
+      "kind": "GROUP",
+      "id": "cmwswohec0001myt0j0l1o8nn",
+      "name": "Facility Heads Bengaluru",
+      "slug": "facility-heads-check-mwswohea",
+      "private": true
+    },
+    {
+      "kind": "GROUP",
+      "id": "cmwuf3m0m004smygkpjcy1pc5",
+      "name": "Pune Site Heads (preview)",
+      "slug": "pune-site-heads-preview-49f38b",
+      "private": false
+    }
+  ]
+}

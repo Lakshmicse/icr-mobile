@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:dio/dio.dart' show DioMediaType, FormData, MultipartFile, Options;
 
 import '../../core/api/api_client.dart';
@@ -176,10 +174,10 @@ class ApiForumRepository implements ForumRepository {
       card: card.copyWith(
         body: ForumJson.plainText(html),
         mentions: mentionsInHtml(html),
-        images: [for (final url in photos.take(2)) FeedPicture.network(url)],
+        images: [for (final url in photos) FeedPicture.network(url)],
         videos: videos,
         imageCaption: photos.length == 1 && attachment != null ? ForumJson.caption(attachment.fileName) : null,
-        morePhotos: math.max(0, photos.length - 2),
+        morePhotos: 0,
         detailLoaded: true,
       ),
       bodyHtml: html,
@@ -323,11 +321,10 @@ class ApiForumRepository implements ForumRepository {
       if (d.categoryKey != null) ...{'topicCategory': d.categoryKey, 'topicSubcategory': d.subcategoryKey},
       'title': d.title.trim(),
       if (creating || html.isNotEmpty) 'bodyHtml': html,
-      'kind': switch (d.kind) {
-        ThreadKind.question => 'QUESTION',
-        ThreadKind.announcement => 'ANNOUNCEMENT',
-        ThreadKind.discussion => 'DISCUSSION',
-      },
+      // An edit keeps the thread's kind: a timeline post stays a POST (the API refuses to turn one into anything else).
+      // A celebration is never named: the form takes only the kinds a member writes (no CELEBRATION, a 400), and the
+      // API keeps a celebration one whatever is sent.
+      if (d.kind != ThreadKind.celebration) 'kind': threadKindToApi(d.kind),
       'tags': d.tags,
       // The post's photos, in order (the forum's `imageIds`); absent, an edit leaves them as they are.
       'imageIds': ?d.imageIds,

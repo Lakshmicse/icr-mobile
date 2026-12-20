@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/util/links.dart';
+import '../mentorship_my/hub/settings_time_zone.dart' show isTimeZone, timeZones;
 import '../mentorship_my/mentoring_format.dart';
 import '../mentorship_my/mentoring_models.dart';
 import '../mentorship_my/widgets/forms.dart';
@@ -35,6 +36,37 @@ String? hoursProblem(List<WeeklyBlock> blocks) {
   return null;
 }
 
+/// The week as it reads on a phone, Monday first; the API's 0 is Sunday.
+const weekOrder = [1, 2, 3, 4, 5, 6, 0];
+
+/// Windows in the week's order: by day, then by start.
+int compareBlocks(WeeklyBlock a, WeeklyBlock b) {
+  final d = a.weekday.compareTo(b.weekday);
+  return d != 0 ? d : a.startMin.compareTo(b.startMin);
+}
+
+/// Whether two weeks hold the same windows, in any order.
+bool sameWeek(List<WeeklyBlock> a, List<WeeklyBlock> b) {
+  if (a.length != b.length) return false;
+  final x = [...a]..sort(compareBlocks);
+  final y = [...b]..sort(compareBlocks);
+  for (var i = 0; i < x.length; i++) {
+    if (x[i] != y[i]) return false;
+  }
+  return true;
+}
+
+/// "Add Hours" (the website's words for the button that opens it): the sheet that adds one window on one or several
+/// days, checked against [existing]. The windows to add, or null when the member closed it.
+Future<List<WeeklyBlock>?> showAddWindowSheet(BuildContext context, List<WeeklyBlock> existing) =>
+    showModalBottomSheet<List<WeeklyBlock>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (_) => AddWindowForm(existing: existing),
+    );
+
 /// The weekly hours the mentor takes calls in. Edit a day, then save: the API replaces them all at once.
 class DeskHoursTab extends StatefulWidget {
   const DeskHoursTab({super.key, required this.controller});
@@ -50,39 +82,17 @@ class _DeskHoursTabState extends State<DeskHoursTab> {
   bool _busy = false;
   String? _problem;
 
-  /// Monday first, as the week reads on a phone; the API's 0 is Sunday.
-  static const _order = [1, 2, 3, 4, 5, 6, 0];
-
   List<WeeklyBlock> get _saved => widget.controller.settings.data?.blocks ?? const [];
 
   List<WeeklyBlock> get _working => _blocks ?? _saved;
 
-  bool get _dirty {
-    final a = [..._working]..sort(_by);
-    final b = [..._saved]..sort(_by);
-    if (a.length != b.length) return true;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return true;
-    }
-    return false;
-  }
-
-  static int _by(WeeklyBlock a, WeeklyBlock b) {
-    final d = a.weekday.compareTo(b.weekday);
-    return d != 0 ? d : a.startMin.compareTo(b.startMin);
-  }
+  bool get _dirty => !sameWeek(_working, _saved);
 
   Future<void> _addWindows() async {
-    final result = await showModalBottomSheet<List<WeeklyBlock>>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: Colors.white,
-      builder: (_) => _WindowForm(existing: _working),
-    );
+    final result = await showAddWindowSheet(context, _working);
     if (result == null || result.isEmpty || !mounted) return;
     setState(() {
-      _blocks = [..._working, ...result]..sort(_by);
+      _blocks = [..._working, ...result]..sort(compareBlocks);
       _problem = null;
     });
   }
@@ -127,13 +137,13 @@ class _DeskHoursTabState extends State<DeskHoursTab> {
               'Your phone may be in another time zone. The times here are shown as you set them.',
         ),
         const SizedBox(height: 4),
-        for (final day in _order)
-          _DayRow(
+        for (final day in weekOrder)
+          HoursDayRow(
             day: day,
             blocks: [
               for (final b in blocks)
                 if (b.weekday == day) b,
-            ]..sort(_by),
+            ]..sort(compareBlocks),
             onRemove: (b) => setState(() {
               _blocks = [
                 for (final x in blocks)
@@ -160,7 +170,7 @@ class _DeskHoursTabState extends State<DeskHoursTab> {
           children: [
             QuietButton(
               key: const ValueKey('add-window'),
-              label: 'Add a Window',
+              label: 'Add Hours',
               icon: LucideIcons.plus,
               onPressed: _addWindows,
             ),
@@ -173,18 +183,20 @@ class _DeskHoursTabState extends State<DeskHoursTab> {
     return LoadedList(
       loading: loading,
       error: failed,
-      errorTitle: 'Unable to Load Your Hours',
+      errorTitle: 'Unable to Load My Hours',
       onRefresh: () async {
         setState(() => _blocks = null);
-        await c.refreshTab(DeskTab.hours);
+        await c.refreshTab(DeskTab.availability);
       },
       children: loading || failed != null ? const [] : children,
     );
   }
 }
 
-class _DayRow extends StatelessWidget {
-  const _DayRow({required this.day, required this.blocks, required this.onRemove});
+/// One day of the week: its name, then its windows as chips the member removes, or "Not available"; a hairline under
+/// it. The Mentor Dashboard's Availability and My Mentoring's Settings both draw the week with it.
+class HoursDayRow extends StatelessWidget {
+  const HoursDayRow({super.key, required this.day, required this.blocks, required this.onRemove});
 
   final int day;
   final List<WeeklyBlock> blocks;
@@ -229,17 +241,17 @@ class _DayRow extends StatelessWidget {
   }
 }
 
-/// Adds one window, on one or several days.
-class _WindowForm extends StatefulWidget {
-  const _WindowForm({required this.existing});
+/// Adds one window, on one or several days ([showAddWindowSheet]).
+class AddWindowForm extends StatefulWidget {
+  const AddWindowForm({super.key, required this.existing});
 
   final List<WeeklyBlock> existing;
 
   @override
-  State<_WindowForm> createState() => _WindowFormState();
+  State<AddWindowForm> createState() => _AddWindowFormState();
 }
 
-class _WindowFormState extends State<_WindowForm> {
+class _AddWindowFormState extends State<AddWindowForm> {
   final _days = <int>{};
   int _start = 18 * 60;
   int _end = 20 * 60;
@@ -279,7 +291,7 @@ class _WindowFormState extends State<_WindowForm> {
   @override
   Widget build(BuildContext context) {
     return MentoringForm(
-      title: 'Add a Window',
+      title: 'Add Hours',
       subtitle: 'The hours you take calls, on the days you select.',
       submitLabel: 'Add Window',
       problem: _problem,
@@ -291,7 +303,7 @@ class _WindowFormState extends State<_WindowForm> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (final d in _DeskHoursTabState._order)
+              for (final d in weekOrder)
                 FilterChip(
                   key: ValueKey('pick-day-$d'),
                   label: Text(weekdayNames[d].substring(0, 3)),
@@ -336,6 +348,20 @@ class _WindowFormState extends State<_WindowForm> {
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
+
+/// Why a time zone would be refused, or null when fine: blank, or a name the API cannot read as a zone. The API turns
+/// the weekly hours into bookable times with that zone and fails on a name it does not know, so a mentor saved with
+/// one could not be booked by anyone. The names it reads are [timeZones] and their old spellings ([isTimeZone]).
+String? timezoneProblem(String raw) {
+  final t = raw.trim();
+  if (t.isEmpty) return 'Enter your time zone, for example Asia/Kolkata.';
+  return isTimeZone(t) ? null : 'Choose a time zone from the list, for example Asia/Kolkata.';
+}
+
+/// Why the note on the mentor's availability would be refused (longer than the API keeps), or null when fine.
+String? availabilityNoteProblem(String raw) => raw.trim().length > maxAvailabilityNote
+    ? 'Keep the note on your availability under $maxAvailabilityNote characters.'
+    : null;
 
 /// Plain text to the `<p>` paragraphs the API keeps (a blank line or a line break starts a paragraph).
 String bioToHtml(String text) {
@@ -406,8 +432,9 @@ class _DeskSettingsTabState extends State<DeskSettingsTab> {
       setState(() => _problem = 'Select at least one meeting mode.');
       return;
     }
-    if (_timezone.text.trim().isEmpty || _timezone.text.trim().length > maxTimezone) {
-      setState(() => _problem = 'Enter your time zone, for example Asia/Kolkata.');
+    final zone = timezoneProblem(_timezone.text);
+    if (zone != null) {
+      setState(() => _problem = zone);
       return;
     }
     final bad = linkProblem(_link.text);
@@ -415,8 +442,9 @@ class _DeskSettingsTabState extends State<DeskSettingsTab> {
       setState(() => _problem = bad);
       return;
     }
-    if (_note.text.trim().length > maxAvailabilityNote) {
-      setState(() => _problem = 'Keep the note on your availability under $maxAvailabilityNote characters.');
+    final note = availabilityNoteProblem(_note.text);
+    if (note != null) {
+      setState(() => _problem = note);
       return;
     }
     if (bioToHtml(_bio.text).length > maxBio) {
@@ -481,7 +509,7 @@ class _DeskSettingsTabState extends State<DeskSettingsTab> {
           ),
         ),
         FieldBlock(
-          label: 'Your Time Zone',
+          label: 'My Time Zone',
           help: 'Your weekly hours use this time zone.',
           child: TextField(
             key: const ValueKey('timezone'),
@@ -492,7 +520,7 @@ class _DeskSettingsTabState extends State<DeskSettingsTab> {
           ),
         ),
         FieldBlock(
-          label: 'Your Standing Meeting Link',
+          label: 'My Standing Meeting Link',
           help: 'Used for sessions that have no link of their own. Leave it empty to clear it.',
           child: TextField(
             key: const ValueKey('standing-link'),
@@ -537,7 +565,7 @@ class _DeskSettingsTabState extends State<DeskSettingsTab> {
     return LoadedList(
       loading: loading,
       error: failed,
-      errorTitle: 'Unable to Load Your Settings',
+      errorTitle: 'Unable to Load My Settings',
       onRefresh: () async {
         _loadedFor = null;
         await c.refreshTab(DeskTab.settings);

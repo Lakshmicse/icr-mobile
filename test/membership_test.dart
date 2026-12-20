@@ -10,6 +10,7 @@ import 'package:icr_mobile/core/api/api_error.dart';
 import 'package:icr_mobile/core/auth/token_store.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/core/widgets/buttons.dart';
+import 'package:icr_mobile/core/widgets/chips.dart';
 import 'package:icr_mobile/features/contact/contact_screen.dart';
 import 'package:icr_mobile/features/membership/api_membership_repository.dart';
 import 'package:icr_mobile/features/membership/demo_membership_repository.dart';
@@ -238,6 +239,54 @@ ApiMembershipRepository _apiRepository(_MembershipApi api) {
   final client = ApiClient(tokens: _NoTokens(), baseUrl: 'http://api.test/api/v1');
   client.dio.httpClientAdapter = api;
   return ApiMembershipRepository(api: client);
+}
+
+/// What the contact form reads and sends, for a plan's Contact Us: the signed-in member (`GET /auth/me`), the
+/// bell, and every message posted (`POST /contact`).
+class _ContactApi implements HttpClientAdapter {
+  final posted = <Map<String, dynamic>>[];
+
+  static final _json = {
+    Headers.contentTypeHeader: [Headers.jsonContentType],
+  };
+
+  ApiClient client() {
+    final client = ApiClient(tokens: _NoTokens(), baseUrl: 'http://api.test/api/v1');
+    client.dio.httpClientAdapter = this;
+    return client;
+  }
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    switch ('${options.method} ${options.path}') {
+      case 'GET /auth/me':
+        return ResponseBody.fromString(
+          jsonEncode({
+            'id': 'u1',
+            'email': 'buyer@icr.dev',
+            'firstName': 'Bharat',
+            'lastName': 'Buyer',
+            'role': 'PROFESSIONAL',
+            'phone': '+919879879898',
+          }),
+          200,
+          headers: _json,
+        );
+      case 'GET /notifications/unread-count':
+        return ResponseBody.fromString('{"unread":0}', 200, headers: _json);
+      case 'POST /contact':
+        posted.add((options.data as Map).cast<String, dynamic>());
+        return ResponseBody.fromString('{"id":"lead-1"}', 201, headers: _json);
+    }
+    return ResponseBody.fromString('{"message":"Not found"}', 404, headers: _json);
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 /// Records what the app hands to the browser.
@@ -529,6 +578,7 @@ void main() {
       WidgetTester tester, {
       _Plans? repo,
       MembershipAudience audience = MembershipAudience.seeker,
+      ApiClient? api,
     }) async {
       tester.view.physicalSize = const Size(780, 4000);
       tester.view.devicePixelRatio = 2;
@@ -537,7 +587,7 @@ void main() {
       // The API client sits above the app, so a pushed route (the contact form) finds it.
       await tester.pumpWidget(
         Provider<ApiClient>.value(
-          value: ApiClient(tokens: _NoTokens(), baseUrl: 'http://api.test/api/v1'),
+          value: api ?? ApiClient(tokens: _NoTokens(), baseUrl: 'http://api.test/api/v1'),
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
             theme: buildAppTheme(),
@@ -689,12 +739,33 @@ void main() {
       expect(find.text('Free'), findsWidgets);
     });
 
-    testWidgets('Talk to us opens the contact form, set to membership and naming the plan', (tester) async {
-      await pump(tester);
+    testWidgets('Contact Us opens the contact form naming the plan, on Something Else, and it sends topic OTHER', (
+      tester,
+    ) async {
+      // B6: the app sent MEMBERSHIP, which the API has refused since 9 Nov 2026. The website's "Talk to us"
+      // (`/contact?topic=MEMBERSHIP&plan=`) lands on OTHER (`contactTopicFor`).
+      final contact = _ContactApi();
+      await pump(tester, api: contact.client());
       await tester.tap(find.byKey(const ValueKey('plan-choose-enterprise')));
       await tester.pumpAndSettle();
       expect(find.byType(ContactScreen), findsOneWidget);
       expect(find.textContaining('Professional Enterprise plan'), findsWidgets);
+      final selected = [
+        for (final chip in tester.widgetList<IcrChip>(
+          find.descendant(of: find.byType(ContactScreen), matching: find.byType(IcrChip)),
+        ))
+          if (chip.tone == ChipTone.primary) chip.label,
+      ];
+      expect(selected, ['Something Else']);
+
+      await tester.ensureVisible(find.byKey(const ValueKey('contact-send')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('contact-send')));
+      await tester.pumpAndSettle();
+      expect(contact.posted, hasLength(1));
+      expect(contact.posted.single['topic'], 'OTHER');
+      expect(contact.posted.single['message'], 'Professional Enterprise plan');
+      expect(find.byKey(const ValueKey('contact-sent')), findsOneWidget);
     });
 
     testWidgets('a failed read says why and Try again reads again; the sample content draws without overflow', (

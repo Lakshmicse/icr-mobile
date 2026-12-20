@@ -216,9 +216,11 @@ Future<void> _topic(WidgetTester tester, ContactTopic t) async {
   await tester.pump();
 }
 
+/// Settles before the tap: a field just typed in may still be scrolling its caret into view, and a list that is
+/// moving takes no taps. When Send is already in view, `_see` does not scroll, so nothing stops that animation.
 Future<void> _tapSend(WidgetTester tester) async {
   await _see(tester, _key('contact-send'));
-  await tester.pump();
+  await tester.pumpAndSettle();
   await tester.tap(_key('contact-send'));
   await tester.pump();
 }
@@ -354,9 +356,13 @@ void main() {
       expect(
         ContactRules.phone(''),
         'Enter your mobile number.',
-        reason: 'the form requires a phone (owner, 12 Nov 2026); the API still takes it as optional',
+        reason: 'the form requires a phone (owner, 12 Nov 2026), as the API has since 9 Nov 2026',
       );
-      expect(ContactRules.phone('not a number but short'), isNull, reason: 'the DTO checks the length, not the shape');
+      expect(
+        ContactRules.phone('not a number but short'),
+        isNull,
+        reason: 'the form checks only the length; the API\'s @IsPhone checks the shape, and its sentence is shown',
+      );
       expect(ContactRules.phone('1' * 30), isNull);
       expect(ContactRules.phone('1' * 31), 'Use 30 characters or fewer for the mobile number.');
 
@@ -372,22 +378,62 @@ void main() {
       expect(ContactLimits.message, 4000);
     });
 
-    test('the topics are the website\'s seven, in its order, with its words', () {
+    test('the topics are the website\'s ten, in its order, with the modules\' names', () {
       expect(
         [for (final t in ContactTopic.values) (t.api, t.label)],
         [
-          ('MEMBERSHIP', 'Membership & Chapters'),
-          ('VENDOR', 'Becoming a Supplier'),
-          ('VOLUNTEER', 'Volunteering with ICR'),
-          ('PARTNERSHIP', 'Partnerships & Sponsorship'),
-          ('PRESS', 'Press & Media'),
-          ('SUPPORT', 'Product Support'),
+          ('MENTORSHIP', 'Mentorship'),
+          ('JOBS', 'Jobs'),
+          ('SUPPLIER_MART', 'Market Place'),
+          ('FORUM', 'Discussion Forum'),
+          ('LIBRARY', 'Digital Library'),
+          ('LEARNING', 'Learning'),
+          ('CHAPTERS_COUNCILS', 'Chapters & Councils'),
+          ('EVENTS', 'Events'),
+          ('GET_INVOLVED', 'Get Involved'),
           ('OTHER', 'Something Else'),
         ],
       );
-      expect(ContactTopic.fromApi('PRESS'), ContactTopic.press);
-      expect(ContactTopic.fromApi('CERTIFICATION'), isNull, reason: 'a topic the API would refuse');
+      expect(ContactTopic.fromApi('PRESS'), isNull, reason: 'a topic from before 9 Nov 2026, which the API refuses');
+      for (final old in ['MEMBERSHIP', 'VENDOR', 'VOLUNTEER', 'PARTNERSHIP', 'SUPPORT', 'CERTIFICATION']) {
+        expect(ContactTopic.fromApi(old), isNull, reason: old);
+      }
+      expect(ContactTopic.fromApi('GET_INVOLVED'), ContactTopic.getInvolved);
+      expect(ContactTopic.fromApi('SUPPLIER_MART'), ContactTopic.marketPlace);
       expect(ContactTopic.fromApi(null), isNull);
+    });
+
+    test('every topic the app sends is one the API accepts, and the app offers every one of them', () {
+      // `CreateContactDto.topic` is `@IsIn(CONTACT_TOPICS)`: the nine `IcrModule` keys, then OTHER (the portal's
+      // packages/shared/src/contact.ts since 9 Nov 2026; the same list in dev's /api/docs-json on 11 Dec 2026).
+      const accepted = [
+        'MENTORSHIP',
+        'JOBS',
+        'SUPPLIER_MART',
+        'FORUM',
+        'LIBRARY',
+        'LEARNING',
+        'CHAPTERS_COUNCILS',
+        'EVENTS',
+        'GET_INVOLVED',
+        'OTHER',
+      ];
+      expect(
+        [
+          for (final t in ContactTopic.values)
+            if (!accepted.contains(t.api)) t.api,
+        ],
+        isEmpty,
+        reason: 'the API answers these with a 400, and each refused try counts against its 5 a minute',
+      );
+      expect(
+        [
+          for (final key in accepted)
+            if (ContactTopic.fromApi(key) == null) key,
+        ],
+        isEmpty,
+        reason: 'topics the website offers and the app does not',
+      );
     });
 
     test('the body is the DTO\'s fields and nothing else: no empty phone, never the honeypot', () {
@@ -395,14 +441,14 @@ void main() {
         name: 'Sam Rao',
         email: 'sam@acme.com',
         phone: '+91 98765 43210',
-        topic: ContactTopic.support,
+        topic: ContactTopic.other,
         message: 'Hello',
       );
       expect(withPhone.toJson(), {
         'name': 'Sam Rao',
         'email': 'sam@acme.com',
         'phone': '+91 98765 43210',
-        'topic': 'SUPPORT',
+        'topic': 'OTHER',
         'message': 'Hello',
       });
       const noPhone = ContactMessage(
@@ -416,19 +462,26 @@ void main() {
       expect(noPhone.toJson().containsKey('website'), isFalse);
     });
 
-    test('a subject picks the topic the way a person would', () {
-      expect(ContactTopic.guess(null), ContactTopic.membership, reason: 'the website\'s default');
-      expect(ContactTopic.guess('  '), ContactTopic.membership);
-      expect(ContactTopic.guess('Host or propose an event'), ContactTopic.partnership);
-      expect(ContactTopic.guess('Sponsor the summit'), ContactTopic.partnership);
-      expect(ContactTopic.guess('Volunteer for a committee'), ContactTopic.volunteer);
-      expect(ContactTopic.guess('I\'d like to talk about the Supplier Enterprise plan.'), ContactTopic.membership);
-      expect(ContactTopic.guess('Join a chapter'), ContactTopic.membership);
-      expect(ContactTopic.guess('Become a supplier'), ContactTopic.vendor);
-      expect(ContactTopic.guess('Press enquiry'), ContactTopic.press);
-      expect(ContactTopic.guess('I cannot log in'), ContactTopic.support);
-      expect(ContactTopic.guess('Express delivery'), ContactTopic.other, reason: '"express" is not "press"');
-      expect(ContactTopic.guess('Date and location request: Facility Management (FM101)'), ContactTopic.other);
+    test('a subject picks the topic the website files it under (LEGACY_CONTACT_TOPICS)', () {
+      // What is sent: the API key of the topic picked.
+      String guess(String? subject) => ContactTopic.guess(subject).api;
+      expect(guess(null), 'OTHER', reason: 'the website\'s select starts empty; the app starts on Something Else');
+      expect(guess('  '), 'OTHER');
+      expect(
+        guess('Partner Institution Enterprise / University plan'),
+        'OTHER',
+        reason: 'B6: a plan\'s Contact Us; the website files its "Talk to us" (MEMBERSHIP) under OTHER',
+      );
+      expect(guess('I\'d like to talk about the Supplier Enterprise plan.'), 'OTHER', reason: 'the plan, not selling');
+      expect(guess('Host or propose an event'), 'OTHER', reason: 'PARTNERSHIP is filed under OTHER');
+      expect(guess('Sponsor the summit'), 'OTHER');
+      expect(guess('Volunteer for a committee'), 'GET_INVOLVED', reason: 'VOLUNTEER is filed under GET_INVOLVED');
+      expect(guess('Join a chapter'), 'CHAPTERS_COUNCILS');
+      expect(guess('Become a supplier'), 'SUPPLIER_MART', reason: 'VENDOR is filed under SUPPLIER_MART');
+      expect(guess('Press enquiry'), 'OTHER', reason: 'PRESS is filed under OTHER');
+      expect(guess('I cannot log in'), 'OTHER', reason: 'SUPPORT is filed under OTHER');
+      expect(guess('Express delivery'), 'OTHER', reason: 'nothing in it names a topic');
+      expect(guess('Date and location request: Facility Management (FM101)'), 'OTHER');
     });
   });
 
@@ -466,12 +519,12 @@ void main() {
       );
       final id = await ApiContactRepository(
         api: h.client,
-      ).send(const ContactMessage(name: 'Sam', email: 'sam@acme.com', topic: ContactTopic.vendor, message: 'Hi'));
+      ).send(const ContactMessage(name: 'Sam', email: 'sam@acme.com', topic: ContactTopic.marketPlace, message: 'Hi'));
       expect(id, 'lead-9');
       expect(h.api.lastBody('POST /contact'), {
         'name': 'Sam',
         'email': 'sam@acme.com',
-        'topic': 'VENDOR',
+        'topic': 'SUPPLIER_MART',
         'message': 'Hi',
       });
     });
@@ -481,7 +534,7 @@ void main() {
       await expectLater(
         ApiContactRepository(
           api: h.client,
-        ).send(const ContactMessage(name: 'Sam', email: 'x', topic: ContactTopic.vendor, message: 'Hi')),
+        ).send(const ContactMessage(name: 'Sam', email: 'x', topic: ContactTopic.marketPlace, message: 'Hi')),
         throwsA(
           isA<ApiError>()
               .having((e) => e.statusCode, 'status', 400)
@@ -527,7 +580,7 @@ void main() {
       await _type(tester, 'name', '  Sam Rao  ');
       await _type(tester, 'email', '  sam@acme.com ');
       await _type(tester, 'phone', '  +91 98765 43210 ');
-      await _topic(tester, ContactTopic.support);
+      await _topic(tester, ContactTopic.other);
       await _type(tester, 'message', '  Hello team \n');
       await _tapSend(tester);
       await tester.pumpAndSettle();
@@ -537,18 +590,18 @@ void main() {
         'name': 'Sam Rao',
         'email': 'sam@acme.com',
         'phone': '+91 98765 43210',
-        'topic': 'SUPPORT',
+        'topic': 'OTHER',
         'message': 'Hello team',
       });
       expect(h.api.lastBody('POST /contact')!.containsKey('website'), isFalse);
     });
 
-    testWidgets('refuses a send with no phone (owner, 12 Nov 2026), and the topic starts on Membership', (
+    testWidgets('refuses a send with no phone (owner, 12 Nov 2026), and the topic starts on Something Else', (
       tester,
     ) async {
       final h = _harness(signedIn: false);
       await _pump(tester, h);
-      expect(_tone(tester, ContactTopic.membership), ChipTone.primary);
+      expect(_tone(tester, ContactTopic.other), ChipTone.primary);
 
       await _fill(tester, phone: '');
       await _tapSend(tester);
@@ -563,7 +616,7 @@ void main() {
         'name': 'Sam Rao',
         'email': 'sam@acme.com',
         'phone': '+91 98765 43210',
-        'topic': 'MEMBERSHIP',
+        'topic': 'OTHER',
         'message': 'We would like to know more about chapter membership.',
       });
     });
@@ -599,7 +652,7 @@ void main() {
         'name': 'B. Buyer',
         'email': 'buyer@icr.dev',
         'phone': '+91 99999 00000',
-        'topic': 'MEMBERSHIP',
+        'topic': 'OTHER',
         'message': 'A question',
       });
     });
@@ -703,24 +756,24 @@ void main() {
   // -------------------------------------------------------------------------
   group('a subject handed in by another screen', () {
     testWidgets('opens the message, picks the topic and puts the cursor after it', (tester) async {
-      final h = _harness(signedIn: false, subject: 'Host or propose an event');
+      final h = _harness(signedIn: false, subject: 'Become a supplier');
       await _pump(tester, h);
 
-      expect(_text(tester, 'message'), 'Host or propose an event\n\n');
-      expect(h.controller.message.selection, const TextSelection.collapsed(offset: 26));
-      expect(_tone(tester, ContactTopic.partnership), ChipTone.primary);
-      expect(_tone(tester, ContactTopic.membership), ChipTone.outlined);
+      expect(_text(tester, 'message'), 'Become a supplier\n\n');
+      expect(h.controller.message.selection, const TextSelection.collapsed(offset: 19));
+      expect(_tone(tester, ContactTopic.marketPlace), ChipTone.primary);
+      expect(_tone(tester, ContactTopic.other), ChipTone.outlined);
     });
 
     testWidgets('a topic named outright wins over the guess; the person can still change it', (tester) async {
-      final h = _harness(signedIn: false, subject: 'Host or propose an event', topic: ContactTopic.press);
+      final h = _harness(signedIn: false, subject: 'Host or propose an event', topic: ContactTopic.events);
       await _pump(tester, h);
-      expect(_tone(tester, ContactTopic.press), ChipTone.primary);
-      expect(_tone(tester, ContactTopic.partnership), ChipTone.outlined);
+      expect(_tone(tester, ContactTopic.events), ChipTone.primary);
+      expect(_tone(tester, ContactTopic.other), ChipTone.outlined, reason: 'what the subject alone would pick');
 
-      await _topic(tester, ContactTopic.vendor);
-      expect(_tone(tester, ContactTopic.vendor), ChipTone.primary);
-      expect(_tone(tester, ContactTopic.press), ChipTone.outlined);
+      await _topic(tester, ContactTopic.marketPlace);
+      expect(_tone(tester, ContactTopic.marketPlace), ChipTone.primary);
+      expect(_tone(tester, ContactTopic.events), ChipTone.outlined);
     });
 
     testWidgets('the screen hands its own subject to a controller built without one, once', (tester) async {
@@ -728,15 +781,19 @@ void main() {
       await _pump(tester, h, subject: 'Volunteer for a committee');
 
       expect(_text(tester, 'message'), 'Volunteer for a committee\n\n');
-      expect(_tone(tester, ContactTopic.volunteer), ChipTone.primary);
+      expect(_tone(tester, ContactTopic.getInvolved), ChipTone.primary);
     });
 
     testWidgets('never writes over a message the person has begun', (tester) async {
       final h = _harness(signedIn: false);
       h.controller.message.text = 'Already typing';
-      h.controller.applySubject('Host or propose an event');
+      h.controller.applySubject('Become a supplier');
       expect(h.controller.message.text, 'Already typing');
-      expect(h.controller.topic, ContactTopic.membership);
+      expect(
+        h.controller.topic,
+        ContactTopic.other,
+        reason: 'the subject was not applied, so the topic is not guessed',
+      );
       await _pump(tester, h);
       expect(_text(tester, 'message'), 'Already typing');
     });
@@ -752,24 +809,25 @@ void main() {
       await tester.pumpAndSettle();
 
       final body = h.api.lastBody('POST /contact')!;
-      expect(body['topic'], 'PARTNERSHIP');
+      expect(body['topic'], 'OTHER');
       expect(body['message'], 'Host or propose an event\n\nA summit in Pune in March.');
     });
   });
 
   // -------------------------------------------------------------------------
   group('the topic chips', () {
-    testWidgets('show all seven in the website\'s words, one selected at a time', (tester) async {
+    testWidgets('show all ten in the website\'s words, one selected at a time', (tester) async {
       final h = _harness(signedIn: false);
       await _pump(tester, h);
 
+      expect(ContactTopic.values, hasLength(10));
       for (final t in ContactTopic.values) {
         expect(find.text(t.label), findsOneWidget);
       }
-      expect(ContactTopic.values.where((t) => _tone(tester, t) == ChipTone.primary), [ContactTopic.membership]);
+      expect(ContactTopic.values.where((t) => _tone(tester, t) == ChipTone.primary), [ContactTopic.other]);
 
-      await _topic(tester, ContactTopic.press);
-      expect(ContactTopic.values.where((t) => _tone(tester, t) == ChipTone.primary), [ContactTopic.press]);
+      await _topic(tester, ContactTopic.events);
+      expect(ContactTopic.values.where((t) => _tone(tester, t) == ChipTone.primary), [ContactTopic.events]);
     });
 
     for (final t in ContactTopic.values) {
@@ -891,7 +949,7 @@ void main() {
       await _pump(tester, h);
       await _fill(tester);
       await _type(tester, 'phone', '+91 98765 43210');
-      await _topic(tester, ContactTopic.vendor);
+      await _topic(tester, ContactTopic.marketPlace);
       await _tapSend(tester);
       await tester.pumpAndSettle();
 
@@ -900,15 +958,20 @@ void main() {
       expect(_text(tester, 'email'), 'sam@acme.com');
       expect(_text(tester, 'phone'), '+91 98765 43210');
       expect(_text(tester, 'message'), 'We would like to know more about chapter membership.');
-      expect(_tone(tester, ContactTopic.vendor), ChipTone.primary);
+      expect(_tone(tester, ContactTopic.marketPlace), ChipTone.primary);
       expect(_key('contact-sent'), findsNothing);
       // The button is usable again.
       expect(find.text('Send'), findsOneWidget);
       expect(h.controller.sending, isFalse);
     });
 
-    testWidgets('a 429 says to wait a minute and that the message is kept; typing again clears it', (tester) async {
-      final h = _harness(signedIn: false, routes: {'POST /contact': (_) => _throttled});
+    testWidgets('a 429 reads as the website\'s "could not send", with a minute\'s wait and everything kept', (
+      tester,
+    ) async {
+      // B6: the limit is 5 tries a minute per network address, refused tries included, so the sentence never says
+      // the person sent too many.
+      var answers = 0;
+      final h = _harness(signedIn: false, routes: {'POST /contact': (_) => ++answers == 1 ? _throttled : _badRequest});
       await _pump(tester, h);
       await _fill(tester);
       await _tapSend(tester);
@@ -916,12 +979,21 @@ void main() {
 
       expect(
         _error(tester),
-        'You have sent several messages in a short time. Wait a minute, then send again. Your message is kept.',
+        'Could not send your message right now. Wait a minute, then send again. Your message is kept.',
       );
+      expect(_text(tester, 'name'), 'Sam Rao');
+      expect(_text(tester, 'email'), 'sam@acme.com');
+      expect(_text(tester, 'phone'), '+91 98765 43210');
       expect(_text(tester, 'message'), 'We would like to know more about chapter membership.');
+      expect(_key('contact-sent'), findsNothing);
 
       await _type(tester, 'message', 'We would like to know more about chapter membership. Thanks.');
       expect(_key('contact-error'), findsNothing, reason: 'the person is answering it');
+
+      // Only a 429 is worded by the app: any other refusal is still the API's own sentences.
+      await _tapSend(tester);
+      await tester.pumpAndSettle();
+      expect(_error(tester), 'email must be an email\nmessage must be shorter than or equal to 4000 characters');
     });
 
     testWidgets('with no network the message says so in words, and keeps everything', (tester) async {
@@ -1000,9 +1072,9 @@ void main() {
 
       // The form is held still while it goes: no editing, no topic change.
       expect(tester.widget<TextField>(_key('contact-name')).enabled, isFalse);
-      await tester.tap(_key('topic-PRESS'), warnIfMissed: false);
+      await tester.tap(_key('topic-EVENTS'), warnIfMissed: false);
       await tester.pump();
-      expect(h.controller.topic, ContactTopic.membership);
+      expect(h.controller.topic, ContactTopic.other);
 
       gate.complete();
       await tester.pumpAndSettle();
@@ -1031,7 +1103,7 @@ void main() {
     ) async {
       final h = _harness();
       await _pump(tester, h);
-      await _topic(tester, ContactTopic.press);
+      await _topic(tester, ContactTopic.events);
       await _type(tester, 'message', 'First message');
       await _tapSend(tester);
       await tester.pumpAndSettle();
@@ -1043,7 +1115,7 @@ void main() {
       expect(_text(tester, 'name'), 'Bharat Buyer');
       expect(_text(tester, 'email'), 'buyer@icr.dev');
       expect(_text(tester, 'message'), '');
-      expect(_tone(tester, ContactTopic.press), ChipTone.primary);
+      expect(_tone(tester, ContactTopic.events), ChipTone.primary);
       expect(find.text('Enter your message.'), findsNothing, reason: 'a fresh form does not scold');
 
       await _type(tester, 'message', 'Second message');
@@ -1051,7 +1123,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.api.count('POST /contact'), 2);
       expect(h.api.lastBody('POST /contact')!['message'], 'Second message');
-      expect(h.api.lastBody('POST /contact')!['topic'], 'PRESS');
+      expect(h.api.lastBody('POST /contact')!['topic'], 'EVENTS');
     });
 
     testWidgets('Done leaves the screen through the lead\'s onBack', (tester) async {
@@ -1207,12 +1279,12 @@ void main() {
       final handle = tester.ensureSemantics();
       var raised = 0;
       final h = _harness();
-      await openRoute(tester, h, subject: 'Host or propose an event', onRaise: () => raised++);
+      await openRoute(tester, h, subject: 'Become a supplier', onRaise: () => raised++);
 
       expect(find.text('Contact Us'), findsOneWidget);
       expect(_text(tester, 'name'), 'Bharat Buyer');
-      expect(_text(tester, 'message'), 'Host or propose an event\n\n');
-      expect(_tone(tester, ContactTopic.partnership), ChipTone.primary);
+      expect(_text(tester, 'message'), 'Become a supplier\n\n');
+      expect(_tone(tester, ContactTopic.marketPlace), ChipTone.primary);
       await tester.tap(_key('contact-raise'));
       expect(raised, 1);
 
@@ -1224,7 +1296,7 @@ void main() {
 
     testWidgets('sends through the API client it was given, and Done pops it', (tester) async {
       final h = _harness();
-      await openRoute(tester, h, topic: ContactTopic.volunteer);
+      await openRoute(tester, h, topic: ContactTopic.getInvolved);
       await _type(tester, 'message', 'I can help');
       await _tapSend(tester);
       await tester.pumpAndSettle();
@@ -1233,7 +1305,7 @@ void main() {
         'name': 'Bharat Buyer',
         'email': 'buyer@icr.dev',
         'phone': '+919879879898',
-        'topic': 'VOLUNTEER',
+        'topic': 'GET_INVOLVED',
         'message': 'I can help',
       });
       await tester.tap(_key('contact-done'));
@@ -1346,7 +1418,7 @@ void main() {
       await _type(tester, 'name', 'Bharat Buyer');
       await _type(tester, 'email', 'buyer@icr.dev');
       await _type(tester, 'message', 'We would like to know more about chapter membership.');
-      await _topic(tester, ContactTopic.partnership);
+      await _topic(tester, ContactTopic.chaptersCouncils);
       await _tapSend(tester);
       await tester.pumpAndSettle();
       await _shot(tester, 'contact_refused');

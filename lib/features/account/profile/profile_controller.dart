@@ -143,6 +143,203 @@ class MyProfileController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  // --- the person's own cards: the résumé library, analytics, AI insights, mentors ----------------------------
+
+  /// The résumé library, the default first (`GET /users/me/resumes`).
+  final resumes = Section<List<ResumeSummary>>();
+
+  /// Profile views and search appearances.
+  final stats = Section<ProfileStats>();
+
+  /// Whether the plan includes AI résumé insights; the card waits for it.
+  final insightsAllowed = Section<bool>();
+
+  /// The AI score and tips, read only when [insightsAllowed].
+  final insights = Section<ResumeTips>();
+
+  /// Up to three mentors for the "Recommended Mentors" card.
+  final mentors = Section<List<ProfileMentor>>();
+
+  /// Master Data's industries and job functions, read when the preferences sheet first opens.
+  final masters = Section<PreferenceMasters>();
+
+  /// Reads the cards only a person has (`actsAsAPerson`), each on its own. The page calls it once the profile says
+  /// who they are; [load], [refresh] and [retry] never do, so the screens that only need the profile read nothing
+  /// more.
+  Future<void> loadPersonCards() => Future.wait([
+    _read(resumes, repository.libraryResumes),
+    _read(stats, repository.profilePerformance),
+    _readInsights(),
+    _read(mentors, repository.profileMentors),
+  ]);
+
+  /// Pull to refresh for those cards: what is on screen stays while it reads again.
+  Future<void> refreshPersonCards() => Future.wait([
+    _read(resumes, repository.libraryResumes, keep: true),
+    _read(stats, repository.profilePerformance, keep: true),
+    _readInsights(keep: true),
+    _read(mentors, repository.profileMentors, keep: true),
+  ]);
+
+  /// "Try Again" on one of those cards.
+  Future<void> retryCard(Section<Object?> section) {
+    if (identical(section, resumes)) return _read(resumes, repository.libraryResumes);
+    if (identical(section, stats)) return _read(stats, repository.profilePerformance);
+    if (identical(section, mentors)) return _read(mentors, repository.profileMentors);
+    if (identical(section, masters)) return _read(masters, repository.masters);
+    return _readInsights();
+  }
+
+  /// Master Data's lists, read once; until then (and when they cannot be read) the sheet offers the seed lists.
+  Future<void> loadMasters() async {
+    if (masters.ready) return;
+    await _read(masters, repository.masters);
+  }
+
+  /// The plan first; the score and tips only when it includes them. The insights answering 403 is the plan not
+  /// including them after all.
+  Future<void> _readInsights({bool keep = false}) async {
+    await _read(insightsAllowed, repository.resumeInsightsAllowed, keep: keep);
+    if (insightsAllowed.value != true) return;
+    if (!keep || !insights.ready) {
+      insights
+        ..loading = true
+        ..error = null;
+      _notify();
+    }
+    try {
+      insights.value = await repository.resumeInsights();
+      insights.error = null;
+    } catch (e) {
+      final error = ApiError.from(e);
+      if (error.statusCode == 403) {
+        insightsAllowed.value = false;
+        insights.value = null;
+      } else if (!keep || !insights.ready) {
+        insights.error = error.message;
+      }
+    } finally {
+      insights.loading = false;
+      _notify();
+    }
+  }
+
+  // --- the résumé library ------------------------------------------------------------------------------------
+
+  /// Reads the list again after a write that went through. Should that read fail, [orElse] applies the write to the
+  /// rows on screen from the write's own answer, so the new or changed résumé shows rather than seeming lost (and
+  /// being uploaded twice). What is on screen otherwise stays, as a pull's failed read leaves it.
+  Future<void> _reloadResumes(List<ResumeSummary> Function(List<ResumeSummary> rows) orElse) async {
+    try {
+      resumes
+        ..value = await repository.libraryResumes()
+        ..error = null;
+    } catch (e) {
+      final rows = resumes.value;
+      if (rows != null) {
+        resumes.value = _defaultFirst(orElse(rows));
+      } else {
+        resumes.error = ApiError.from(e).message;
+      }
+    } finally {
+      resumes.loading = false;
+      _notify();
+    }
+  }
+
+  /// [written] in place of the row with its id, or added at the end.
+  static List<ResumeSummary> _putResume(List<ResumeSummary> rows, ResumeSummary written) {
+    final known = rows.any((r) => r.id == written.id);
+    return [for (final r in rows) r.id == written.id ? written : r, if (!known) written];
+  }
+
+  /// The default first, the rest in their order, as the API lists them.
+  static List<ResumeSummary> _defaultFirst(List<ResumeSummary> rows) => [
+    ...rows.where((r) => r.isDefault),
+    ...rows.where((r) => !r.isDefault),
+  ];
+
+  /// Adds a résumé from [file]: the first fills the résumé written from the profile (the file-less row, the default
+  /// first) rather than adding beside it; any other is a new one. Its title is the file's name. The file is checked
+  /// before anything is sent.
+  Future<void> addResume(PickedPhoto file) async {
+    final problem = resumeFileProblem(file);
+    if (problem != null) throw ApiError(problem);
+    final rows = resumes.value ?? const <ResumeSummary>[];
+    final blank = rows.where((r) => !r.hasFile && r.isDefault).firstOrNull ?? rows.where((r) => !r.hasFile).firstOrNull;
+    final uploaded = await repository.upload(file, purpose: 'resume');
+    final title = resumeTitleFromFile(file.name);
+    final written = blank != null
+        ? await repository.saveLibraryResume(blank.id, title: title, fileUrl: uploaded.url)
+        : await repository.addLibraryResume(title, uploaded.url);
+    await _reloadResumes((rows) => _putResume(rows, written));
+  }
+
+  /// Swaps a résumé's file; it takes the new file's name, so the swap shows.
+  Future<void> replaceResume(String id, PickedPhoto file) async {
+    final problem = resumeFileProblem(file);
+    if (problem != null) throw ApiError(problem);
+    final uploaded = await repository.upload(file, purpose: 'resume');
+    final written = await repository.saveLibraryResume(
+      id,
+      title: resumeTitleFromFile(file.name),
+      fileUrl: uploaded.url,
+    );
+    await _reloadResumes((rows) => _putResume(rows, written));
+  }
+
+  Future<void> renameResume(String id, String title) async {
+    final written = await repository.saveLibraryResume(id, title: title.trim());
+    await _reloadResumes((rows) => _putResume(rows, written));
+  }
+
+  /// Makes a résumé the default. The default is the one the profile shows (its summary, skills and preferences),
+  /// so the profile is read again too.
+  Future<void> makeDefaultResume(String id) async {
+    final written = await repository.makeDefaultResume(id);
+    await Future.wait([
+      _reloadResumes(
+        (rows) => _putResume([
+          for (final r in rows) r.isDefault ? r.copyWith(isDefault: false) : r,
+        ], written.copyWith(isDefault: true)),
+      ),
+      _reloadProfile(),
+    ]);
+  }
+
+  /// Deletes a résumé. The API refuses the default and one an application carries, with its own sentence.
+  Future<void> deleteResume(String id) async {
+    await repository.deleteLibraryResume(id);
+    await _reloadResumes(
+      (rows) => [
+        for (final r in rows)
+          if (r.id != id) r,
+      ],
+    );
+  }
+
+  // --- job preferences and the declaration -------------------------------------------------------------------
+
+  /// Job preferences and "Ready for my next role", as the website's dialog sends them (`PATCH /users/me/resume`).
+  Future<void> savePreferences(JobPreferences preferences) async {
+    profile.value = await repository.updateResume(preferences.toPatch());
+    _notify();
+  }
+
+  /// The private declaration. Only the halves that changed are sent: re-sending a locked gender is refused.
+  Future<void> saveDeclaration({String? gender, required List<String> groups}) async {
+    final before = profile.value?.declaration ?? DiversityDeclaration.none;
+    final groupsChanged =
+        groups.toSet().length != before.groups.toSet().length || !groups.toSet().containsAll(before.groups);
+    final genderChanged = gender != before.gender;
+    if (!groupsChanged && !genderChanged) return;
+    profile.value = await repository.updateMe({
+      if (groupsChanged) 'diversityIdentities': groups,
+      if (genderChanged) 'gender': gender,
+    });
+    _notify();
+  }
+
   // --- the timeline ------------------------------------------------------------------------------------------
 
   /// Roles and breaks in the order people read a career: what is still going on first.

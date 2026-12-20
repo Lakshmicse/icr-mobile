@@ -71,9 +71,10 @@ class HitImage extends StatelessWidget {
   }
 }
 
-/// One hit: picture, name, one line of context, and what kind of thing it is.
+/// One hit: picture, name, one line of context, and what kind of thing it is
+/// (or the row's own action in its place: a group's Join pill).
 class HitRow extends StatelessWidget {
-  const HitRow({super.key, required this.hit, required this.onTap, this.showKind = true});
+  const HitRow({super.key, required this.hit, required this.onTap, this.showKind = true, this.trailing});
 
   final SearchHit hit;
   final VoidCallback onTap;
@@ -81,6 +82,10 @@ class HitRow extends StatelessWidget {
   /// The kind label at the end of the row ("Person", "Job"); off on a chip
   /// that already says it.
   final bool showKind;
+
+  /// The row's own action at its end, in place of the kind label, with a tap
+  /// of its own (a group's Join pill, GROUPS.md §2.20).
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -113,17 +118,26 @@ class HitRow extends StatelessWidget {
                           const SizedBox(width: 4),
                           const Icon(Icons.verified, size: 14, color: SearchLook.blue),
                         ],
+                        if (hit.badge != null) Text(' · ${hit.badge}', maxLines: 1, style: SearchStyles.sub),
                       ],
                     ),
                     if (hit.subtitle != null) ...[
                       const SizedBox(height: 2),
                       Text(hit.subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: SearchStyles.sub),
                     ],
+                    if (hit.detail != null) ...[
+                      const SizedBox(height: 2),
+                      Text(hit.detail!, maxLines: 1, overflow: TextOverflow.ellipsis, style: SearchStyles.sub),
+                    ],
                   ],
                 ),
               ),
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                trailing!,
+              ]
               // A feature's group heading already says "In the app".
-              if (showKind && hit.kind != SearchKind.feature) ...[
+              else if (showKind && hit.kind != SearchKind.feature) ...[
                 const SizedBox(width: 8),
                 Text(hit.kind.singular, style: SearchStyles.kind),
               ],

@@ -616,29 +616,42 @@ class WsEmpty extends StatelessWidget {
 const _weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
-/// A day as a tile: the month, the date large, the weekday.
+/// A day as a tile: the month, the date large, the weekday. [weekday] false leaves the weekday off (a list whose
+/// rows say it on their own line); [past] draws a day gone by in grey.
 class WsDateTile extends StatelessWidget {
-  const WsDateTile({super.key, required this.at, this.highlight = false});
+  const WsDateTile({super.key, required this.at, this.highlight = false, this.weekday = true, this.past = false});
 
   final DateTime at;
   final bool highlight;
+  final bool weekday;
+  final bool past;
 
   @override
   Widget build(BuildContext context) {
     final d = at.toLocal();
-    final ink = highlight ? Colors.white : AppColors.primary;
+    final grey = past && !highlight;
+    final ink = highlight
+        ? Colors.white
+        : grey
+        ? AppColors.onSurfaceVariant
+        : AppColors.primary;
     return Container(
       width: 46,
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: highlight ? AppColors.primary : WsColors.tint,
+        color: highlight
+            ? AppColors.primary
+            : grey
+            ? WsColors.grey
+            : WsColors.tint,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         children: [
           Text(_months[d.month - 1], style: WsText.chip.copyWith(color: ink, fontSize: 9.5, letterSpacing: 0.4)),
           Text('${d.day}', style: AppText.workSans(18, FontWeight.w700, ink, lineHeight: 22)),
-          Text(_weekdays[d.weekday - 1], style: WsText.chip.copyWith(color: ink, fontSize: 9.5, letterSpacing: 0.4)),
+          if (weekday)
+            Text(_weekdays[d.weekday - 1], style: WsText.chip.copyWith(color: ink, fontSize: 9.5, letterSpacing: 0.4)),
         ],
       ),
     );

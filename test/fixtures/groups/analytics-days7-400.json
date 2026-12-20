@@ -1,0 +1,18 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/analytics?days=7",
+    "viewer": "branchadmin@icr.test",
+    "status": 400,
+    "capturedAt": "2026-12-03T05:18:10.669Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "statusCode": 400,
+    "message": [
+      "days must be one of the following values: 15, 30, 90"
+    ],
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/analytics?days=7",
+    "timestamp": "2026-12-03T05:18:10.656Z"
+  }
+}

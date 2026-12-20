@@ -23,6 +23,9 @@ class MentoringColors {
   static const star = Color(0xFFF49400);
   static const navyDeep = Color(0xFF0F1B30);
   static const navyMid = Color(0xFF073258);
+
+  /// The blue tint a row is drawn on when a notice or a link named it (the focused row).
+  static const focus = Color(0xFFF0F5FC);
 }
 
 /// Type for the mentoring screens the designs do not draw: the Mentor
@@ -52,6 +55,10 @@ class MentoringText {
     lineHeight: 16,
   ).copyWith(fontStyle: FontStyle.italic);
   static final error = AppText.plexSans(11.5, FontWeight.w500, AppColors.error, lineHeight: 16);
+
+  /// An entry of a ⋯ menu, the title bar's and every session row's: Material 3's menu label (labelLarge, 14 sp medium
+  /// in ink, as PNGs 04 and 08 draw it), without Material's tracking, which the app's type leaves out.
+  static final menuEntry = AppText.plexSans(14, FontWeight.w500, AppColors.onSurface, lineHeight: 20);
 
   // Forms.
   static final formTitle = AppText.workSans(14, FontWeight.w700, AppColors.slate900, lineHeight: 20);
@@ -125,6 +132,7 @@ class MentoringPage extends StatelessWidget {
     this.onBack,
     this.unread = 0,
     this.bottomBar,
+    this.actions = const [],
   });
 
   final String title;
@@ -133,6 +141,9 @@ class MentoringPage extends StatelessWidget {
   final VoidCallback onBell;
   final int unread;
   final Widget? bottomBar;
+
+  /// Drawn in the title bar left of the bell (a side screen's calendar and More).
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +155,21 @@ class MentoringPage extends StatelessWidget {
           bottom: bottomBar == null,
           child: Column(
             children: [
-              TitleBar(title: title, onBack: onBack, unread: unread, onBell: onBell),
+              if (actions.isEmpty)
+                TitleBar(title: title, onBack: onBack, unread: unread, onBell: onBell)
+              else
+                // With glyphs beside it the title gives way (an ellipsis under large text) rather than push them
+                // off the bar; it sits where the bar puts a title (18.75 dp after the arrow: 12 + 6.75).
+                TitleBar(
+                  onBack: onBack,
+                  unread: unread,
+                  onBell: onBell,
+                  actions: actions,
+                  middle: Padding(
+                    padding: const EdgeInsets.only(left: 6.75),
+                    child: Text(title, style: AppText.barTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
               Expanded(child: body),
               ?bottomBar,
             ],
@@ -153,6 +178,25 @@ class MentoringPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Marks a tab body drawn inside a page's own scroll (My Mentoring's header card scrolls away above its tabs): a list
+/// under it that keeps a scroll controller of its own uses the page's ([PrimaryScrollController]) instead, so scrolling
+/// it moves the page too. A list without a controller does so already.
+class SharesPageScroll extends InheritedWidget {
+  const SharesPageScroll({super.key, required super.child});
+
+  /// The page's scroll controller when [context] is under a [SharesPageScroll]; null elsewhere.
+  static ScrollController? controllerOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SharesPageScroll>() == null
+      ? null
+      : PrimaryScrollController.maybeOf(context);
+
+  /// Whether [context] is drawn inside a page's own scroll (without depending on it: for a callback, not a build).
+  static bool within(BuildContext context) => context.getInheritedWidgetOfExactType<SharesPageScroll>() != null;
+
+  @override
+  bool updateShouldNotify(SharesPageScroll oldWidget) => false;
 }
 
 /// Loading, failed-with-Retry or the content, inside a pull-to-refresh list.
@@ -165,6 +209,8 @@ class LoadedList extends StatelessWidget {
     required this.children,
     this.errorTitle = 'Unable to Load This',
     this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 28),
+    this.controller,
+    this.cacheExtent,
   });
 
   final bool loading;
@@ -174,11 +220,19 @@ class LoadedList extends StatelessWidget {
   final String errorTitle;
   final EdgeInsets padding;
 
+  /// The list's scroll controller (a screen that pages as the list nears its end listens to it).
+  final ScrollController? controller;
+
+  /// How far past the screen the rows are built (the list's default when null): a list that brings a named row into
+  /// view builds its rows ahead, since a row not built yet cannot be scrolled to.
+  final double? cacheExtent;
+
   @override
   Widget build(BuildContext context) {
     final Widget content;
     if (loading && children.isEmpty) {
       content = ListView(
+        controller: controller,
         physics: const AlwaysScrollableScrollPhysics(),
         children: const [
           SizedBox(
@@ -189,6 +243,7 @@ class LoadedList extends StatelessWidget {
       );
     } else if (error != null && children.isEmpty) {
       content = ListView(
+        controller: controller,
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           EmptyNote(
@@ -201,7 +256,13 @@ class LoadedList extends StatelessWidget {
         ],
       );
     } else {
-      content = ListView(physics: const AlwaysScrollableScrollPhysics(), padding: padding, children: children);
+      content = ListView(
+        controller: controller,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: padding,
+        cacheExtent: cacheExtent,
+        children: children,
+      );
     }
     return RefreshIndicator(color: AppColors.primary, onRefresh: onRefresh, child: content);
   }
@@ -216,6 +277,7 @@ class EmptyNote extends StatelessWidget {
     required this.body,
     this.action,
     this.onAction,
+    this.actionIcon,
     this.compact = false,
   });
 
@@ -224,6 +286,9 @@ class EmptyNote extends StatelessWidget {
   final String body;
   final String? action;
   final VoidCallback? onAction;
+
+  /// A glyph before the button's words, where the same button elsewhere on the page has one (Goals' "+ Add Goal").
+  final IconData? actionIcon;
   final bool compact;
 
   @override
@@ -238,7 +303,10 @@ class EmptyNote extends StatelessWidget {
           Text(title, textAlign: TextAlign.center, style: MentoringText.section),
           const SizedBox(height: 6),
           Text(body, textAlign: TextAlign.center, style: MentoringText.body),
-          if (action != null) ...[const SizedBox(height: 14), QuietButton(label: action!, onPressed: onAction)],
+          if (action != null) ...[
+            const SizedBox(height: 14),
+            QuietButton(label: action!, icon: actionIcon, onPressed: onAction),
+          ],
         ],
       ),
     );
@@ -291,14 +359,18 @@ class MentoringCard extends StatelessWidget {
   }
 }
 
-/// "Sessions ........ Book a session": a heading with an optional action.
+/// "Sessions ........ Book a session": a heading with an optional action, or with a grey [note] at the right
+/// ("Newest First") when it has none.
 class SectionTitle extends StatelessWidget {
-  const SectionTitle({super.key, required this.title, this.action, this.onAction, this.top = 18});
+  const SectionTitle({super.key, required this.title, this.action, this.onAction, this.top = 18, this.note});
 
   final String title;
   final String? action;
   final VoidCallback? onAction;
   final double top;
+
+  /// How the rows under it are ordered, or what they hold, in grey at the right; drawn only without an [action].
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -307,6 +379,11 @@ class SectionTitle extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(title, style: MentoringText.section)),
+          if (action == null && note != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Text(note!, style: MentoringText.meta),
+            ),
           if (action != null)
             Semantics(
               button: true,
@@ -600,11 +677,68 @@ class ActionWrap extends StatelessWidget {
   }
 }
 
+/// A switch with its title and sentence, built as `SwitchListTile` builds it (one tap target, its parts read as one)
+/// on fixed insets: the words start 15 dp into the row and end 14 dp above its foot, whether the sentence takes one
+/// line or two, and with one line the row is design 15's 64 dp. A list tile centres its words instead, which moved
+/// them when the sentence wrapped. My Listing's "Accepting New Requests" and the Dashboard's "Let Members Find Me" are
+/// both one, so the control sits alike on the two screens. [onChanged] null greys it out.
+class SwitchRow extends StatelessWidget {
+  const SwitchRow({
+    super.key,
+    required this.title,
+    required this.sentence,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String sentence;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final changed = onChanged;
+    return MergeSemantics(
+      child: InkWell(
+        onTap: changed == null ? null : () => changed(!value),
+        child: Row(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 15, bottom: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: MentoringText.bodyStrong),
+                    Text(sentence, style: MentoringText.meta),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            ExcludeFocus(
+              child: Switch.adaptive(value: value, onChanged: changed),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A row of tabs as separate pills on the page, as the Career and Supplier Mart rows are: the open one
 /// solid blue, the rest white with a hairline. Scrolls sideways when the labels outgrow the phone and
 /// brings the open tab into view.
 class SegmentTabs extends StatefulWidget {
-  const SegmentTabs({super.key, required this.labels, required this.selected, required this.onSelect, this.badges});
+  const SegmentTabs({
+    super.key,
+    required this.labels,
+    required this.selected,
+    required this.onSelect,
+    this.badges,
+    this.pillPadding = 14,
+  });
 
   final List<String> labels;
   final int selected;
@@ -612,6 +746,9 @@ class SegmentTabs extends StatefulWidget {
 
   /// A count beside a label ("Requests 2"); zero or missing draws none.
   final List<int>? badges;
+
+  /// Each pill's room either side of its words: 14, or 12 where five tabs must fit a phone's width (the two sides).
+  final double pillPadding;
 
   @override
   State<SegmentTabs> createState() => _SegmentTabsState();
@@ -637,9 +774,11 @@ class _SegmentTabsState extends State<SegmentTabs> {
   void _reveal() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ctx = _keys[widget.selected]?.currentContext;
-      if (ctx != null && mounted) {
-        Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 200), alignment: 0.5);
-      }
+      final box = ctx?.findRenderObject();
+      if (ctx == null || box == null || !mounted) return;
+      // The strip's own scroll only: on My Mentoring the strip sits inside the page's scroll, which a reveal through
+      // every scrollable (`Scrollable.ensureVisible`) would move too, opening the header card again.
+      Scrollable.maybeOf(ctx)?.position.ensureVisible(box, duration: const Duration(milliseconds: 200), alignment: 0.5);
     });
   }
 
@@ -676,7 +815,7 @@ class _SegmentTabsState extends State<SegmentTabs> {
           child: Container(
             height: 30,
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: EdgeInsets.symmetric(horizontal: widget.pillPadding),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

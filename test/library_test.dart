@@ -85,6 +85,17 @@ final _packRow = {
   'uploader': {'id': 'u2', 'firstName': 'Arvind', 'lastName': 'Swamy', 'avatarUrl': null, 'title': null},
 };
 
+/// One of the member's own documents as `GET /documents?mine=true` gives it: a file of each format named.
+Map<String, dynamic> _ownRow(String id, String? category, List<String> formats) => {
+  ..._docRow,
+  'id': id,
+  'category': category,
+  'fileCount': formats.length,
+  'files': [
+    for (final (i, format) in formats.indexed) {..._fileRow, 'id': '$id-f$i', 'fileType': format, 'sortOrder': i},
+  ],
+};
+
 Map<String, dynamic> _page(List<Object> rows, {bool hasNext = false, int? total, int page = 1}) => {
   'data': rows,
   'meta': {
@@ -157,6 +168,133 @@ class _EmptyLibrary extends FakeLibrary {
   Future<LibraryPage> documents(LibraryQuery q) async =>
       const LibraryPage(documents: [], total: 0, page: 1, hasNext: false);
 }
+
+/// A member who has shared nothing, in a library others filled (the owner's report of 15 Dec 2026).
+class _NothingShared extends FakeLibrary {
+  @override
+  Future<LibraryPage> documents(LibraryQuery q) async {
+    if (!q.mine) return super.documents(q);
+    calls.add('documents:${q.page}');
+    return LibraryPage(documents: const [], total: 0, page: q.page, hasNext: false);
+  }
+
+  @override
+  Future<LibraryFacets> myFacets() async {
+    calls.add('myFacets');
+    return LibraryFacets.empty;
+  }
+}
+
+/// A library whose reads of the member's own documents answer only when a test says so, in any order.
+class _HeldShelf extends FakeLibrary {
+  final held = <Completer<LibraryFacets>>[];
+
+  @override
+  Future<LibraryFacets> myFacets() {
+    calls.add('myFacets');
+    final answer = Completer<LibraryFacets>();
+    held.add(answer);
+    return answer.future;
+  }
+}
+
+/// A shelf of [total] documents in one category named after the number, to tell answers apart.
+LibraryFacets _shelf(int total) => LibraryFacets(categories: ['Shelf $total'], total: total);
+
+/// A member who still has a document the library leaves out: one turned down while uploads were reviewed (the
+/// review step went on 23 Nov 2026, and its `REJECTED` rows stayed). `GET /documents?mine=true` lists it with their
+/// other documents, but the library's chips and All Resources cover only published documents, so its category
+/// ("Archived Plans") and its format (Other: a drawing) are on no chip of the library's.
+class _TurnedDown extends FakeLibrary {
+  static const rejected = LibraryDocument(
+    id: 'r1',
+    title: 'Old Campus Plans',
+    uploaderId: DemoLibraryRepository.meId,
+    category: 'Archived Plans',
+    totalSizeBytes: 4096,
+    files: [
+      LibraryFile(
+        id: 'r1-f',
+        fileName: 'campus-plans.dwg',
+        mimeType: 'application/acad',
+        sizeBytes: 4096,
+        fileType: LibraryFileType.other,
+      ),
+    ],
+  );
+
+  /// Only the member's own list holds it, after their published documents (it is the oldest).
+  @override
+  Future<LibraryPage> documents(LibraryQuery q) async {
+    final page = await super.documents(q);
+    final listed =
+        q.mine &&
+        q.page == 1 &&
+        q.search.trim().isEmpty &&
+        (q.category == null || q.category == rejected.category) &&
+        (q.fileType == null || q.fileType == LibraryFileType.other);
+    if (!listed) return page;
+    return LibraryPage(documents: [...page.documents, rejected], total: page.total + 1, page: 1, hasNext: page.hasNext);
+  }
+
+  @override
+  Future<LibraryFacets> myFacets() async {
+    calls.add('myFacets');
+    final published = await inner.documents(const LibraryQuery(mine: true, limit: 100));
+    return LibraryFacets.of([...published.documents, rejected]);
+  }
+}
+
+/// A library whose rows hold the member's own category and format far along, each counted higher than the
+/// member's own: the device report of 18 Dec 2026, where Text was the eighth format chip, off screen at 360 dp.
+class _FarAlong extends FakeLibrary {
+  static const libraryCategories = [
+    'Integrated Facility Management',
+    'Workplace Strategy',
+    'Sustainability and ESG',
+    'Health and Safety',
+    'Security',
+    'Corporate Real Estate',
+  ];
+
+  /// Every format in the catalogue's order, PDF (9) down to Other (2): Text (3) is the eighth chip.
+  static final libraryFormats = [
+    for (final (i, t) in LibraryFileType.values.indexed) FileTypeFacet(type: t, label: t.label, count: 9 - i),
+  ];
+
+  @override
+  Future<List<String>> categories() async {
+    calls.add('categories');
+    return libraryCategories;
+  }
+
+  @override
+  Future<List<FileTypeFacet>> fileTypes() async {
+    calls.add('fileTypes');
+    return libraryFormats;
+  }
+
+  @override
+  Future<LibraryFacets> myFacets() async {
+    calls.add('myFacets');
+    return const LibraryFacets(
+      categories: ['Integrated Facility Management', 'Corporate Real Estate'],
+      fileTypes: [
+        FileTypeFacet(type: LibraryFileType.spreadsheet, label: 'Spreadsheet', count: 1),
+        FileTypeFacet(type: LibraryFileType.text, label: 'Text', count: 1),
+      ],
+      total: 2,
+    );
+  }
+}
+
+/// Every chip the [row]th sideways row offers (kinds, categories, formats), on screen or not.
+List<String> _rowLabels(WidgetTester tester, int row) => [
+  for (final chip in tester.widget<ChipRow>(find.byType(ChipRow).at(row)).children) (chip as IcrChip).label,
+];
+
+/// A format chip as the screen labels it, for comparing a row of facets.
+String _facetLabel(FileTypeFacet f) => '${f.label} (${f.count})';
 
 LibraryDocument _doc(String id, {int files = 1, String? category, String? sub, String? spec}) => LibraryDocument(
   id: id,
@@ -280,6 +418,50 @@ void main() {
       expect(const LibraryQuery().copyWith(category: 'x').copyWith(clearCategory: true).category, isNull);
     });
 
+    test('a shelf’s chips are counted as the API counts the library’s', () {
+      const twoPdfs = LibraryDocument(
+        id: 'p',
+        title: 'Two PDFs',
+        uploaderId: 'u',
+        category: 'Security',
+        fileCount: 2,
+        files: [
+          LibraryFile(
+            id: 'p1',
+            fileName: 'a.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 1,
+            fileType: LibraryFileType.pdf,
+          ),
+          LibraryFile(
+            id: 'p2',
+            fileName: 'b.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 1,
+            fileType: LibraryFileType.pdf,
+          ),
+        ],
+      );
+      final shelf = LibraryFacets.of([
+        twoPdfs,
+        _doc('n1', files: 2, category: 'Technology'),
+        _doc('n2', category: 'Technology'),
+        _doc('n3'),
+        _doc('n2', category: 'Technology'),
+      ]);
+      // Most used first; a document met twice counts once; one with no category counts only in the total.
+      expect(shelf.categories, ['Technology', 'Security']);
+      // A document once per format it holds (two PDFs are one), in the catalogue's order.
+      expect(shelf.fileTypes.map(_facetLabel), ['PDF (4)', 'Spreadsheet (1)']);
+      expect(shelf.total, 4);
+      // A tie keeps the order the documents came in: newest first.
+      expect(LibraryFacets.of([_doc('x', category: 'B'), _doc('y', category: 'A')]).categories, ['B', 'A']);
+      // The API's own count wins over the documents read.
+      expect(LibraryFacets.of([_doc('x')], total: 1200).total, 1200);
+      expect(LibraryFacets.empty.total, 0);
+      expect(LibraryFacets.empty.fileTypes, isEmpty);
+    });
+
     test('the kinds the website lists are the ten quick searches', () {
       expect(libraryKinds.map((k) => k.label), [
         'Insights',
@@ -395,6 +577,92 @@ void main() {
       expect(table.queryOf('GET /documents'), {'mine': 'true', 'limit': 1});
       table.routes['GET /documents'] = (_) => (401, '{"message":"Unauthorized"}');
       expect(await ApiLibraryRepository(api: table.client()).myUploadCount(), 0);
+    });
+
+    test(
+      'My Contributions’ chips are the member’s own documents, read 100 at a time, newest first, to the last page',
+      () async {
+        final table = api();
+        table.routes['GET /documents'] = (o) => o.queryParameters['page'] == 1
+            ? _page(
+                [
+                  _ownRow('a', 'Fire & Life Safety', ['PDF', 'SPREADSHEET']),
+                  _ownRow('b', 'Security', ['PDF', 'PDF']),
+                ],
+                total: 4,
+                hasNext: true,
+              )
+            : _page(
+                [
+                  _ownRow('c', 'Security', ['WORD']),
+                  // A page moved by an upload repeats a document: it still counts once.
+                  _ownRow('b', 'Security', ['PDF', 'PDF']),
+                  _ownRow('d', null, ['IMAGE']),
+                ],
+                total: 4,
+                page: 2,
+              );
+        final shelf = await ApiLibraryRepository(api: table.client()).myFacets();
+        expect(
+          [for (final r in table.requests) r.queryParameters],
+          [
+            {'mine': 'true', 'page': 1, 'limit': 100, 'sortBy': 'createdAt', 'sortDir': 'desc'},
+            {'mine': 'true', 'page': 2, 'limit': 100, 'sortBy': 'createdAt', 'sortDir': 'desc'},
+          ],
+        );
+        // Most used first: Security holds b and c, though Fire & Life Safety came first.
+        expect(shelf.categories, ['Security', 'Fire & Life Safety']);
+        // A document once per format it holds (b's two PDFs are one), in the catalogue's order.
+        expect(
+          [for (final f in shelf.fileTypes) (f.type, f.label, f.count)],
+          [
+            (LibraryFileType.pdf, 'PDF', 2),
+            (LibraryFileType.word, 'Word', 1),
+            (LibraryFileType.spreadsheet, 'Spreadsheet', 1),
+            (LibraryFileType.image, 'Image', 1),
+          ],
+        );
+        expect(shelf.total, 4);
+      },
+    );
+
+    test('the member’s documents are read ten pages at most, and their count stays the API’s', () async {
+      final table = api();
+      table.routes['GET /documents'] = (o) {
+        final page = o.queryParameters['page'] as int;
+        return _page(
+          [
+            _ownRow('p$page', 'Security', ['PDF']),
+          ],
+          total: 5000,
+          hasNext: true,
+          page: page,
+        );
+      };
+      final shelf = await ApiLibraryRepository(api: table.client()).myFacets();
+      expect(table.count('GET /documents'), ApiLibraryRepository.myFacetsMaxPages);
+      expect(ApiLibraryRepository.myFacetsMaxPages, 10);
+      expect(table.queryOf('GET /documents')['page'], 10);
+      expect(shelf.total, 5000);
+      expect(shelf.categories, ['Security']);
+      expect(shelf.fileTypes.map(_facetLabel), ['PDF (10)']);
+    });
+
+    test('signed out there is no shelf: a 401, or the empty page the API gives a visitor', () async {
+      final table = api()..routes['GET /documents'] = (_) => (401, '{"message":"Unauthorized"}');
+      final repo = ApiLibraryRepository(api: table.client());
+      final ended = await repo.myFacets();
+      expect(ended.total, 0);
+      expect(ended.categories, isEmpty);
+      expect(ended.fileTypes, isEmpty);
+      table.routes['GET /documents'] = (_) => _page([]);
+      final visitor = await repo.myFacets();
+      expect(visitor.total, 0);
+      expect(visitor.categories, isEmpty);
+      expect(visitor.fileTypes, isEmpty);
+      // Any other failure is the API's error, so the list keeps the chips it had.
+      table.routes['GET /documents'] = (_) => (500, '{"message":"Server down"}');
+      await expectLater(repo.myFacets(), throwsA(isA<ApiError>().having((e) => e.statusCode, 'status', 500)));
     });
 
     test('a document is found by id by reading the library (the API has no GET /documents/:id)', () async {
@@ -605,6 +873,9 @@ void main() {
         LibraryFileType.text,
       ]);
       expect(c.myUploads, 3);
+      // The member's count comes with their own chips, in one read.
+      expect(repo.count('myFacets'), 1);
+      expect(repo.count('myUploadCount'), 0);
       expect(c.viewer!.id, DemoLibraryRepository.meId);
       expect(c.unread, 2);
       // Latest first (owner, 5 Nov 2026), where the website opens on most downloaded.
@@ -717,15 +988,25 @@ void main() {
     });
 
     test('a change made on a document’s page reaches the list; a delete takes it out and counts down', () async {
-      final c = await started();
+      final repo = FakeLibrary();
+      final c = await started(repo);
       final d = c.documents.firstWhere((d) => d.id == 'd1');
       c.documentChanged(d.copyWith(viewCount: 999));
       expect(c.documents.firstWhere((x) => x.id == 'd1').viewCount, 999);
+      // Deleted on its page (the page deletes, then tells the list).
+      await repo.inner.delete('d3');
       c.documentRemoved('d3');
       expect(c.documents.any((x) => x.id == 'd3'), isFalse);
       expect(c.total, 11);
       expect(c.libraryTotal, 11);
       expect(c.myUploads, 2);
+      // Someone else's document (a SUPER_ADMIN may delete any) leaves the member's own count alone.
+      await repo.inner.delete('d1');
+      c.documentRemoved('d1');
+      expect(c.total, 10);
+      expect(c.myUploads, 2);
+      await Future<void>.delayed(Duration.zero);
+      expect(c.myUploads, 2, reason: 'the read that follows agrees');
     });
 
     test('a document shared reads the list and the facets again', () async {
@@ -740,6 +1021,259 @@ void main() {
       expect(c.myUploads, 4);
       expect(c.libraryTotal, 13);
     });
+
+    test('My Contributions turns the chips to the member’s own documents; All Resources keeps the library’s', () async {
+      final repo = FakeLibrary();
+      final c = await started(repo);
+      // All Resources: the whole library's chips, exactly as before.
+      expect(c.chipCategories, same(c.categories));
+      expect(c.categoryCount, 5);
+      expect(c.chipFileTypes, same(c.fileTypes));
+      expect(c.showCategoryChips && c.showFileTypeChips, isTrue);
+      // The member's own shelf was read with the rest: d9 and d3 in IFM, d5 in CRE; d5 holds a PDF and two
+      // spreadsheets, d3 a spreadsheet, d9 a picture.
+      expect(c.myFacets.categories, ['Integrated Facility Management', 'Corporate Real Estate']);
+      expect(c.myFacets.fileTypes.map(_facetLabel), ['PDF (1)', 'Spreadsheet (2)', 'Image (1)']);
+
+      c.setMine(true);
+      expect(c.chipCategories, ['Integrated Facility Management', 'Corporate Real Estate']);
+      expect(c.categoryCount, 2);
+      expect(c.chipFileTypes.map(_facetLabel), ['PDF (1)', 'Spreadsheet (2)', 'Image (1)']);
+      expect(c.showCategoryChips && c.showFileTypeChips, isTrue);
+      await Future<void>.delayed(Duration.zero);
+      expect(c.documents.map((d) => d.id).toSet(), {'d3', 'd5', 'd9'});
+
+      // A selected format or category the member has none of leads its row, at 0, so it can be turned off.
+      c.setFileType(LibraryFileType.presentation);
+      expect(c.chipFileTypes.map(_facetLabel), ['Presentation (0)', 'PDF (1)', 'Spreadsheet (2)', 'Image (1)']);
+      c.setCategory('Security');
+      expect(c.chipCategories, ['Security', 'Integrated Facility Management', 'Corporate Real Estate']);
+      expect(c.categoryCount, 2, reason: 'the member has two categories; Security is only selected');
+      // One they hold stays where it is.
+      c.setFileType(LibraryFileType.image);
+      expect(c.chipFileTypes.map(_facetLabel), ['PDF (1)', 'Spreadsheet (2)', 'Image (1)']);
+
+      // Back in All Resources both stay selected and lead the library's rows once, the format at the library's count
+      // (carried over, 18 Dec 2026: further along they were out of sight).
+      c.setMine(false);
+      expect(c.chipCategories, ['Security', ...c.categories.where((x) => x != 'Security')]);
+      expect(c.categoryCount, 5);
+      final image = c.fileTypes.firstWhere((f) => f.type == LibraryFileType.image);
+      expect(c.chipFileTypes, [image, ...c.fileTypes.where((f) => f != image)]);
+      expect(repo.count('myFacets'), 1, reason: 'switching reads nothing more');
+    });
+
+    test('a member who has shared nothing gets no chips in My Contributions, unless one is selected', () async {
+      final c = await started(_NothingShared(), const LibraryQuery(mine: true));
+      expect(c.documents, isEmpty);
+      expect(c.sharedNothing, isTrue);
+      expect(c.myUploads, 0);
+      expect(c.showCategoryChips, isFalse);
+      expect(c.showFileTypeChips, isFalse);
+      expect(c.categoryCount, 0);
+      expect(c.categories, hasLength(5), reason: 'the library itself is full');
+      c.setFileType(LibraryFileType.pdf);
+      expect(c.showFileTypeChips, isTrue);
+      expect(c.showCategoryChips, isFalse);
+      expect(c.chipFileTypes.map(_facetLabel), ['PDF (0)']);
+      c.setMine(false);
+      expect(c.showCategoryChips && c.showFileTypeChips, isTrue);
+      expect(c.categoryCount, 5);
+      expect(c.chipFileTypes.firstWhere((f) => f.type == LibraryFileType.pdf).count, 5);
+    });
+
+    test(
+      'a chip picked in My Contributions that the library’s chips lack leads its row back in All Resources',
+      () async {
+        final c = await started(_TurnedDown(), const LibraryQuery(mine: true));
+        expect(c.chipCategories, ['Integrated Facility Management', 'Corporate Real Estate', 'Archived Plans']);
+        expect(c.chipFileTypes.map(_facetLabel), ['PDF (1)', 'Spreadsheet (2)', 'Image (1)', 'Other (1)']);
+        expect(c.categories, isNot(contains('Archived Plans')), reason: 'no published document is filed there');
+        expect(c.fileTypes.map((f) => f.type), isNot(contains(LibraryFileType.other)));
+        c.setCategory('Archived Plans');
+        c.setFileType(LibraryFileType.other);
+        await Future<void>.delayed(Duration.zero);
+        expect(c.documents.map((d) => d.id), ['r1']);
+
+        // Switching keeps both, as on the website; each leads its row, the format at 0, so neither is out of sight.
+        c.setMine(false);
+        expect(c.query.category, 'Archived Plans');
+        expect(c.query.fileType, LibraryFileType.other);
+        expect(c.chipCategories, ['Archived Plans', ...c.categories]);
+        expect(c.categoryCount, 5, reason: 'the library has five categories; Archived Plans is only selected');
+        expect(c.chipFileTypes.map(_facetLabel), ['Other (0)', ...c.fileTypes.map(_facetLabel)]);
+        await Future<void>.delayed(Duration.zero);
+        expect(c.documents, isEmpty, reason: 'All Resources lists no turned-down document');
+
+        // Turned off, the rows are the library's own again.
+        c.setCategory(null);
+        c.setFileType(null);
+        expect(c.chipCategories, same(c.categories));
+        expect(c.chipFileTypes, same(c.fileTypes));
+      },
+    );
+
+    test(
+      'a chip picked in My Contributions that the library’s row holds further along leads it in All Resources',
+      () async {
+        final c = await started(_FarAlong(), const LibraryQuery(mine: true));
+        expect(c.chipCategories, ['Integrated Facility Management', 'Corporate Real Estate']);
+        expect(c.chipFileTypes.map(_facetLabel), ['Spreadsheet (1)', 'Text (1)']);
+        expect(c.categories.indexOf('Corporate Real Estate'), greaterThan(0));
+        expect(c.fileTypes.indexWhere((f) => f.type == LibraryFileType.text), greaterThan(0));
+        // Tapped in the row on screen, each stays where it is.
+        c.setCategory('Corporate Real Estate');
+        c.setFileType(LibraryFileType.text);
+        expect(c.chipCategories, ['Integrated Facility Management', 'Corporate Real Estate']);
+        expect(c.chipFileTypes.map(_facetLabel), ['Spreadsheet (1)', 'Text (1)']);
+
+        // Switched, each leads the library's row once, the format at the library's count.
+        c.setMine(false);
+        expect(c.query.category, 'Corporate Real Estate');
+        expect(c.query.fileType, LibraryFileType.text);
+        expect(c.chipCategories, [
+          'Corporate Real Estate',
+          'Integrated Facility Management',
+          'Workplace Strategy',
+          'Sustainability and ESG',
+          'Health and Safety',
+          'Security',
+        ]);
+        expect(c.categoryCount, 6);
+        expect(c.chipFileTypes.map(_facetLabel), [
+          'Text (3)',
+          'PDF (9)',
+          'Word (8)',
+          'Spreadsheet (7)',
+          'Presentation (6)',
+          'Image (5)',
+          'Archive (4)',
+          'Other (2)',
+        ]);
+
+        // Another format picked: that row is the library's own again; the category row still leads with its chip.
+        c.setFileType(LibraryFileType.pdf);
+        expect(c.chipFileTypes, same(c.fileTypes));
+        expect(c.chipCategories.first, 'Corporate Real Estate');
+        c.setCategory('Security');
+        expect(c.chipCategories, same(c.categories));
+
+        // Carried the other way too, and cleared: both rows in their own order.
+        c.setFileType(LibraryFileType.text);
+        c.setMine(true);
+        expect(c.chipFileTypes.map(_facetLabel), ['Text (1)', 'Spreadsheet (1)']);
+        expect(c.chipCategories, ['Security', 'Integrated Facility Management', 'Corporate Real Estate']);
+        c.clearFilters();
+        expect(c.chipCategories, same(c.categories));
+        expect(c.chipFileTypes, same(c.fileTypes));
+
+        // A selection the list opens with leads its row as well: no chip of it was tapped there.
+        final opened = await started(
+          _FarAlong(),
+          const LibraryQuery(category: 'Security', fileType: LibraryFileType.text),
+        );
+        expect(opened.chipCategories.first, 'Security');
+        expect(opened.chipCategories, hasLength(6));
+        expect(opened.chipFileTypes.map(_facetLabel).first, 'Text (3)');
+        expect(opened.chipFileTypes, hasLength(8));
+      },
+    );
+
+    test('the member’s chips are read again after an upload, a deletion and a file that changes a format', () async {
+      final repo = FakeLibrary();
+      final c = await started(repo, const LibraryQuery(mine: true));
+      await repo.inner.create(const DocumentDraft(title: 'Night rounds', category: 'Security'), const [
+        StoredFile(
+          url: '/uploads/n.docx',
+          name: 'n.docx',
+          size: 10,
+          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ),
+      ]);
+      await c.documentAdded();
+      expect(repo.count('myFacets'), 2);
+      expect(c.myUploads, 4);
+      expect(c.documents, hasLength(4));
+      expect(c.chipCategories, ['Integrated Facility Management', 'Security', 'Corporate Real Estate']);
+      expect(c.chipFileTypes.map(_facetLabel), ['PDF (1)', 'Word (1)', 'Spreadsheet (2)', 'Image (1)']);
+
+      // Deleted on its page: the count drops at once, the chips when the read answers.
+      await repo.inner.delete('d9');
+      c.documentRemoved('d9');
+      expect(c.myUploads, 3);
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.count('myFacets'), 3);
+      expect(c.chipFileTypes.map(_facetLabel), ['PDF (1)', 'Word (1)', 'Spreadsheet (2)']);
+      expect(c.chipCategories, ['Security', 'Integrated Facility Management', 'Corporate Real Estate']);
+
+      // A view or a download changes no format, so nothing is read; a file that brings one in is.
+      final d3 = c.documents.firstWhere((d) => d.id == 'd3');
+      c.documentChanged(d3.copyWith(viewCount: d3.viewCount + 1));
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.count('myFacets'), 3);
+      final added = await repo.inner.addFiles('d3', const [
+        StoredFile(
+          url: '/uploads/p.pptx',
+          name: 'p.pptx',
+          size: 5,
+          mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        ),
+      ]);
+      c.documentChanged(added);
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.count('myFacets'), 4);
+      expect(c.chipFileTypes.map(_facetLabel), ['PDF (1)', 'Word (1)', 'Spreadsheet (2)', 'Presentation (1)']);
+    });
+
+    test(
+      'an answer about the member’s documents never replaces a newer one, and a failed read keeps the last',
+      () async {
+        final repo = _HeldShelf();
+        final c = LibraryController(repo, initial: const LibraryQuery(mine: true));
+        final starting = c.start();
+        await Future<void>.delayed(Duration.zero);
+        final refreshing = c.refresh();
+        await Future<void>.delayed(Duration.zero);
+        expect(repo.held, hasLength(2));
+        // The newer read answers first; the older one, landing after it, is dropped.
+        repo.held[1].complete(_shelf(2));
+        await refreshing;
+        expect(c.myUploads, 2);
+        repo.held[0].complete(_shelf(9));
+        await starting;
+        expect(c.myUploads, 2);
+        expect(c.chipCategories, ['Shelf 2']);
+
+        // A failed read keeps the last answer.
+        final failing = c.refresh();
+        await Future<void>.delayed(Duration.zero);
+        repo.held[2].completeError(ApiError('Server down', statusCode: 500));
+        await failing;
+        expect(c.myUploads, 2);
+        expect(c.chipCategories, ['Shelf 2']);
+
+        // A read asked before a deletion made here describes the shelf before it: dropped too.
+        final before = c.refresh();
+        await Future<void>.delayed(Duration.zero);
+        c.documentRemoved('d9');
+        expect(c.myUploads, 1, reason: 'd9 was the member’s: their count drops at once');
+        expect(repo.held, hasLength(5));
+        repo.held[3].complete(_shelf(2));
+        await before;
+        expect(c.myUploads, 1);
+        repo.held[4].complete(_shelf(1));
+        await Future<void>.delayed(Duration.zero);
+        expect(c.myUploads, 1);
+        expect(c.chipCategories, ['Shelf 1']);
+
+        // An answer that lands after the list has gone tells no one.
+        final last = c.refresh();
+        await Future<void>.delayed(Duration.zero);
+        c.dispose();
+        repo.held[5].complete(_shelf(7));
+        await last;
+      },
+    );
   });
 
   group('the Digital Library screen', () {
@@ -991,7 +1525,8 @@ void main() {
     });
 
     testWidgets(
-      'a search with no match says so and Clear filters brings the library back; My uploads with none says what to do',
+      'a search with no match says so and Clear filters brings the library back; in My Contributions a chip that '
+      'leaves out all of the member’s documents says nothing matches and stays to be turned off',
       (tester) async {
         final lib = await _pumpLibrary(tester, initial: const LibraryQuery(search: 'no such thing'));
         expect(find.text('No Documents Match'), findsOneWidget);
@@ -1000,16 +1535,292 @@ void main() {
         expect(find.byType(DocumentCard), findsNWidgets(12));
         expect(lib.controller.filtered, isFalse);
 
+        // The member shared three documents, none of them under Security.
         final mine = await _pumpLibrary(
           tester,
           repo: FakeLibrary(),
           initial: const LibraryQuery(mine: true, category: 'Security'),
         );
         expect(find.text('No Documents Match'), findsOneWidget);
-        expect(find.textContaining("You haven't shared a document yet"), findsOneWidget);
+        expect(find.text('Try another word, or clear a filter.'), findsOneWidget);
+        expect(find.textContaining("You haven't shared a document yet"), findsNothing);
+        expect(_rowLabels(tester, 1), [
+          'All Categories (2)',
+          'Security',
+          'Integrated Facility Management',
+          'Corporate Real Estate',
+        ]);
+        expect(tester.widget<IcrChip>(find.widgetWithText(IcrChip, 'Security')).tone, ChipTone.primary);
         expect(mine.controller.query.mine, isTrue);
+        await tester.tap(find.widgetWithText(IcrChip, 'Security'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DocumentCard), findsNWidgets(3));
+        expect(_rowLabels(tester, 1), [
+          'All Categories (2)',
+          'Integrated Facility Management',
+          'Corporate Real Estate',
+        ]);
       },
     );
+
+    testWidgets('My Contributions with nothing shared shows no one else’s numbers and asks for the first upload', (
+      tester,
+    ) async {
+      // The owner's report (15 Dec 2026): no uploads, yet "All Categories (6)", "PDF (3)"… over the empty list.
+      final lib = await _pumpLibrary(tester, repo: _NothingShared());
+      // All Resources keeps the whole library's chips.
+      expect(_rowLabels(tester, 1).first, 'All Categories (5)');
+      expect(_rowLabels(tester, 2), contains('PDF (5)'));
+      await tester.tap(find.bySemanticsLabel('Sort and filter documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('My Contributions').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show Documents'));
+      await tester.pumpAndSettle();
+      expect(lib.controller.query.mine, isTrue);
+      // Only the kinds' row is left: no category or format chip, so no number.
+      expect(find.byType(ChipRow), findsOneWidget);
+      expect(find.text('Browse by Kind'), findsOneWidget);
+      expect(find.textContaining('All Categories'), findsNothing);
+      expect(find.text('All Formats'), findsNothing);
+      expect(find.byWidgetPredicate((w) => w is IcrChip && RegExp(r'\(\d+\)').hasMatch(w.label)), findsNothing);
+      expect(find.text('Start Building Your Library'), findsOneWidget);
+      expect(
+        find.text("You haven't shared a document yet. Share a checklist, a template or a case study."),
+        findsOneWidget,
+      );
+      expect(find.text('No Documents Match'), findsNothing);
+      // A search finds nothing of theirs either: still the first upload, since they have shared nothing.
+      await tester.enterText(find.byType(TextField), 'checklist');
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(find.text('Start Building Your Library'), findsOneWidget);
+      await tester.tap(find.text('Upload Your First Resource'));
+      await tester.pumpAndSettle();
+      expect(find.byType(UploadDocumentScreen), findsOneWidget);
+    });
+
+    testWidgets(
+      'My Contributions draws none of the library’s chips while the member’s own read is on its way, nor when it fails',
+      (tester) async {
+        // Every other read has answered; the member's own documents have not.
+        final held = _HeldShelf();
+        final lib = await _pumpLibrary(tester, repo: held, initial: const LibraryQuery(mine: true));
+        expect(held.held, hasLength(1));
+        expect(lib.controller.categories, hasLength(5), reason: 'the library’s chips are in, and not drawn');
+        expect(find.byType(DocumentCard), findsNWidgets(3));
+        expect(find.byType(ChipRow), findsOneWidget, reason: 'only the kinds');
+        expect(find.textContaining('All Categories'), findsNothing);
+        expect(find.text('All Formats'), findsNothing);
+        expect(find.byWidgetPredicate((w) => w is IcrChip && RegExp(r'\(\d+\)').hasMatch(w.label)), findsNothing);
+        held.held.single.complete(await held.inner.myFacets());
+        await tester.pumpAndSettle();
+        expect(_rowLabels(tester, 1), [
+          'All Categories (2)',
+          'Integrated Facility Management',
+          'Corporate Real Estate',
+        ]);
+        expect(_rowLabels(tester, 2), ['All Formats', 'PDF (1)', 'Spreadsheet (2)', 'Image (1)']);
+
+        // Failed on start: no rows either, while the member's documents are listed; the next read draws them.
+        final failing = FakeLibrary()..failures['myFacets'] = ApiError('Server down', statusCode: 500);
+        final again = await _pumpLibrary(tester, repo: failing, initial: const LibraryQuery(mine: true));
+        expect(failing.count('myFacets'), 1);
+        expect(find.byType(DocumentCard), findsNWidgets(3));
+        expect(find.byType(ChipRow), findsOneWidget, reason: 'only the kinds');
+        expect(find.textContaining('All Categories'), findsNothing);
+        expect(find.text('All Formats'), findsNothing);
+        expect(find.byWidgetPredicate((w) => w is IcrChip && RegExp(r'\(\d+\)').hasMatch(w.label)), findsNothing);
+        failing.failures.clear();
+        await again.controller.refresh();
+        await tester.pumpAndSettle();
+        expect(_rowLabels(tester, 1), [
+          'All Categories (2)',
+          'Integrated Facility Management',
+          'Corporate Real Estate',
+        ]);
+        expect(_rowLabels(tester, 2), ['All Formats', 'PDF (1)', 'Spreadsheet (2)', 'Image (1)']);
+      },
+    );
+
+    testWidgets('My Contributions shows only the member’s own categories and formats, each with their count', (
+      tester,
+    ) async {
+      await _pumpLibrary(tester, initial: const LibraryQuery(mine: true));
+      expect(find.byType(DocumentCard), findsNWidgets(3));
+      expect(_rowLabels(tester, 1), ['All Categories (2)', 'Integrated Facility Management', 'Corporate Real Estate']);
+      expect(_rowLabels(tester, 2), ['All Formats', 'PDF (1)', 'Spreadsheet (2)', 'Image (1)']);
+      await tester.tap(await _chip(tester, 2, 'Spreadsheet (2)'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DocumentCard), findsNWidgets(2));
+      // Built but past the right edge of a phone: the row scrolls it into view first.
+      final realEstate = await _chip(tester, 1, 'Corporate Real Estate');
+      await tester.ensureVisible(realEstate);
+      await tester.pumpAndSettle();
+      await tester.tap(realEstate);
+      await tester.pumpAndSettle();
+      expect(find.byType(DocumentCard), findsOneWidget);
+      expect(find.text('Lease Audit Workbook: Template and Worked Example'), findsOneWidget);
+    });
+
+    testWidgets('a selected format the member has none of stays in sight at 0, and turning it off brings theirs back', (
+      tester,
+    ) async {
+      await _pumpLibrary(tester, initial: const LibraryQuery(mine: true, fileType: LibraryFileType.presentation));
+      expect(_rowLabels(tester, 2), ['All Formats', 'Presentation (0)', 'PDF (1)', 'Spreadsheet (2)', 'Image (1)']);
+      final chip = find.widgetWithText(IcrChip, 'Presentation (0)');
+      expect(tester.widget<IcrChip>(chip).tone, ChipTone.primary);
+      expect(tester.getTopRight(chip).dx, lessThan(390), reason: 'in sight without scrolling the row');
+      expect(find.text('No Documents Match'), findsOneWidget);
+      expect(find.text('Try another word, or clear a filter.'), findsOneWidget);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(find.byType(DocumentCard), findsNWidgets(3));
+      expect(_rowLabels(tester, 2), ['All Formats', 'PDF (1)', 'Spreadsheet (2)', 'Image (1)']);
+    });
+
+    testWidgets(
+      'a chip picked in My Contributions stays selected and in sight back in All Resources, where it can be turned off',
+      (tester) async {
+        final lib = await _pumpLibrary(tester, repo: _TurnedDown(), initial: const LibraryQuery(mine: true));
+        expect(_rowLabels(tester, 1), [
+          'All Categories (3)',
+          'Integrated Facility Management',
+          'Corporate Real Estate',
+          'Archived Plans',
+        ]);
+        // Both sit past the right edge of a phone: each row is scrolled to its chip first.
+        for (final (row, label) in [(1, 'Archived Plans'), (2, 'Other (1)')]) {
+          final chip = await _chip(tester, row, label);
+          await tester.ensureVisible(chip);
+          await tester.pumpAndSettle();
+          await tester.tap(chip);
+          await tester.pumpAndSettle();
+        }
+        expect(find.byType(DocumentCard), findsOneWidget);
+        expect(find.text('Old Campus Plans'), findsOneWidget);
+
+        await tester.tap(find.bySemanticsLabel('Sort and filter documents'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('All Resources'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Show Documents'));
+        await tester.pumpAndSettle();
+        final c = lib.controller;
+        expect(c.query.mine, isFalse);
+        expect(_rowLabels(tester, 1), ['All Categories (5)', 'Archived Plans', ...c.categories]);
+        expect(_rowLabels(tester, 2), ['All Formats', 'Other (0)', ...c.fileTypes.map(_facetLabel)]);
+        for (final label in ['Archived Plans', 'Other (0)']) {
+          final chip = find.widgetWithText(IcrChip, label);
+          expect(tester.widget<IcrChip>(chip).tone, ChipTone.primary);
+          // In sight without scrolling: each row starts again from its beginning in the other view.
+          expect(tester.getTopLeft(chip).dx, greaterThanOrEqualTo(0), reason: '$label in sight');
+          expect(tester.getTopRight(chip).dx, lessThanOrEqualTo(390), reason: '$label in sight');
+        }
+        expect(find.text('No Documents Match'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(IcrChip, 'Archived Plans'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(IcrChip, 'Other (0)'));
+        await tester.pumpAndSettle();
+        expect(_rowLabels(tester, 1), ['All Categories (5)', ...c.categories]);
+        expect(_rowLabels(tester, 2), ['All Formats', ...c.fileTypes.map(_facetLabel)]);
+        expect(find.byType(DocumentCard), findsNWidgets(12));
+      },
+    );
+
+    testWidgets(
+      'a chip picked in My Contributions that the library’s row holds further along is lit and in sight in All Resources',
+      (tester) async {
+        final lib = await _pumpLibrary(tester, repo: _FarAlong(), initial: const LibraryQuery(mine: true));
+        for (final (row, label) in [(1, 'Corporate Real Estate'), (2, 'Text (1)')]) {
+          final chip = await _chip(tester, row, label);
+          await tester.ensureVisible(chip);
+          await tester.pumpAndSettle();
+          await tester.tap(chip);
+          await tester.pumpAndSettle();
+        }
+        expect(lib.controller.query.category, 'Corporate Real Estate');
+        expect(lib.controller.query.fileType, LibraryFileType.text);
+
+        await tester.tap(find.bySemanticsLabel('Sort and filter documents'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('All Resources'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Show Documents'));
+        await tester.pumpAndSettle();
+        expect(lib.controller.query.mine, isFalse);
+        expect(_rowLabels(tester, 1), [
+          'All Categories (6)',
+          'Corporate Real Estate',
+          ..._FarAlong.libraryCategories.where((c) => c != 'Corporate Real Estate'),
+        ]);
+        expect(_rowLabels(tester, 2), [
+          'All Formats',
+          'Text (3)',
+          ..._FarAlong.libraryFormats.where((f) => f.type != LibraryFileType.text).map(_facetLabel),
+        ]);
+        expect(tester.widget<IcrChip>(find.widgetWithText(IcrChip, 'All Formats')).tone, ChipTone.outlined);
+        for (final label in ['Corporate Real Estate', 'Text (3)']) {
+          final chip = find.widgetWithText(IcrChip, label);
+          expect(chip, findsOneWidget, reason: '$label built, so on screen');
+          expect(tester.widget<IcrChip>(chip).tone, ChipTone.primary);
+          expect(tester.getTopLeft(chip).dx, greaterThanOrEqualTo(0), reason: '$label in sight');
+          expect(tester.getTopRight(chip).dx, lessThanOrEqualTo(390), reason: '$label in sight');
+        }
+
+        // Another format tapped: it stays where it is and the row is the library's own again.
+        await tester.tap(find.widgetWithText(IcrChip, 'PDF (9)'));
+        await tester.pumpAndSettle();
+        expect(lib.controller.query.fileType, LibraryFileType.pdf);
+        expect(_rowLabels(tester, 2), ['All Formats', ..._FarAlong.libraryFormats.map(_facetLabel)]);
+        expect(_rowLabels(tester, 1)[1], 'Corporate Real Estate', reason: 'the category row keeps its lit chip first');
+      },
+    );
+
+    testWidgets('in My Contributions the chips follow an upload and a deletion', (tester) async {
+      final lib = await _pumpLibrary(tester, initial: const LibraryQuery(mine: true));
+      expect(_rowLabels(tester, 2), ['All Formats', 'PDF (1)', 'Spreadsheet (2)', 'Image (1)']);
+      lib.device.picks.add([pickedFile('Night rounds.docx', size: 2048)]);
+      await tester.tap(find.text('Upload Resource').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select Files'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Type a category, sub-category or specialization'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Security').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(CommunityButton, 'Upload'));
+      await tester.pumpAndSettle();
+      expect(find.byType(UploadDocumentScreen), findsNothing);
+      expect(find.byType(DocumentCard), findsNWidgets(4));
+      expect(_rowLabels(tester, 1), [
+        'All Categories (3)',
+        'Integrated Facility Management',
+        'Security',
+        'Corporate Real Estate',
+      ]);
+      expect(_rowLabels(tester, 2), ['All Formats', 'PDF (1)', 'Word (1)', 'Spreadsheet (2)', 'Image (1)']);
+
+      // The member's picture (d9) deleted on its page: its format leaves the chips.
+      await tester.tap(find.text('Chiller Plant Room Walk-down'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Delete'));
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Delete')));
+      await tester.pumpAndSettle();
+      expect(find.byType(DocumentScreen), findsNothing);
+      expect(find.byType(DocumentCard), findsNWidgets(3));
+      expect(_rowLabels(tester, 2), ['All Formats', 'PDF (1)', 'Word (1)', 'Spreadsheet (2)']);
+      expect(_rowLabels(tester, 1), [
+        'All Categories (3)',
+        'Security',
+        'Integrated Facility Management',
+        'Corporate Real Estate',
+      ]);
+      expect(lib.repo.count('myFacets'), 3, reason: 'on start, after the upload and after the deletion');
+    });
 
     testWidgets('a failed read offers Try again, which reads again', (tester) async {
       final repo = FakeLibrary()..failures['documents'] = ApiError('Server down', statusCode: 500);
@@ -1056,6 +1867,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(lib.repo.count('documents'), 2);
       expect(lib.repo.count('categories'), 2);
+      expect(lib.repo.count('myFacets'), 2, reason: 'the member’s own chips too');
       expect(lib.controller.unread, 2);
     });
 

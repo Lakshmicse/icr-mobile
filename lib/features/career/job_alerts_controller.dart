@@ -32,8 +32,15 @@ class JobAlertsController extends CareerController {
   /// New matches across every alert: the board's "N new" on Alerts.
   int get totalNew => _alerts.fold(0, (n, a) => n + a.newMatches);
 
-  Future<void> start() async {
+  /// Reads the list; [openId] then opens that alert's matches (a link to one search, `/career/alerts?search=<id>`, as
+  /// an alert's email and notice send it, which the website opens the same way). An id the list does not hold opens
+  /// nothing.
+  Future<void> start({String? openId}) async {
     await Future.wait([_load(), loadUnread()]);
+    if (openId == null || _openId != null) return;
+    for (final alert in _alerts) {
+      if (alert.id == openId) return toggleMatches(alert);
+    }
   }
 
   Future<void> refresh() async {

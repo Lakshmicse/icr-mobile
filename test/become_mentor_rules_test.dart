@@ -20,22 +20,22 @@ void main() {
 
     test('everything a submit needs, in the order the form asks for it', () {
       expect(profile(const MentorProfileFacts(), forSubmit: true), [
-        'Describe how you mentor in at least 100 characters.',
-        'Add at least one area of expertise. This is how mentees find you.',
-        'Choose who you want to mentor.',
+        'Describe your mentoring approach (minimum 100 characters).',
+        'Add your areas of expertise to help mentees discover you.',
+        'Select the types of mentees you’d like to mentor.',
       ]);
     });
 
     test('bioNeeded / bioMore name how many characters there are', () {
       expect(
         profile(MentorProfileFacts(bioHtml: bio(0)), forSubmit: true).first,
-        'Describe how you mentor in at least 100 characters.',
+        'Describe your mentoring approach (minimum 100 characters).',
       );
       expect(
         profile(MentorProfileFacts(bioHtml: bio(6)), forSubmit: true).first,
-        'Describe how you mentor in at least 100 characters (6 so far).',
+        'Describe your mentoring approach (minimum 100 characters, 6 so far).',
       );
-      expect(profile(MentorProfileFacts(bioHtml: bio(99)), forSubmit: true).first, contains('(99 so far)'));
+      expect(profile(MentorProfileFacts(bioHtml: bio(99)), forSubmit: true).first, contains('99 so far).'));
       expect(
         profile(
           MentorProfileFacts(bioHtml: bio(100), competencies: const ['x'], targetAudiences: const ['EARLY_CAREER']),
@@ -51,7 +51,7 @@ void main() {
           MentorProfileFacts(bioHtml: '<p><strong>${'a' * 50}</strong></p><p>${'b' * 48}</p>'),
           forSubmit: true,
         ).first,
-        contains('(99 so far)'),
+        contains('99 so far).'),
       );
       expect(htmlToPlainText('<p>A&nbsp;&amp;&nbsp;B &lt;ok&gt;</p>'), 'A & B <ok>');
       expect(htmlToPlainText(null), '');
@@ -60,7 +60,7 @@ void main() {
     test('bioTooLong applies to a draft too, and is judged on the stored HTML', () {
       final huge = 'a' * 20001;
       expect(profile(MentorProfileFacts(bioHtml: huge)), [
-        '“How You Mentor” is too long. Keep it under 20,000 characters.',
+        'Your mentoring approach is too long. Keep it under 20,000 characters.',
       ]);
       expect(profile(MentorProfileFacts(bioHtml: 'a' * 20000)), isEmpty);
     });
@@ -71,21 +71,24 @@ void main() {
       ]);
       expect(profile(MentorProfileFacts(competencies: List.filled(12, 'x'))), isEmpty);
       final needsArea = profile(const MentorProfileFacts(bioHtml: null), forSubmit: true);
-      expect(needsArea, contains('Add at least one area of expertise. This is how mentees find you.'));
+      expect(needsArea, contains('Add your areas of expertise to help mentees discover you.'));
       expect(
         profile(const MentorProfileFacts(expertiseKeys: ['facilities']), forSubmit: true),
-        isNot(contains('Add at least one area of expertise. This is how mentees find you.')),
+        isNot(contains('Add your areas of expertise to help mentees discover you.')),
       );
     });
 
     test('topicsMax', () {
-      expect(profile(MentorProfileFacts(topics: List.filled(13, 't'))), ['Keep “Conversation Topics” to 12 topics.']);
+      expect(profile(MentorProfileFacts(topics: List.filled(13, 't'))), ['Keep “Happy to Talk About” to 12 topics.']);
       expect(profile(MentorProfileFacts(topics: List.filled(12, 't'))), isEmpty);
     });
 
     test('audienceNeeded only at submit', () {
       expect(profile(const MentorProfileFacts(targetAudiences: [])), isEmpty);
-      expect(profile(const MentorProfileFacts(), forSubmit: true), contains('Choose who you want to mentor.'));
+      expect(
+        profile(const MentorProfileFacts(), forSubmit: true),
+        contains('Select the types of mentees you’d like to mentor.'),
+      );
     });
 
     test('targetRolesMax', () {
@@ -96,7 +99,9 @@ void main() {
     });
 
     test('availabilityNoteMax', () {
-      expect(profile(MentorProfileFacts(availabilityNote: 'a' * 281)), ['Keep “Availability Note” to 280 characters.']);
+      expect(profile(MentorProfileFacts(availabilityNote: 'a' * 281)), [
+        'Keep “Preferred Days & Times” to 280 characters.',
+      ]);
       expect(profile(MentorProfileFacts(availabilityNote: 'a' * 280)), isEmpty);
     });
 
@@ -116,8 +121,8 @@ void main() {
         'Add a profile photo. It is the first thing a mentee sees.',
         'Add your current role.',
         'Add your years in the profession.',
-        'Add at least one language you mentor in.',
-        'Add at least one role to your career history.',
+        'Add the languages you mentor in.',
+        'Add at least one role to your professional experience.',
       ]);
     });
 
@@ -134,7 +139,7 @@ void main() {
 
     test('roleMax, roleMin, roleNeeded', () {
       expect(person(MentorPersonFacts(designation: 'a' * 101)), [
-        'Keep your current role to 100 characters. Enter the job title only.',
+        'Keep your current role to 100 characters, just the job title.',
       ]);
       expect(person(const MentorPersonFacts(designation: 'a')), ['Your current role needs at least 2 characters.']);
       expect(
@@ -160,18 +165,18 @@ void main() {
       expect(person(MentorPersonFacts(languages: List.filled(8, 'l'))), isEmpty);
       expect(
         person(const MentorPersonFacts(languages: []), forSubmit: true),
-        contains('Add at least one language you mentor in.'),
+        contains('Add the languages you mentor in.'),
       );
     });
 
     test('experienceNeeded counts the career history', () {
       expect(
         person(const MentorPersonFacts(experienceCount: 0), forSubmit: true),
-        contains('Add at least one role to your career history.'),
+        contains('Add at least one role to your professional experience.'),
       );
       expect(
         person(const MentorPersonFacts(experienceCount: 1), forSubmit: true),
-        isNot(contains('Add at least one role to your career history.')),
+        isNot(contains('Add at least one role to your professional experience.')),
       );
     });
 

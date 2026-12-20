@@ -203,3 +203,49 @@ Owner, with screenshots of the website's 1:1 mentoring page, Host a group sessio
 * **Create a Plan** (`ongoing_plan_form.dart`, `openOngoingPlanForm`): the website's dialog full screen: Title, Description, Cover Image, Free or Paid, Price per Term (at least ₹500), Billed Every, Sessions a Month, Session Length, What Else Is Included, Published. A new plan opens at ₹25,000 a month, 2 sessions of 1 hour, a draft. Tests: `test/ongoing_plan_form_test.dart` (6). `plan_form.dart` is gone.
 * **The tab's sections** carry the website's words: a count beside each title, the line under it, the button (Add 1:1 Mentoring, Host a Group Session, Add Resource, Create a Plan) and the empty sentence. The 7 Nov tabs stay.
 * **Not drawn on a phone:** the website's side cards (How it works, Summary, the live preview and the ready-to-publish checklist) and the map pin for a venue (a typed line; a saved pin is kept while the line is unchanged).
+
+
+## 16 Nov 2026: "Completed" and "In Progress", never "Held"
+
+The owner, on the Offerings tab's group sessions (three read "Held"): "the text has to be Completed if all the sessions are done; if not completed but sessions have started, show In Progress."
+
+- `seriesState` (`mentorship_my/series_status.dart`) reads a series from its own status and its days: Draft; Open for Registration (no day begun); In Progress (a day done or begun, days still to come); Completed (closed by the mentor, or every remaining day done; a cancelled day counts for neither); Cancelled. Each has its pill colour (`SeriesState.tone`): In Progress blue, Completed grey.
+- The mentor's offering cards and session sheet read it at `mentoringNow()`, and so do the member's group session card and page (`_seriesStateOf`), so both sides say the same.
+- A single finished session now reads "Completed" wherever it said "Held": a series' day, a 1:1 session (`SessionStatus.completed`), the calendar, a pairing's plan.
+- Tests: `series_status_test.dart`, `mentor_offerings_groups_test.dart` ("a series under way reads In Progress…").
+
+## 9 Dec 2026: "My" in the load errors (owner)
+
+"Unable to Load Your Storefront", "Unable to Load Your Plans", "Unable to Load Your Group Sessions" and the composer's "Unable to Load Your Meeting Formats" read "Unable to Load My …", as the member's own things now do on every mentoring screen. Tests: `mentor_offerings_test.dart`, `mentor_offerings_groups_test.dart`, `mentoring_composer_test.dart`.
+
+## 10 Dec 2026: the Offerings tab of My Mentoring (owner)
+
+The Mentor Dashboard is gone (`mentor_desk.md`, "10 Dec 2026"): `OfferingsPanel` is the Offerings tab of **My Mentoring** (`lib/features/mentorship_my/hub/my_mentoring_page.dart`; `docs/mentoring/MENTORING_SIDES.md` §10), shown while the member mentors, and the website's "You're Not Listed as a Mentor Yet" while they have no mentor profile.
+
+- **It opens on the section a link names** (`OfferingsPanel.section`): `group` or `groups` Group Mentoring, `resources` Resources, `plans` 1:1 Mentoring scrolled to Ongoing Plans once they have answered, `mentoring` or none 1:1 Mentoring at its top; a link naming another section while the tab is open switches the panel in place, keeping what it read (`focusRequest`). Test: `test/offerings_panel_section_test.dart`.
+- **Programmes first, under headings** (DC1-5): 1:1 Mentoring lists the programmes under "Programmes · n", then the single sessions under "Single Sessions · n" (the website's `SectionSubhead`, drawn as the app's small grey capitals, `GroupLabel`); a heading only over a kind that has rows. The section's count still counts both.
+- **The pills stay pinned** (DC1-7): the website stacks the sections; the app keeps its three pills (1:1 Mentoring · Group Mentoring · Resources; owner, 7 Nov) and now pins them with a hairline under them, as the two sides pin their sub-tabs. On My Mentoring the header card scrolls away first, then the list scrolls under the pills, which sit right under the page's tab row. Each pill has its own list and opens at its top. The line that says what stops the storefront (with Accept Seller Terms) is now the first line of the list, under the pills.
+- **The way here from an empty Mentees list** (LB-2): Mentor Engagements' "No Mentees Yet" offers Open Offerings, which switches My Mentoring to this tab rather than pushing a second page.
+
+Tests: `test/f3_g3b_offerings_test.dart` (the headings and the pinned pills, alone and on My Mentoring), `test/offerings_panel_section_test.dart`, `test/mentor_engagements_test.dart` (Open Offerings). Left for the owner: the website shows the first three programmes and then "Show N more programmes"; the app shows them all.
+
+## 11 Dec 2026: fix round 4, beside the Offerings tab
+
+Nothing on the Offerings tab itself changed in fix round 4 (`docs/mentoring/MENTORING_SIDES.md` §10). Two things next to it did:
+
+- **The Overview's empty Group Sessions card** reads the website's sentence, "Share your expertise with multiple mentees at once, without affecting your 1:1 availability.", over Create a Group Session, which opens this tab's group session composer (R2-3). Test: `test/f4_h2_overview_test.dart`.
+- **A cohort is not one of the programmes sold here.** The programmes on 1:1 Mentoring are the mentor's own, which one member asks for or buys at a time; a cohort is a structured programme a mentor organises for a group of mentees and mentors, with applications and pairing, and it lives on My Mentoring's Cohorts tab. Its Open a Cohort and Manage open the app's own organiser screens: `/mentorship/mentor/programmes/new` (Open a Cohort, `CohortComposerScreen`) and `/mentorship/mentor/programmes/<slug>` (the organiser's page of one cohort, `CohortManageScreen`), in `lib/features/mentorship_my/cohorts/` (LB-6; [`mentoring.md`](mentoring.md), "10 Dec 2026").
+
+No golden of this tab moved.
+
+## 11 Dec 2026: fix round 5, the rows' words
+
+The final review of build 3 (`docs/mentoring/MENTORING_SIDES.md` §10, "Fix round 5") changed three lines on this tab, all words:
+
+| Was | Now |
+| --- | --- |
+| A single session's row: "1:1 Session · ₹499" | "1:1 Call · ₹499": one kind has one name on every mentoring screen (`ServiceKind.oneOnOne`, T3-11) |
+| A programme's row: "2 sessions · 6 months to use them" | "2 sessions in order · use within 6 months", the website's `PlanRow` (T3-12) |
+| The count under a programme or an ongoing plan: "0 members" | "0 subscribers", as the website's `PlanRow` says for both (T3-12) |
+
+The service form's title would now read "Edit 1:1 Call", but a 1:1 opens the composer (Add 1:1 Mentoring), never that form. Tests: `test/mentor_offerings_test.dart`, `test/mentor_offerings_groups_test.dart`. No golden draws these rows.

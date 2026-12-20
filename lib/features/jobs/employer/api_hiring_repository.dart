@@ -9,6 +9,7 @@ import '../../../core/config.dart';
 import 'hiring_models.dart';
 import 'hiring_repository.dart';
 import 'interview_brief_models.dart';
+import 'pipeline/pipeline_models.dart';
 
 /// The employer screens from the API, signed in as a member of the hiring team.
 class ApiHiringRepository implements HiringRepository {
@@ -169,6 +170,8 @@ class ApiHiringRepository implements HiringRepository {
     });
   }
 
+  /// A page of the pipeline. Since 1 Nov 2026 the API pages it (`{ data, meta }`, at most 100 a page) and sends no
+  /// counts with it: those are [pipelineSummary]'s.
   @override
   Future<ApplicantsPage> applicants(
     String jobId, {
@@ -176,20 +179,46 @@ class ApiHiringRepository implements HiringRepository {
     String sort = 'recent',
     int? minRating,
     bool qualifiedOnly = false,
+    int page = 1,
+    int limit = pipelinePageSize,
   }) async {
     final res = await _map('GET', '/jobs/$jobId/applications', null, {
-      'limit': 100,
+      'page': page,
+      'limit': limit,
       'stage': ?stage,
       'sort': sort,
       'minRating': ?minRating,
       if (qualifiedOnly) 'qualifiedOnly': true,
     });
-    final counts = (res['stageCounts'] as Map?) ?? const {};
+    final rows = [for (final row in _maps(res['data'])) Applicant.fromJson(row, apiBase: api.dio.options.baseUrl)];
+    final meta = (res['meta'] as Map?) ?? const {};
+    final total = (meta['total'] as num?)?.toInt() ?? rows.length;
+    final next = meta['hasNext'];
     return ApplicantsPage(
-      applicants: [for (final row in _maps(res['data'])) Applicant.fromJson(row, apiBase: api.dio.options.baseUrl)],
-      stageCounts: {for (final e in counts.entries) '${e.key}': (e.value as num).toInt()},
+      applicants: rows,
+      total: total,
+      page: (meta['page'] as num?)?.toInt() ?? page,
+      hasMore: next is bool ? next : page * limit < total,
     );
   }
+
+  @override
+  Future<PipelineSummary> pipelineSummary(
+    String jobId, {
+    String? stage,
+    int? minRating,
+    bool qualifiedOnly = false,
+  }) async => PipelineSummary.fromJson(
+    await _map('GET', '/jobs/$jobId/applications/summary', null, {
+      'stage': ?stage,
+      'minRating': ?minRating,
+      if (qualifiedOnly) 'qualifiedOnly': true,
+    }),
+  );
+
+  /// The job's title alone (a team member's read is not counted as a view of the posting).
+  @override
+  Future<PipelineJob> pipelineJob(String jobId) async => PipelineJob.fromJson(await _map('GET', '/jobs/$jobId'));
 
   @override
   Future<ApplicantDetail> applicant(String applicationId) async {
@@ -222,10 +251,18 @@ class ApiHiringRepository implements HiringRepository {
   }
 
   @override
-  Future<void> moveStage(String applicationId, String stage, {String? note}) async {
+  Future<void> moveStage(
+    String applicationId,
+    String stage, {
+    String? note,
+    String? rejectionReason,
+    String? message,
+  }) async {
     await _send('PATCH', '/applications/$applicationId/stage', {
       'stage': stage,
       if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      'rejectionReason': ?rejectionReason,
+      if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
     });
   }
 

@@ -14,19 +14,21 @@ import 'package:icr_mobile/core/auth/session_user.dart';
 import 'package:icr_mobile/core/auth/token_store.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/features/auth/sign_in_screen.dart';
-import 'package:icr_mobile/features/feed/demo_feed_repository.dart';
-import 'package:icr_mobile/features/feed/feed_controller.dart';
-import 'package:icr_mobile/features/feed/home_screen.dart';
 import 'package:icr_mobile/features/account/account_models.dart';
 import 'package:icr_mobile/features/account/demo_account_repository.dart';
 import 'package:icr_mobile/features/profile/profile_drawer.dart';
 import 'package:icr_mobile/features/profile/profile_drawer_data.dart';
 import 'package:icr_mobile/features/shell/app_shell.dart';
 import 'package:icr_mobile/features/shell/icr_bottom_nav.dart';
+import 'package:icr_mobile/features/timeline/data/demo_timeline_repository.dart';
+import 'package:icr_mobile/features/timeline/look/li_look.dart';
+import 'package:icr_mobile/features/timeline/timeline_screen.dart';
 import 'package:icr_mobile/features/workspaces/role_workspaces.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/fonts.dart';
+import '../helpers/li_phone.dart';
+import '../helpers/timeline_harness.dart';
 
 /// Renders the screens at the design's frame (390 wide, 2x) so they can be
 /// laid over the design image. Refresh with `flutter test --update-goldens
@@ -57,26 +59,32 @@ void main() {
     });
   }
 
-  testWidgets('home (demo content) at 390 × 1996', (tester) async {
-    tester.view.physicalSize = const Size(780, 3992);
-    tester.view.devicePixelRatio = 2;
-    addTearDown(tester.view.reset);
-
-    final feed = FeedController(DemoFeedRepository());
-    await tester.runAsync(feed.start);
+  /// Home as the app draws it: LinkedIn's timeline (the demo content) inside ICR's shell, its bottom bar and Saathi's
+  /// button, at LinkedIn's reference frame with a 24 dp status bar (1080 x 2400 px, `li/home-00.png`'s frame).
+  testWidgets("home (the demo timeline in the shell) at LinkedIn's frame", (tester) async {
+    useLinkedInPhone(tester);
+    tester.view.padding = const FakeViewPadding(top: LiLook.statusBar * LiLook.refDpr);
+    final controller = await startedTimeline(tester, DemoTimelineRepository());
     await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: buildAppTheme(),
-        home: ChangeNotifierProvider.value(
-          value: feed,
-          child: HomeScreen(viewer: DemoFeedRepository.me, onAccount: () {}),
+      timelineApp(
+        controller,
+        NavSpy().nav,
+        RepaintBoundary(
+          key: const ValueKey('frame'),
+          child: AppShell(home: TimelineScreen(viewer: DemoTimelineRepository.me)),
         ),
       ),
     );
     await precacheAll(tester);
-    await export(tester, find.byType(HomeScreen), 'home_demo');
-    await expectLater(find.byType(HomeScreen), matchesGoldenFile('goldens/home_demo.png'));
+    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
+    late ui.Image image;
+    await tester.runAsync(() async => image = await boundary.toImage(pixelRatio: LiLook.refDpr));
+    await tester.runAsync(() async {
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      Directory('build/screens').createSync(recursive: true);
+      File('build/screens/home_demo.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+    });
+    await expectLater(image, matchesGoldenFile('goldens/home_demo.png'));
   });
 
   for (final dark in [false, true]) {
@@ -143,19 +151,9 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
 
-    final feed = FeedController(DemoFeedRepository());
-    await tester.runAsync(feed.start);
+    final controller = await startedTimeline(tester, DemoTimelineRepository());
     await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: buildAppTheme(),
-        home: ChangeNotifierProvider.value(
-          value: feed,
-          child: AppShell(
-            home: HomeScreen(viewer: DemoFeedRepository.me, onAccount: () {}),
-          ),
-        ),
-      ),
+      timelineApp(controller, NavSpy().nav, AppShell(home: TimelineScreen(viewer: DemoTimelineRepository.me))),
     );
     await precacheAll(tester);
     await tester.tap(find.text('Discover'));
@@ -246,7 +244,10 @@ void main() {
     addTearDown(tester.view.reset);
 
     final tokens = _NoTokens();
-    final auth = AuthController(api: ApiClient(tokens: tokens), tokens: tokens);
+    final auth = AuthController(
+      api: ApiClient(tokens: tokens),
+      tokens: tokens,
+    );
     final repo = DemoAccountRepository(
       companies: const MyCompanies(
         personalRole: 'PROFESSIONAL',
@@ -271,7 +272,10 @@ void main() {
             backgroundColor: Colors.white,
             body: Align(
               alignment: Alignment.topLeft,
-              child: SizedBox(width: ProfileDrawer.width, child: ProfileDrawer(companiesRepository: repo)),
+              child: SizedBox(
+                width: ProfileDrawer.width,
+                child: ProfileDrawer(companiesRepository: repo),
+              ),
             ),
           ),
         ),

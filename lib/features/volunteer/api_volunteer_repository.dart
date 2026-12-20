@@ -7,9 +7,11 @@ import 'volunteer_repository.dart';
 
 /// Get Involved from the API: `GET /mentorship/cpd/summary` and `/mentorship/cpd/target` (the CPD
 /// ledger), `GET /auth/me` (the form's starting values), `GET /chapters` ("Which chapter?") and
-/// `POST /contact` with topic `VOLUNTEER` (the website sends volunteer applications to the same contact
-/// form: the portal has no endpoint of its own for them). `POST /contact` is public and throttled to 5 a
-/// minute per IP; the API files the message as a CRM lead and tells the ICR inbox.
+/// `POST /contact` with topic `GET_INVOLVED` (the website sends volunteer applications to the same contact
+/// form: the portal has no endpoint of its own for them). The website links with `?topic=VOLUNTEER` and
+/// has filed that under Get Involved since 9 Nov 2026, when the API began to take only `CONTACT_TOPICS`.
+/// `POST /contact` is public and throttled to 5 a minute per IP; the API files the message as a CRM lead
+/// and tells the ICR inbox.
 class ApiVolunteerRepository implements VolunteerRepository {
   ApiVolunteerRepository({required ApiClient api}) : _api = CommunityApi(api);
 
@@ -81,7 +83,7 @@ class ApiVolunteerRepository implements VolunteerRepository {
         name: a.name.trim(),
         email: a.email.trim(),
         phone: a.phone?.trim(),
-        topic: ContactTopic.volunteer,
+        topic: ContactTopic.getInvolved,
         message: a.composed,
       ).toJson(),
     );

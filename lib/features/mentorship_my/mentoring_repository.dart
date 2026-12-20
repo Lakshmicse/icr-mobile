@@ -8,6 +8,8 @@ import '../../core/api/api_error.dart';
 import '../../core/config.dart';
 import 'mentoring_models.dart';
 import 'mentoring_clock.dart';
+import 'my_mentoring_controller.dart' show MentoringSide;
+import 'sessions/session_items.dart' show programmeStepTitle;
 import '../payments/checkout_start.dart' show CheckoutStart;
 
 /// Everything after a member finds a mentor, from the API: pairings and what
@@ -271,6 +273,7 @@ class MentoringRepository {
       cadence: res['cadence'] as String?,
       timezone: res['timezone'] as String? ?? 'Asia/Kolkata',
       discoverable: res['discoverable'] != false,
+      targetCertification: _nonEmpty(res['targetCertification']),
     );
   }
 
@@ -284,6 +287,227 @@ class MentoringRepository {
         if (c['label'] is String) c['label'] as String,
     ];
   }
+
+  // --- The two sides: sessions by period, purchases by scope, the calendar --------
+
+  /// Every pairing session the caller is in, either side, dated in [from, to) (`GET /mentorship/sessions`, at most
+  /// 62 days). Each row says the caller's side and, while REQUESTED, whose answer it waits for.
+  Future<List<PairingSession>> sessionsBetween(DateTime from, DateTime to) async => [
+    for (final s in await _getList('/mentorship/sessions', _window(from, to))) sessionFrom(s),
+  ];
+
+  /// Every paid call the caller is in, either side of the sale, dated in [from, to).
+  Future<List<RangeBooking>> bookingsBetween(DateTime from, DateTime to) async => [
+    for (final b in await _getList('/mentor-services/bookings/range', _window(from, to))) rangeBookingFrom(b),
+  ];
+
+  /// The group sessions the caller hosts, held ones included; a draft is the host's sketch, so it is left out.
+  Future<List<GroupSession>> hostedGroupSessions() async {
+    final res = await _get('/mentorship/group-sessions', {'mine': true, 'limit': 100});
+    return [
+      for (final g in asMaps(res['data']))
+        if (g['status'] != 'DRAFT') groupFrom(g),
+    ];
+  }
+
+  /// The group sessions the caller holds a seat at, past ones included.
+  Future<List<GroupSession>> registeredGroupSessions() async {
+    final res = await _get('/mentorship/group-sessions', {'registered': true, 'limit': 100});
+    return [for (final g in asMaps(res['data'])) groupFrom(g)];
+  }
+
+  /// A page of what the caller bought ([seller] false) or sold: [scope] `open`, `closed` or `all`; [requests] `only`
+  /// keeps the 1:1 sessions asked for and not booked yet, `exclude` drops them, null keeps everything.
+  Future<PageOf<ServicePurchase>> purchasesPage({
+    required bool seller,
+    String scope = 'all',
+    String? requests,
+    int page = 1,
+    int limit = 20,
+  }) async {
+    final res = await _get('/mentor-services/purchases/mine', {
+      'side': seller ? 'SELLER' : 'BUYER',
+      'scope': scope,
+      'requests': ?requests,
+      'page': page,
+      'limit': limit,
+    });
+    final meta = res['meta'] as Map<String, dynamic>? ?? const {};
+    return PageOf(
+      [for (final p in asMaps(res['data'])) purchaseFrom(p)],
+      hasNext: meta['hasNext'] == true,
+      total: asInt(meta['total']),
+    );
+  }
+
+  /// The first page of [purchasesPage], its rows.
+  Future<List<ServicePurchase>> purchasesWhere({
+    required bool seller,
+    String scope = 'all',
+    String? requests,
+    int limit = 50,
+  }) async => (await purchasesPage(seller: seller, scope: scope, requests: requests, limit: limit)).items;
+
+  /// The calendar's month: both feeds, the group sessions the caller hosts (the mentor's side) and those they hold a
+  /// seat at (the mentee's, past ones included), one entry per day inside [from, to), every entry with its side. A
+  /// feed that fails fails the month; a group read that fails leaves its entries out. A mentoring session reads
+  /// "Mentoring Session", or its programme step when the term behind it is readable. [hostedGroups] and
+  /// [registeredGroups] read each side's group sessions only for a side the member holds (the website's `useMyGroups`).
+  Future<List<CalendarItem>> calendarFor(
+    DateTime from,
+    DateTime to, {
+    bool hostedGroups = true,
+    bool registeredGroups = true,
+  }) async {
+    Future<List<T>> quietly<T>(Future<List<T>> Function() read) async {
+      try {
+        return await read();
+      } catch (_) {
+        return const [];
+      }
+    }
+
+    final feeds = await Future.wait<Object>([
+      sessionsBetween(from, to),
+      bookingsBetween(from, to),
+      hostedGroups ? quietly(hostedGroupSessions) : Future.value(const <GroupSession>[]),
+      registeredGroups ? quietly(registeredGroupSessions) : Future.value(const <GroupSession>[]),
+    ]);
+    final sessions = feeds[0] as List<PairingSession>;
+    final bookings = feeds[1] as List<RangeBooking>;
+    final hosted = feeds[2] as List<GroupSession>;
+    final registered = feeds[3] as List<GroupSession>;
+    // The terms behind the sessions, for a programme step's title: sold ones for the mentor's side, bought ones for
+    // the mentee's, read only when that side has a session this month.
+    final terms = await Future.wait([
+      sessions.any((s) => s.viewerIsMentor == true) ? quietly(soldTerms) : Future.value(const <PlanTerm>[]),
+      sessions.any((s) => s.viewerIsMentor == false) ? quietly(planTerms) : Future.value(const <PlanTerm>[]),
+    ]);
+    final items = <CalendarItem>[
+      for (final s in sessions)
+        CalendarItem(
+          kind: CalendarKind.session,
+          id: s.id,
+          title: programmeStepTitle(s.id, s.viewerIsMentor == true ? terms[0] : terms[1]) ?? 'Mentoring Session',
+          at: s.scheduledAt,
+          durationMin: s.durationMin,
+          status: _sessionStatusKey(s.status),
+          mentorshipId: s.mentorshipId,
+          counterpartName: s.counterpart?.name,
+          meetingLink: s.meetingLink,
+          mode: s.mode,
+          side: switch (s.viewerIsMentor) {
+            true => MentoringSide.mentor,
+            false => MentoringSide.mentee,
+            null => null,
+          },
+        ),
+      for (final b in bookings)
+        CalendarItem(
+          kind: CalendarKind.booking,
+          id: b.id,
+          title: b.title,
+          at: b.scheduledAt,
+          durationMin: b.durationMin,
+          status: b.status,
+          purchaseId: b.purchaseId,
+          counterpartName: b.counterpart?.name,
+          meetingLink: b.meetingLink,
+          mode: b.mode,
+          side: b.side,
+        ),
+      for (final g in hosted) ..._groupDays(g, MentoringSide.mentor, from, to),
+      for (final g in registered)
+        if (!hosted.any((h) => h.id == g.id)) ..._groupDays(g, MentoringSide.mentee, from, to),
+    ];
+    items.sort((a, b) {
+      final at = a.at.compareTo(b.at);
+      return at != 0 ? at : a.id.compareTo(b.id);
+    });
+    return items;
+  }
+
+  /// One calendar entry per day of [g] inside [from, to). The host of a session the member joined is the other side;
+  /// one they host has a room, not a person.
+  List<CalendarItem> _groupDays(GroupSession g, MentoringSide side, DateTime from, DateTime to) {
+    final days = g.occurrences.isNotEmpty
+        ? g.occurrences
+        : [GroupOccurrence(id: g.id, seq: 1, scheduledAt: g.scheduledAt, durationMin: g.durationMin, status: g.status)];
+    return [
+      for (final o in days)
+        if (!o.scheduledAt.isBefore(from) && o.scheduledAt.isBefore(to))
+          CalendarItem(
+            kind: CalendarKind.group,
+            id: '${g.id}:${o.seq}',
+            title: g.title,
+            at: o.scheduledAt,
+            durationMin: o.durationMin,
+            // A cancelled series cancels every day; otherwise each day says where it got to.
+            status: g.status == 'CANCELLED' ? 'CANCELLED' : o.status,
+            counterpartName: side == MentoringSide.mentee ? g.host.name : null,
+            meetingLink: g.meetingLink,
+            mode: g.mode,
+            side: side,
+            groupSessionId: g.id,
+          ),
+    ];
+  }
+
+  static String _sessionStatusKey(SessionStatus s) => switch (s) {
+    SessionStatus.requested => 'REQUESTED',
+    SessionStatus.scheduled => 'SCHEDULED',
+    SessionStatus.completed => 'COMPLETED',
+    SessionStatus.cancelled => 'CANCELLED',
+    SessionStatus.noShow => 'NO_SHOW',
+  };
+
+  /// The mentor answers a missed-session report made against them; ICR decides.
+  Future<void> objectNoShow(String purchaseId, String note) =>
+      _send('POST', '/mentor-services/purchases/$purchaseId/no-show/object', {'note': note.trim()});
+
+  /// The mentor refunds a running term: it ends today and their earnings for it are reversed.
+  Future<void> refundPlanTerm(String subscriptionId, {String? reason}) => _send(
+    'POST',
+    '/mentor-plans/subscriptions/$subscriptionId/refund',
+    {if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim()},
+  );
+
+  /// The mentors the API suggests to the member, best match first.
+  Future<List<RecommendedMentor>> recommendedMentors() async => [
+    for (final m in await _getList('/mentorship/mentors/recommended'))
+      if (m['id'] is String)
+        RecommendedMentor(
+          mentorProfileId: m['id'] as String,
+          person: personFrom(m['user'] as Map<String, dynamic>?, subline: _nonEmpty(m['headline'])),
+          matchScore: (m['matchScore'] as num?)?.toDouble(),
+        ),
+  ];
+
+  /// The member's target certification and whether they gave a mobile number. Each read failing on its own leaves its
+  /// fact empty; this never throws.
+  Future<MatchingFacts> matchingFacts() async {
+    Future<Map<String, dynamic>?> quietly(String path) async {
+      try {
+        return await _get(path);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final reads = await Future.wait([quietly('/mentorship/mentees/me'), quietly('/users/me/profile')]);
+    final mentee = reads[0];
+    final me = reads[1];
+    final user = me?['user'] is Map ? me!['user'] as Map : me;
+    return MatchingFacts(
+      targetCertification: _nonEmpty(mentee?['targetCertification']),
+      hasPhone: user != null && _nonEmpty(user['phone']) != null,
+    );
+  }
+
+  static Map<String, dynamic> _window(DateTime from, DateTime to) => {
+    'from': from.toUtc().toIso8601String(),
+    'to': to.toUtc().toIso8601String(),
+  };
 
   // --- Bookings --------------------------------------------------------------
 
@@ -789,6 +1013,11 @@ class MentoringRepository {
 
   Future<void> withdrawPurchaseIssue(String id) => _send('POST', '/mentor-services/purchases/$id/withdraw-issue');
 
+  /// The buyer's answer to a written consultation answered after its deadline: keep the answer ([accept]; the refund
+  /// is cancelled and the sale settles), or keep the refund.
+  Future<void> decideLateAnswer(String id, {required bool accept}) =>
+      _send('POST', '/mentor-services/purchases/$id/late-answer', {'decision': accept ? 'ACCEPT' : 'REFUND'});
+
   // --- Programmes --------------------------------------------------------------
 
   /// Programmes, newest first; [status] is OPEN (applications open), RUNNING, ... or null for all.
@@ -885,6 +1114,8 @@ class MentoringRepository {
           _nonEmpty(j['title']) ??
           (company is Map ? _nonEmpty(company['name']) : null) ??
           _nonEmpty(j['companyName']),
+      title: _nonEmpty(j['title']),
+      company: company is Map ? _nonEmpty(company['name']) : null,
     );
   }
 
@@ -956,6 +1187,12 @@ class MentoringRepository {
         'MENTEE' => false,
         _ => null,
       },
+      awaiting: switch (s['awaiting']) {
+        'MENTOR' => 'MENTOR',
+        'MENTEE' => 'MENTEE',
+        _ => null,
+      },
+      place: MeetingPlace.fromJson(s),
     );
   }
 
@@ -972,6 +1209,7 @@ class MentoringRepository {
       targetDate: parseDate(g['targetDate']),
       createdByName: by == null ? null : '${by['firstName'] ?? ''} ${by['lastName'] ?? ''}'.trim(),
       counterpartName: other == null ? null : '${other['firstName'] ?? ''} ${other['lastName'] ?? ''}'.trim(),
+      achievedAt: parseDate(g['achievedAt']),
     );
   }
 
@@ -1007,6 +1245,12 @@ class MentoringRepository {
               proposedBy: b['proposedBy'] as String?,
               proposedNote: b['proposedNote'] as String?,
               rescheduleCount: asInt(b['rescheduleCount']),
+              noShowBy: _nonEmpty(b['noShowBy']),
+              noShowReportedById: _nonEmpty(b['noShowReportedById']),
+              noShowNote: _nonEmpty(b['noShowNote']),
+              noShowReportedAt: parseDate(b['noShowReportedAt']),
+              noShowObjectedAt: parseDate(b['noShowObjectedAt']),
+              noShowResolvedAt: parseDate(b['noShowResolvedAt']),
             ),
       request: r == null
           ? null
@@ -1030,6 +1274,15 @@ class MentoringRepository {
       hasReview: p['hasReview'] == true,
       conversationId: p['conversationId'] as String?,
       netPaisa: (p['netPaisa'] as num?)?.toInt(),
+      fulfilledAt: parseDate(p['fulfilledAt']),
+      refundedAt: parseDate(p['refundedAt']),
+      answeredAt: parseDate(p['answeredAt']),
+      lateAnswerDecision: _nonEmpty(p['lateAnswerDecision']),
+      lateAnswerDecisionDueAt: parseDate(p['lateAnswerDecisionDueAt']),
+      issueReportedAt: parseDate(p['issueReportedAt']),
+      issueNote: _nonEmpty(p['issueNote']),
+      issueResponseNote: _nonEmpty(p['issueResponseNote']),
+      issueResolvedAt: parseDate(p['issueResolvedAt']),
     );
   }
 
@@ -1150,6 +1403,7 @@ class MentoringRepository {
       periodEnd: parseDate(s['currentPeriodEnd']),
       cancelAtPeriodEnd: s['cancelAtPeriodEnd'] == true,
       cancelReason: _nonEmpty(s['cancelReason']),
+      decidedAt: parseDate(s['decidedAt']),
       steps: [
         for (final st in asMaps(s['steps']))
           PlanStep(
@@ -1161,8 +1415,28 @@ class MentoringRepository {
             done: st['completedAt'] != null,
             booked: st['sessionId'] != null,
             isNext: st['isNext'] == true,
+            sessionId: _nonEmpty(st['sessionId']),
           ),
       ],
+    );
+  }
+
+  /// One row of `GET /mentor-services/bookings/range`, kept to the side the API marks.
+  RangeBooking rangeBookingFrom(Map<String, dynamic> b) {
+    final who = b['counterpart'] as Map<String, dynamic>?;
+    return RangeBooking(
+      id: b['id'] as String,
+      purchaseId: b['purchaseId'] as String? ?? '',
+      title: _nonEmpty(b['title']) ?? 'Paid Session',
+      scheduledAt: parseDate(b['scheduledAt']) ?? mentoringNow(),
+      durationMin: asInt(b['durationMin'], 30),
+      mode: b['mode'] as String? ?? 'VIDEO',
+      status: b['status'] as String? ?? 'SCHEDULED',
+      side: b['side'] == 'MENTOR' ? MentoringSide.mentor : MentoringSide.mentee,
+      meetingLink: _nonEmpty(b['meetingLink']),
+      proposedAt: parseDate(b['proposedScheduledAt']),
+      counterpart: who == null ? null : personFrom(who),
+      place: MeetingPlace.fromJson(b),
     );
   }
 

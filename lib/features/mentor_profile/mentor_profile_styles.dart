@@ -3,6 +3,11 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 
+/// A tablet or an unfolded phone. The designs are a 390 dp phone's, and their text blocks carry that phone's
+/// measures; on a wide screen those blocks take the page's width instead (owner, 16 Nov 2026, on a tablet whose
+/// About text sat in a narrow column beside empty space). A phone keeps the designed measures exactly.
+bool mentorWideLayout(BuildContext context) => MediaQuery.sizeOf(context).width >= 600;
+
 /// Colours the Mentor Profile designs add to the palette.
 class MentorColors {
   MentorColors._();
@@ -21,20 +26,15 @@ class MentorColors {
   static const star = Color(0xFFF49400);
   static const starMint = Color(0xFF9DF3CE);
 
-  /// The plan card's gradient.
-  static const navyDeep = Color(0xFF0F1B30);
-  static const navyMid = Color(0xFF073258);
-  static const planKicker = Color(0x2EFFFFFF);
-  static const planPrice = Color(0xFF7FE3B5);
-  static const planCheck = Color(0xFF2ECB8A);
-  static const pinkPill = Color(0xFFFDDCDC);
-  static const pinkInk = Color(0xFFB91C1C);
-
   /// The dark pill over the offering's photo.
   static const photoPill = Color(0xE6505662);
   static const tileFill = Color(0xFFF3F4F6);
   static const timeline = Color(0xFFE1E3E4);
   static const sheetInk = Color(0xFF0F172A);
+
+  /// The quiet ask ("Request Pending"): the website's `quietSx`, dark blue words on white inside a pale blue hairline.
+  static const quietInk = Color(0xFF13426D);
+  static const quietBorder = Color(0xFFCBD8E6);
 }
 
 /// Type for the Mentor Profile screens, sized from the designs by measured width.
@@ -53,6 +53,7 @@ class MentorText {
   static final ringWord = AppText.plexSans(6.5, FontWeight.w700, Colors.white, lineHeight: 8, spacing: 1.4);
   static final primaryButton = AppText.plexSans(9.9, FontWeight.w500, Colors.white, lineHeight: 14);
   static final softButton = AppText.plexSans(9.9, FontWeight.w500, AppColors.onSurface, lineHeight: 14);
+  static final quietButton = AppText.plexSans(9.9, FontWeight.w500, MentorColors.quietInk, lineHeight: 14);
   static final tab = AppText.plexSans(9.5, FontWeight.w500, AppColors.onSurfaceVariant, lineHeight: 13);
   static final tabSelected = AppText.plexSans(9.5, FontWeight.w600, Colors.white, lineHeight: 13);
 
@@ -93,17 +94,9 @@ class MentorText {
   static final quote = AppText.plexSans(10, FontWeight.w400, AppColors.onSurfaceVariant, lineHeight: 15);
   static final viewAll = AppText.plexSans(10.5, FontWeight.w600, AppColors.primary, lineHeight: 14);
 
-  // The plan card.
-  static final planKicker = AppText.plexSans(8, FontWeight.w700, const Color(0xFFDCE6F2), lineHeight: 10, spacing: 0.6);
-  static final planTitle = AppText.workSans(13, FontWeight.w700, Colors.white, lineHeight: 18);
-  static final planPrice = AppText.workSans(13, FontWeight.w700, MentorColors.planPrice, lineHeight: 16);
-  static final planPer = AppText.plexSans(8.5, FontWeight.w400, Colors.white, lineHeight: 12);
-  static final planSeats = AppText.plexSans(7.5, FontWeight.w700, MentorColors.pinkInk, lineHeight: 10);
-  static final planLine = AppText.plexSans(10, FontWeight.w400, Colors.white, lineHeight: 14);
-  static final planButton = AppText.workSans(10.5, FontWeight.w700, AppColors.primary, lineHeight: 14);
-
   // The bottom bar.
   static final barButton = AppText.plexSans(10.1, FontWeight.w600, Colors.white, lineHeight: 14);
+  static final barQuietButton = AppText.plexSans(10.1, FontWeight.w600, MentorColors.quietInk, lineHeight: 14);
 
   // Offerings.
   static final filter = AppText.plexSans(9, FontWeight.w500, AppColors.onSurface, lineHeight: 12);
@@ -154,7 +147,6 @@ class MentorText {
   static final startsPer = AppText.plexSans(10, FontWeight.w400, AppColors.onSurfaceVariant, lineHeight: 14);
   static final trialPill = AppText.plexSans(12, FontWeight.w700, MentorColors.mintInk, lineHeight: 14);
   static final taxes = AppText.plexSans(10.5, FontWeight.w400, AppColors.onSurfaceVariant, lineHeight: 14);
-  static final plansButton = AppText.plexSans(13, FontWeight.w500, MentorColors.sheetInk, lineHeight: 16);
   static final sheetButton = AppText.plexSans(13.5, FontWeight.w600, Colors.white, lineHeight: 16);
 
   // Forms.

@@ -1,0 +1,13 @@
+{
+  "_request": {
+    "method": "POST",
+    "path": "/api/v1/groups/pune-site-heads-preview-49f38b/posts/cmwuf3mcm005emygkb53mjnw5/pin",
+    "viewer": "vendor@icr.test",
+    "status": 200,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §4.7"
+  },
+  "body": {
+    "pinned": true
+  }
+}

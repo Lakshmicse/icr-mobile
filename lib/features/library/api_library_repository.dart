@@ -26,6 +26,10 @@ class ApiLibraryRepository implements LibraryRepository {
   /// How far `document(id)` reads the library before it says the document is gone.
   static const maxScanPages = 8;
 
+  /// How many pages of 100 (the API's largest page) [myFacets] reads: the member's newest 1,000 documents.
+  /// Their count stays exact past that (`meta.total`); only the chips' numbers would stop short.
+  static const myFacetsMaxPages = 10;
+
   @override
   Future<LibraryPage> documents(LibraryQuery query) async {
     final search = query.search.trim();
@@ -82,6 +86,33 @@ class ApiLibraryRepository implements LibraryRepository {
       if (e.statusCode == 401) return 0;
       rethrow;
     }
+  }
+
+  /// The member's own documents, newest first, a page of 100 at a time until the last page (at most
+  /// [myFacetsMaxPages]), counted as `/documents/categories` and `/documents/file-types` count the library's.
+  @override
+  Future<LibraryFacets> myFacets() async {
+    final documents = <LibraryDocument>[];
+    int? total;
+    try {
+      for (var page = 1; page <= myFacetsMaxPages; page++) {
+        final res = await _api.page('/documents', {
+          'mine': 'true',
+          'page': page,
+          'limit': 100,
+          'sortBy': 'createdAt',
+          'sortDir': 'desc',
+        });
+        documents.addAll(res.items.map(_document));
+        total = res.total;
+        if (!res.hasNext) break;
+      }
+    } on ApiError catch (e) {
+      // Signed out the API answers an empty page; a session it no longer accepts answers 401. No shelf either way.
+      if (e.statusCode == 401) return LibraryFacets.empty;
+      rethrow;
+    }
+    return LibraryFacets.of(documents, total: total);
   }
 
   @override

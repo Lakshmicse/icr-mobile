@@ -5,11 +5,28 @@ import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/features/account/account_models.dart';
 import 'package:icr_mobile/features/account/demo_account_repository.dart';
 import 'package:icr_mobile/features/account/profile/my_profile_screen.dart';
-import 'package:icr_mobile/features/account/widgets/account_kit.dart' show CoverBand;
+import 'package:icr_mobile/features/account/profile/profile_controller.dart';
+import 'package:icr_mobile/features/account/profile/sheets/career_sheets.dart';
+import 'package:icr_mobile/features/account/widgets/account_kit.dart' show CoverBand, showEditSheet;
 import 'package:icr_mobile/features/account/widgets/photo_picker.dart';
 
 import 'helpers/account_harness.dart';
 import 'helpers/fonts.dart';
+
+const _months = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 /// The career sections of the person's profile: experience (with career breaks
 /// and gaps), education, and credentials: what each sheet shows, validates and
@@ -160,9 +177,28 @@ void main() {
     });
 
     testWidgets('an end before the start, and a start in the future, are refused', (tester) async {
-      await pump(tester);
-      await reveal(tester, find.byTooltip('Add Experience'));
-      await tester.tap(find.byTooltip('Add Experience'));
+      // The sheet judges dates against its own clock and lists years up to that clock's year. The profile opens it
+      // on the calendar's clock, where no month of the year is still to come each December, so here it opens, as the
+      // profile opens it, on this file's clock, and the future start is the month after that clock.
+      usePhone(tester);
+      final controller = MyProfileController(DemoAccountRepository(), clock: () => now);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showEditSheet<bool>(
+                  context,
+                  builder: (_) => ExperienceSheet(controller: controller, now: now),
+                ),
+                child: const Text('Add Experience'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Add Experience'));
       await tester.pumpAndSettle();
       await type(tester, 'role.title', 'Analyst');
       await type(tester, 'role.organisation', 'Acme');
@@ -171,8 +207,10 @@ void main() {
       await tester.tap(find.byKey(const Key('sheet.save')));
       await tester.pumpAndSettle();
       expect(find.text('The end date is before the start date.'), findsOneWidget);
-      await pickYear(tester, 'role.start.year', 2026);
-      await pickMonth(tester, 'role.start.month', 'December');
+      final future = DateTime.utc(now.year, now.month + 1);
+      expect(future.year, now.year, reason: 'the year list ends at the clock\'s year');
+      await pickYear(tester, 'role.start.year', future.year);
+      await pickMonth(tester, 'role.start.month', _months[future.month - 1]);
       await tester.tap(find.byKey(const Key('sheet.save')));
       await tester.pumpAndSettle();
       expect(find.text('The start date can’t be in the future.'), findsOneWidget);
@@ -215,7 +253,7 @@ void main() {
       tester,
     ) async {
       final repo = await pump(tester, repo: withRoles(const []));
-      await reveal(tester, find.text('Add Experience').last);
+      await reveal(tester, find.text('Add your work experience including career break if applicable.'));
       await tester.tap(find.text('Add Experience').last);
       await tester.pumpAndSettle();
       await type(tester, 'role.title', 'Facility Manager');
@@ -240,7 +278,7 @@ void main() {
 
     testWidgets('unticking Ask to join sends no request; typing over a picked name unlinks it', (tester) async {
       final repo = await pump(tester, repo: withRoles(const []));
-      await reveal(tester, find.text('Add Experience').last);
+      await reveal(tester, find.text('Add your work experience including career break if applicable.'));
       await tester.tap(find.text('Add Experience').last);
       await tester.pumpAndSettle();
       await type(tester, 'role.title', 'Facility Manager');
@@ -269,7 +307,7 @@ void main() {
       final repo = withRoles(const [])
         ..failures['requestToJoin'] = ApiError('You already asked to join this company.', statusCode: 409);
       await pump(tester, repo: repo);
-      await reveal(tester, find.text('Add Experience').last);
+      await reveal(tester, find.text('Add your work experience including career break if applicable.'));
       await tester.tap(find.text('Add Experience').last);
       await tester.pumpAndSettle();
       await type(tester, 'role.title', 'Facility Manager');
@@ -288,7 +326,7 @@ void main() {
 
     testWidgets('a company the person already belongs to is not offered to join', (tester) async {
       await pump(tester, repo: withRoles(const []));
-      await reveal(tester, find.text('Add Experience').last);
+      await reveal(tester, find.text('Add your work experience including career break if applicable.'));
       await tester.tap(find.text('Add Experience').last);
       await tester.pumpAndSettle();
       await type(tester, 'role.organisation', 'TechCorp');

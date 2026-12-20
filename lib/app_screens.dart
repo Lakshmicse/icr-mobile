@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/api/api_client.dart';
+import 'core/api/api_error.dart' show ApiError;
 import 'core/auth/auth_controller.dart';
 import 'core/config.dart';
 import 'app_community_manage.dart';
+import 'app_notifications.dart' show appOnScreen;
 import 'app_site_pages.dart';
-import 'core/util/links.dart' show SiteRouteOpener, openSitePage;
+import 'core/util/links.dart' show SiteRouteOpener, openSitePage, showMessage;
 import 'core/util/screen_trail.dart' show SitePlace;
 import 'app_workspaces.dart' show workspaceRouteFor;
 import 'features/directory/companies_directory_screen.dart';
@@ -23,6 +27,7 @@ import 'features/events/events_controller.dart';
 import 'features/events/event_manage_scope.dart';
 import 'features/events/events_screen.dart';
 import 'features/account/companies/create_company_screen.dart';
+import 'features/account/members/member_preview.dart';
 import 'features/account/members/member_profile_screen.dart';
 import 'features/assistant/open_assistant.dart' show openAssistant;
 import 'features/account/profile/my_profile_screen.dart';
@@ -62,13 +67,19 @@ import 'features/membership/plan_benefits_screen.dart';
 import 'features/mentorship_my/mentoring_links.dart' show MentorshipLinks;
 import 'features/become_mentor/become_mentor_controller.dart' show FixTarget;
 import 'features/become_mentor/become_mentor_screen.dart' show openBecomeMentor;
+import 'features/become_mentor/pitch/become_mentor_pitch_screen.dart' show openBecomeMentorPitch;
+import 'features/contact/contact_models.dart' show ContactTopic;
 import 'features/contact/contact_screen.dart' show contactRoute;
+import 'features/mentor_desk/offerings/group_form.dart' show openGroupComposer;
+import 'features/mentor_desk/offerings/offerings_controller.dart' show OfferingsController;
+import 'features/mentor_desk/offerings/offerings_models.dart' show HostedSession;
+import 'features/mentor_desk/offerings/offerings_repository.dart' show OfferingsRepository;
 import 'features/mentor_profile/mentor_profile_screen.dart' show mentorProfileRoute;
-import 'features/mentorship_my/group_sessions_screen.dart' show openGroupSession;
+import 'features/mentorship_my/group_sessions_screen.dart' show openGroupSession, openGroupSessions;
 import 'features/mentorship_my/pairing_screen.dart' show openPairing;
 import 'features/mentorship_my/programmes_screen.dart' show openProgramme, openProgrammes;
 import 'features/messaging/messaging_launcher.dart';
-import 'features/network/network_screen.dart' show networkRoute;
+import 'features/network/my_network/my_network_nav.dart' show MyNetworkNav;
 import 'features/notifications/notifications_bell.dart';
 import 'features/notifications/notifications_screen.dart' show openNotifications;
 import 'features/partner_console/batches_screen.dart' show ManageBatchesScreen;
@@ -99,12 +110,12 @@ import 'features/support/support_screen.dart' show SupportScreen;
 import 'features/team/team_screen.dart' show TeamScreen, TeamTab;
 import 'features/shell/shell_page.dart';
 import 'features/mentorship_my/certificate_check.dart';
-import 'features/mentor_desk/mentor_desk_controller.dart' show DeskTab;
-import 'features/mentor_desk/mentor_desk_screen.dart' show openMentorDesk;
+import 'features/mentorship_my/hub/hub_model.dart' show HubPlace, HubTab, deskPlaceOf;
+import 'features/mentorship_my/hub/my_mentoring_page.dart' show mentorshipContextOf, openMenteeSessions;
 import 'app_search.dart' show openMentorProfile;
 import 'core/widgets/workspace_embed.dart';
 import 'features/mentorship/find_mentors_screen.dart' show openFindMentors;
-import 'features/mentorship/mentorship_controller.dart';
+import 'features/mentorship/mentorship_models.dart' show MentorFilters;
 
 /// An event's sheet by its slug or id (a chapter's meetup, a notification), over whatever called it. The sheet
 /// shows a blank title until the event has been read.
@@ -252,27 +263,56 @@ final appMentorshipLinks = MentorshipLinks(
 );
 
 /// "Find a mentor" (and "Find another") on the mentoring screens: the mentor search. Inside a workspace that has a
-/// Find a mentor tab, that tab; elsewhere the search pushed over the screen. A screen opened where the signed-in
-/// controllers do not reach goes back instead, as it always did (it was opened from the search).
+/// Find a mentor tab, that tab; elsewhere the search pushed over the screen ([openMentorDirectory]). Never a step back:
+/// a screen pushed above the signed-in providers (My Mentoring, a mentor's profile) reaches them through the app's own
+/// context (SH-1, LB-1).
 void openMentorSearch(BuildContext context) {
   if (WorkspaceEmbed.openTabFor(context, '/mentorship/mentors')) return;
-  try {
-    context.read<MentorshipController>();
-  } on ProviderNotFoundException {
-    Navigator.of(context).maybePop();
-    return;
-  }
-  openFindMentors(context, onOpenMentor: (c, id) => openMentorProfile(c, id));
+  unawaited(openMentorDirectory(context));
 }
 
-/// A person's public page: what every name or photo in the app opens.
-Future<void> openMemberProfile(BuildContext context, String userId) =>
-    AppShell.push<void>(context, (ctx) => memberProfileScreen(ctx, userId));
+/// Find Mentors on what a link names ([filters], or just [category], [search], [city]), pushed over whatever is open.
+/// It reads the
+/// Mentorship tab's controller from [context], else from [shell] (a context below the signed-in providers), else from
+/// the signed-in app's own (`mentorshipContextOf`): a page pushed on the app's navigator sits above that controller, and
+/// reading it there threw, so a link to the directory from My Mentoring did nothing.
+Future<void> openMentorDirectory(
+  BuildContext context, {
+  BuildContext? shell,
+  MentorFilters? filters,
+  String? category,
+  String search = '',
+  String? city,
+}) {
+  final from = mentorshipContextOf(context, providers: shell);
+  if (from == null) {
+    showMessage(context, 'Unable to open Find Mentors. Try again.');
+    return Future.value();
+  }
+  return openFindMentors(
+    from,
+    filters: filters,
+    category: category,
+    search: search,
+    city: city,
+    onOpenMentor: (c, id) => openMentorProfile(c, id),
+  );
+}
 
-Widget memberProfileScreen(BuildContext ctx, String userId) => MemberProfileScreen(
+/// A person's public page: what every name or photo in the app opens. [preview] is what the opener already holds of
+/// the person (My Profile's own), drawn while the page is read; without one the page opens on its outline.
+Future<void> openMemberProfile(BuildContext context, String userId, {MemberPreview? preview}) =>
+    AppShell.push<void>(context, (ctx) => memberProfileScreen(ctx, userId, preview: preview));
+
+Widget memberProfileScreen(BuildContext ctx, String userId, {MemberPreview? preview}) => MemberProfileScreen(
   userId: userId,
+  preview: preview,
   onMessage: (conversationId, _) => MessagingLauncher.openConversation(ctx, conversationId),
   onEditProfile: () => openMyProfile(ctx),
+  // A person in one of the page's lists (connections, mutual connections, More Profiles for You) opens their page.
+  onOpenMember: (id) => unawaited(openMemberProfile(ctx, id)),
+  // One's own connection count opens My Network's Connections (NETWORK.md D7).
+  onOpenMyConnections: () => unawaited(MyNetworkNav.openConnections(ctx)),
 );
 
 /// The signed-in person's own profile page.
@@ -281,7 +321,7 @@ Future<void> openMyProfile(BuildContext context, {ProfileSection? section}) =>
 
 Widget myProfileScreen(BuildContext ctx, {ProfileSection? section}) => MyProfileScreen(
   initialSection: section,
-  onOpenPublicProfile: (userId) => openMemberProfile(ctx, userId),
+  onOpenPublicProfile: (me) => openMemberProfile(ctx, me.id, preview: me),
   onOpenSettings: () => openSettings(ctx),
 );
 
@@ -393,16 +433,95 @@ Future<void> openProjectById(BuildContext ctx, String id) => AppShell.push<void>
 Future<void> openPartnerEnquiries(BuildContext ctx, {String? focusId}) =>
     AppShell.push<void>(ctx, (c) => PartnerEnquiriesScreen(onBack: () => Navigator.of(c).pop(), focusId: focusId));
 
+/// The website's events board lists at `/events/<list>`, where the router otherwise reads an event's slug: ICR's own
+/// events, partners' events and the member's own (the board's "View more", Browse events → My events).
+const _eventsBoardLists = {'icr', 'partners', 'mine'};
+
+/// The website's "Host a group session" page (`/mentorship/groups/new`): the app's own composer, as My Mentoring's
+/// Create a Group Session opens it, with the storefront read first so the composer can say why a session cannot be
+/// hosted yet. [copyId] (`?copy=<id>`, the website's "Run it again") starts it from that session, its dates left
+/// blank; a session that cannot be read says the API's sentence and opens nothing. A save says "Saved.", as the
+/// app's other ways to the composer do, and goes where the website's composer goes next: the new session's page (one
+/// session, or a series), or My Mentoring's group sessions for separate sessions, one per date (review, 18 Dec 2026).
+Future<void> openNewGroupSession(BuildContext context, {String? copyId}) async {
+  final repository = _SavedSessions(api: context.read<ApiClient>());
+  HostedSession? copy;
+  if (copyId != null) {
+    try {
+      copy = await repository.session(copyId);
+    } catch (e) {
+      if (context.mounted) showMessage(context, ApiError.from(e).message);
+      return;
+    }
+  }
+  final offerings = OfferingsController(repository);
+  var saved = false;
+  try {
+    await offerings.storefront.load();
+    if (!context.mounted) return;
+    saved = await openGroupComposer(context, controller: offerings, copyFrom: copy);
+  } finally {
+    offerings.dispose();
+  }
+  if (!saved || !context.mounted) return;
+  showMessage(context, 'Saved.');
+  final made = repository.made;
+  if (made.length == 1) {
+    await openGroupSession(context, made.single);
+  } else {
+    await openMentoringPlace(context, const HubPlace(tab: HubTab.services, section: 'groups'));
+  }
+}
+
+/// The offerings API for the composer [openNewGroupSession] opens, keeping what a save made so it can open it.
+class _SavedSessions extends OfferingsRepository {
+  _SavedSessions({required super.api});
+
+  /// The sessions the last save made: one for a session or a series, one per date for separate sessions.
+  List<String> made = const [];
+
+  @override
+  Future<HostedSession> composeSession(Map<String, Object?> body, {String? id}) async {
+    final saved = await super.composeSession(body, id: id);
+    made = [saved.id];
+    return saved;
+  }
+
+  @override
+  Future<List<String>> createSessionBatch(Map<String, Object?> body) async {
+    final ids = await super.createSessionBatch(body);
+    made = [
+      for (final id in ids)
+        if (id.isNotEmpty) id,
+    ];
+    return ids;
+  }
+}
+
 /// The website's pages for one record (`/events/<slug>`, `/mentorship/mentors/<id>`, `/members/<id>`, `/vendors/<id>`,
 /// `/messaging?c=<id>`) and the section pages that are not doors (`/network`, `/contact`, the mentoring ones), as the
 /// app's own screens.
 SiteRouteOpener? _inAppRecord(Uri uri, String path) {
   final parts = path.split('/').where((p) => p.isNotEmpty).toList();
-  if (parts.length == 2 && parts[0] == 'events') return (ctx) => openEventBySlug(ctx, parts[1]);
+  // `/events/icr`, `/events/partners` and `/events/mine` are the website's lists of ICR's events, partners' events and
+  // the member's own, not events with those slugs. The app's events board has none of the three, so they are left to
+  // the web view (they opened an event sheet that could not load until 17 Dec 2026).
+  if (parts.length == 2 && parts[0] == 'events' && !_eventsBoardLists.contains(parts[1])) {
+    return (ctx) => openEventBySlug(ctx, parts[1]);
+  }
+  // `?request=1` (the website's "Request mentoring" link) opens the request on arrival (P03).
   if (parts.length == 3 && parts[0] == 'mentorship' && parts[1] == 'mentors') {
-    return (ctx) => AppShell.push<void>(ctx, (route) => mentorProfileRoute(route, parts[2]));
+    final openRequest = uri.queryParameters['request'] == '1';
+    return (ctx) => AppShell.push<void>(ctx, (route) => mentorProfileRoute(route, parts[2], openRequest: openRequest));
   }
   if (parts.length == 2 && parts[0] == 'members') return (ctx) => openMemberProfile(ctx, parts[1]);
+  // The website's `/vendors/new` and `/vendors/mine` are redirects to the company workspace (MART-21, MART-20): Start
+  // Selling on a new company opened "no longer listed" here when they were read as a supplier's id.
+  if (path == '/vendors/new') return (ctx) => AppShell.push<void>(ctx, (c) => companyWorkspaceScreen(c));
+  if (path == '/vendors/mine') {
+    return (ctx) => AppShell.push<void>(ctx, (c) => companyWorkspaceScreen(c, tab: 'identity'));
+  }
+  // A supplier's page is the one company page (P09).
   if (parts.length == 2 && parts[0] == 'vendors') {
     return (ctx) => showSupplierSheetById(ctx, parts[1], navigation: appMarketplaceNavigation(ctx));
   }
@@ -411,31 +530,40 @@ SiteRouteOpener? _inAppRecord(Uri uri, String path) {
     return (ctx) =>
         conversation == null ? MessagingLauncher.openInbox(ctx) : MessagingLauncher.openConversation(ctx, conversation);
   }
+  // The website's public page about mentoring on ICR ("Why mentor on ICR", P01); its Become a Mentor opens the form.
+  if (path == '/become-a-mentor') return (ctx) => openBecomeMentorPitch(ctx);
   // `?fix=availability` opens that form on arrival: the mentor desk's missing lines.
-  if (path == '/become-a-mentor' || path == '/mentorship/become-a-mentor') {
+  if (path == '/mentorship/become-a-mentor') {
     final fix = FixTarget.values.asNameMap()[uri.queryParameters['fix']];
     return (ctx) => openBecomeMentor(ctx, fix: fix);
   }
-  // The website's `/profile?tab=<section>` lands on that section (security is its own screen, in the table below).
+  // The website's `/profile?tab=<section>` lands on that section, its older names included (security is its own
+  // screen, in the table below).
   if (path == '/profile') {
-    final section = ProfileSection.values.asNameMap()[uri.queryParameters['tab']];
+    final section = profileSectionForTab(uri.queryParameters['tab']);
     if (section != null) return (ctx) => openMyProfile(ctx, section: section);
   }
   if (path == '/mentorship/programmes') {
     return (ctx) => openProgrammes(ctx, onBecomeMentor: (c) => openBecomeMentor(c));
   }
-  // The website's mentor dashboard (`?tab=services|work|settings`), which My mentoring's "Open Engagements" and the
-  // website's own links name: the app's mentor desk on the same tab, never the web view.
+  // The group sessions browser, which Saathi's Group Sessions chip names on every mentorship page.
+  if (path == '/mentorship/groups') return (ctx) => openGroupSessions(ctx);
+  // The website's mentor dashboard (`/mentorship/mentor[?tab=]`, which it redirects to `/mentorship/my`), named by
+  // Saathi's chips and older links: My Mentoring on the tab it names (`deskPlaceOf`), Overview with none.
   if (path == '/mentorship/mentor') {
-    return (ctx) => openMentorDesk(
-      ctx,
-      tab: switch (uri.queryParameters['tab']) {
-        'services' => DeskTab.offerings,
-        'work' => DeskTab.work,
-        'settings' => DeskTab.settings,
-        _ => DeskTab.overview,
-      },
-    );
+    final place = deskPlaceOf(uri.queryParameters);
+    return (ctx) => openMentoringPlace(ctx, place);
+  }
+  // A bought 1:1's page (`/mentorship/my/sessions/<purchaseId>`, a buyer's notice): My Mentoring on Mentoring Sessions,
+  // on the sub-tab that lists it, its row ringed; the bare address (the website's redirect to `?tab=purchases`) on
+  // Mentors.
+  if (parts.length >= 3 &&
+      parts.length <= 4 &&
+      parts[0] == 'mentorship' &&
+      parts[1] == 'my' &&
+      parts[2] == 'sessions') {
+    final purchaseId = parts.length == 4 ? parts[3] : null;
+    return (ctx) => openMenteeSessions(ctx, focusPurchaseId: purchaseId);
   }
   // The mentoring records the notification router opens (`app_notifications.dart`), so a cohort card's "Know
   // more" or a link in a message reaches the app's screen and not the web view. The public certificate check
@@ -445,6 +573,9 @@ SiteRouteOpener? _inAppRecord(Uri uri, String path) {
     switch (parts[1]) {
       case 'programmes':
         return (ctx) => openProgramme(ctx, parts[2]);
+      // The website's "Host a group session" page, not a session with the id "new".
+      case 'groups' when parts[2] == 'new':
+        return (ctx) => openNewGroupSession(ctx, copyId: uri.queryParameters['copy']);
       case 'groups':
         return (ctx) => openGroupSession(ctx, parts[2]);
       case 'my':
@@ -454,11 +585,12 @@ SiteRouteOpener? _inAppRecord(Uri uri, String path) {
     }
   }
   if (path == '/account/companies/new') return (ctx) => AppShell.push<void>(ctx, (c) => CreateCompanyScreen.routed(c));
-  if (path == '/network') {
-    return (ctx) => AppShell.push<void>(
-      ctx,
-      (c) => networkRoute(c, onOpenProfile: (id) => openMemberProfile(c, id), onBell: () => openNotifications(c)),
-    );
+  // My Network (NETWORK.md D13): `/network` and `?tab=grow` the tab, `?tab=invitations[&direction=sent][&focus=<id>]`
+  // the Invitation manager, `?tab=connections`, `?tab=following[&list=followers]`.
+  if (MyNetworkNav.isMyNetworkUri(uri)) {
+    return (ctx) async {
+      MyNetworkNav.openPath(ctx, uri);
+    };
   }
   if (path == '/contact') {
     return (ctx) => AppShell.push<void>(
@@ -466,6 +598,8 @@ SiteRouteOpener? _inAppRecord(Uri uri, String path) {
       (c) => contactRoute(
         c,
         subject: uri.queryParameters['subject'],
+        // `?topic=` as the website reads it, its older topics included (`LEGACY_CONTACT_TOPICS`).
+        topic: ContactTopic.fromLink(uri.queryParameters['topic']),
         onBell: () => openNotifications(c),
         // A signed-in member is pointed to a request, which has a reference and a thread: the app's own desk.
         onRaiseRequest: () => openSupport(c),
@@ -475,26 +609,66 @@ SiteRouteOpener? _inAppRecord(Uri uri, String path) {
   return null;
 }
 
-/// The Marketplace's hand-overs: a message opens the app's conversation, a requirement its page.
-MarketplaceNavigation appMarketplaceNavigation(BuildContext ctx) => MarketplaceNavigation(
-  onOpenConversation: (id) => MessagingLauncher.openConversation(ctx, id),
-  onOpenRfq: (id) => pushRfqDetail(ctx, appRfqHooks(ctx), id),
-);
+/// Where a hand-over made in [made] opens from when it is used. Made in the signed-in app (the Marketplace tab, the
+/// shell's context), it follows the app on screen ([appOnScreen]), as the Jobs area's do: a company switch under a page
+/// the tab opened (My RFQ's, a supplier's page) builds the app again, and the previous app stays mounted under the page
+/// with the previous company's notifications. A requirement's conversation opened with those until 18 Dec 2026. Made on
+/// a page pushed over the app (the menu's requirement pages, a search hit, a link), which is in no app, it stays [made]
+/// as before: [appOnScreen] would give the bell's host for it, which reads other providers.
+BuildContext Function() _openFrom(BuildContext made) {
+  if (!identical(appOnScreen(made), made)) return () => made;
+  return () => appOnScreen(made);
+}
 
-/// What every requirements screen needs from the rest of the app.
-RfqHooks appRfqHooks(BuildContext ctx) => rfqHooksFor(
-  ctx,
-  onOpenConversation: (id) => MessagingLauncher.openConversation(ctx, id),
-  onOpenSupplier: (id) => showSupplierSheetById(ctx, id, navigation: appMarketplaceNavigation(ctx)),
-  onCreateCompany: () => AppShell.push<void>(ctx, (c) => CreateCompanyScreen.routed(c)),
-  // "Posting for" and "Switch company" on the requirement form: the account's switch, with its fresh session
-  // adopted, as the profile menu's companies switch.
-  onSwitchCompany: (companyId) async {
-    final auth = ctx.read<AuthController>();
-    final tokens = await accountRepositoryOf(ctx).switchCompany(companyId);
-    await auth.adoptSession(accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, user: tokens.user);
-  },
-);
+/// The Marketplace's hand-overs: a message opens the app's conversation, a requirement its page. Each opens from the
+/// app on screen when it is used ([_openFrom]).
+MarketplaceNavigation appMarketplaceNavigation(BuildContext made) {
+  final app = _openFrom(made);
+  return MarketplaceNavigation(
+    onOpenConversation: (id) => MessagingLauncher.openConversation(app(), id),
+    onOpenRfq: (id) {
+      final at = app();
+      unawaited(pushRfqDetail(at, appRfqHooks(at), id));
+    },
+  );
+}
+
+/// What every requirements screen needs from the rest of the app. Each hand-over opens from the app on screen when it
+/// is used ([_openFrom]).
+RfqHooks appRfqHooks(BuildContext made) {
+  final app = _openFrom(made);
+  return rfqHooksFor(
+    made,
+    onOpenConversation: (id) => MessagingLauncher.openConversation(app(), id),
+    onOpenSupplier: (id) {
+      final at = app();
+      unawaited(showSupplierSheetById(at, id, navigation: appMarketplaceNavigation(at)));
+    },
+    onCreateCompany: () => AppShell.push<void>(app(), (c) => CreateCompanyScreen.routed(c)),
+    // "Posting for" and "Switch company" on the requirement form: the account's switch, with its fresh session
+    // adopted, as the profile menu's companies switch.
+    onSwitchCompany: (companyId) async {
+      final at = app();
+      final auth = at.read<AuthController>();
+      final tokens = await accountRepositoryOf(at).switchCompany(companyId);
+      await auth.adoptSession(accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, user: tokens.user);
+    },
+  );
+}
+
+/// A requirement's composer in edit mode (`/manage/requirements/<id>/edit`).
+Widget editRfqScreen(BuildContext ctx, String rfqId) {
+  final hooks = appRfqHooks(ctx);
+  return PostRfqScreen(
+    editRfqId: rfqId,
+    repository: hooks.repository,
+    links: hooks.links,
+    onOpenConversation: hooks.onOpenConversation,
+    onOpenSupplier: hooks.onOpenSupplier,
+    onCreateCompany: hooks.onCreateCompany,
+    onSwitchCompany: hooks.onSwitchCompany,
+  );
+}
 
 /// The company's team (the website's `/manage/team`): members, join requests, and people added who have not answered.
 /// `?tab=requests` ("someone asked to join your team") opens on Requests.
@@ -549,6 +723,9 @@ Map<String, WidgetBuilder> inAppScreens({required FeedAuthor viewer, bool? demo}
       '/company?tab=$tab': (ctx) => companyWorkspaceScreen(ctx, tab: tab),
     // The website's old verification page, which it redirects to the company check.
     '/manage/verification': (ctx) => companyWorkspaceScreen(ctx, tab: 'verification'),
+    // The company's certifications (`/manage/certifications`): the workspace's Certifications tab, which mounts the same
+    // editor as the website's page (ASSOC-24, MART-20).
+    '/manage/certifications': (ctx) => companyWorkspaceScreen(ctx, tab: 'certifications'),
     // The seller's catalogue (the Marketplace and Company rows' My Products and My Services), the app's own since
     // 12 Nov 2026.
     '/manage/products': (ctx) => ProductsScreen(

@@ -431,29 +431,32 @@ class ConversationController extends ChangeNotifier {
     _notify();
   }
 
-  /// Why [text] cannot be sent as it stands, or null.
-  String? problemWith(String text) {
-    if (text.trim().isEmpty && _attachment == null) return 'Write a message or attach a file.';
+  /// Why [text] cannot be sent as it stands, or null. Sent [alone], the file waiting in the box stays there, so it
+  /// cannot stand in for the words.
+  String? problemWith(String text, {bool alone = false}) {
+    if (text.trim().isEmpty && (alone || _attachment == null)) return 'Write a message or attach a file.';
     if (text.length > messageBodyMax) return 'A message can be at most $messageBodyMax characters.';
     return null;
   }
 
-  /// Sends [text] (with the attached file and the reply, if any). The message
-  /// shows at once as "Sending…"; a refusal leaves it in the thread with
-  /// Retry, and returns the API's sentence.
-  Future<String?> send(String text) async {
-    final problem = problemWith(text);
+  /// Sends [text] (with the attached file and the reply, if any). [alone] sends the words by themselves and leaves
+  /// the file and the reply in the box for the person's own Send: a shared location (B9, 11 Dec 2026). The message
+  /// shows at once as "Sending…"; a refusal leaves it in the thread with Retry, and returns the API's sentence.
+  Future<String?> send(String text, {bool alone = false}) async {
+    final problem = problemWith(text, alone: alone);
     if (problem != null) return problem;
     final pending = PendingMessage(
       localId: 'pending-${_localIds++}',
       body: text.trim(),
-      attachment: _attachment,
-      replyTo: _replyTo,
+      attachment: alone ? null : _attachment,
+      replyTo: alone ? null : _replyTo,
       at: clock(),
     );
     _pending.add(pending);
-    _attachment = null;
-    _replyTo = null;
+    if (!alone) {
+      _attachment = null;
+      _replyTo = null;
+    }
     _notify();
     return _deliver(pending);
   }

@@ -7,7 +7,8 @@ import 'catalog_models.dart';
 import 'marketplace_models.dart';
 import 'marketplace_repository.dart';
 
-/// The tabs of a supplier's profile.
+/// The tabs the supplier openers name (`showSupplierSheet…(tab:)`). The company page maps them onto its own
+/// (`CompanyTab.fromSupplier`): Products & Services opens Services, Compliances & Proofs opens Reviews.
 enum SupplierTab {
   overview('Overview'),
   catalog('Products & Services'),
@@ -30,10 +31,9 @@ class Loadable<T> {
   bool get loaded => value != null;
 }
 
-/// The state of one supplier's profile sheet. The card the member tapped seeds
-/// it (name, rating, headline), `GET /vendors/:id` fills in the offices and the
-/// ratings, and each tab reads what it shows the first time it is opened, so a
-/// profile that is only glanced at costs one request.
+/// The selling half of a company page. The card the member tapped seeds it (name, rating, headline);
+/// `GET /vendors/:id` fills in the offices and the ratings, and the company's services and products are read beside
+/// it, because the page's tab counts and its "what it does" line need them at once.
 class SupplierController extends ChangeNotifier {
   SupplierController({
     required this.repository,
@@ -56,6 +56,9 @@ class SupplierController extends ChangeNotifier {
 
   Supplier _supplier;
   bool _saved;
+
+  /// The member has pressed the bookmark here: a late reading of their bookmarks no longer moves it.
+  bool _savePressed = false;
   SupplierTab _tab;
   bool _disposed = false;
 
@@ -65,7 +68,6 @@ class SupplierController extends ChangeNotifier {
 
   /// The listing's own read: offices, registration, ratings.
   final detail = Loadable<Supplier>();
-  final compliances = Loadable<List<Compliance>>();
   final services = Loadable<List<CatalogService>>();
   final products = Loadable<List<CatalogProduct>>();
 
@@ -87,6 +89,12 @@ class SupplierController extends ChangeNotifier {
   /// message to it and their rating of it, and the website offers the company's inbox in place of Message.
   bool get onTeam => ownListing || (_supplier.companyId.isNotEmpty && _memberOf.contains(_supplier.companyId));
 
+  /// The company the person acts for, as the Marketplace knows it (null until read, or signed out).
+  String? get actingCompanyId => _actingCompanyId;
+
+  /// Every company the person belongs to, as the Marketplace knows it.
+  Set<String> get memberOf => _memberOf;
+
   @override
   void dispose() {
     _disposed = true;
@@ -99,17 +107,16 @@ class SupplierController extends ChangeNotifier {
 
   // ---- Loading -----------------------------------------------------------------------------
 
-  /// Reads the listing, and the tab the sheet opened on. A seed that knows only
-  /// the listing's id has no company to read the tab with yet, so the listing
-  /// is read first.
+  /// Reads the listing, its services and its products. A seed that knows only the listing's id has no company to
+  /// read the catalogue with yet, so the listing is read first.
   Future<void> load() async {
     unawaited(_loadStanding());
     if (_supplier.companyId.isEmpty) {
       await _loadDetail();
-      await _loadTab(_tab);
+      await _loadCatalogue();
       return;
     }
-    await Future.wait([_loadDetail(), _loadTab(_tab)]);
+    await Future.wait([_loadDetail(), _loadCatalogue()]);
   }
 
   /// Which companies are the person's. A source that cannot tell (signed out, offline) leaves every action on
@@ -147,27 +154,20 @@ class SupplierController extends ChangeNotifier {
     }
   }
 
-  /// Moves to a tab, reading what it shows the first time.
+  /// Moves to a tab. Everything a tab shows is read on load.
   Future<void> select(SupplierTab tab) async {
     if (tab == _tab) return;
     _tab = tab;
     _notify();
-    await _loadTab(tab);
+    await _loadCatalogue();
   }
 
-  Future<void> _loadTab(SupplierTab tab) {
+  Future<void> _loadCatalogue() {
     if (_supplier.companyId.isEmpty) return Future.value();
-    switch (tab) {
-      case SupplierTab.overview:
-        return Future.value();
-      case SupplierTab.catalog:
-        return Future.wait([
-          _part(services, () => repository.servicesOf(_supplier.companyId)),
-          _part(products, () => repository.productsOf(_supplier.companyId)),
-        ]);
-      case SupplierTab.proofs:
-        return _part(compliances, () => repository.compliances(_supplier.companyId));
-    }
+    return Future.wait([
+      _part(services, () => repository.servicesOf(_supplier.companyId)),
+      _part(products, () => repository.productsOf(_supplier.companyId)),
+    ]);
   }
 
   Future<void> _part<T>(Loadable<T> part, Future<T> Function() read) async {
@@ -186,24 +186,31 @@ class SupplierController extends ChangeNotifier {
     }
   }
 
-  /// Reads one part again (the "Try again" under an error).
+  /// Reads one part again (the "Try again" under an error): the listing, or the catalogue.
   Future<void> reload(SupplierTab tab) async {
     switch (tab) {
       case SupplierTab.overview:
+      case SupplierTab.proofs:
         return _loadDetail();
       case SupplierTab.catalog:
         services.error = products.error = null;
-        return _loadTab(tab);
-      case SupplierTab.proofs:
-        compliances.error = null;
-        return _loadTab(tab);
+        return _loadCatalogue();
     }
   }
 
   // ---- What the member does -----------------------------------------------------------------
 
+  /// The member's bookmarks, read after the page opened (`GET /vendors/saved/ids`): the bookmark takes their word,
+  /// unless the member has pressed it since.
+  void adoptSaved(bool saved) {
+    if (_savePressed || saved == _saved) return;
+    _saved = saved;
+    _notify();
+  }
+
   /// Bookmarks the supplier, or takes the bookmark back; a sentence when the API refuses.
   Future<String?> toggleSave() async {
+    _savePressed = true;
     final next = !_saved;
     _saved = next;
     onSaved?.call(_supplier.id, next);

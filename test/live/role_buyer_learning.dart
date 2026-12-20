@@ -273,7 +273,19 @@ void roleBuyerLearning() {
           expect(text.toLowerCase(), contains('overview'), reason: '${w.email}: the sheet shows the course overview');
           // The wide button, or — for a place the person holds — the bar's lower-case word (the sheet shows the
           // place's status and Withdraw instead of a button, as the website's panel does).
-          const holds = ['ENROL NOW', 'ENROLLED', 'PLACE REQUESTED', 'ON THE WAITLIST', 'ENROLMENT CLOSED'];
+          // A closed course reads REGISTER INTEREST since 11 Dec 2026 (P11); ENROLMENT CLOSED is gone.
+          const holds = [
+            'ENROL NOW',
+            'ADD TO CART',
+            'BOOK WITH MY PLAN',
+            'JOIN THE WAITLIST',
+            'REGISTER INTEREST',
+            'FULL',
+            'NOT AVAILABLE IN THE APP',
+            'ENROLLED',
+            'PLACE REQUESTED',
+            'ON THE WAITLIST',
+          ];
           final lower = text.toLowerCase();
           final button = [
             for (final h in holds)

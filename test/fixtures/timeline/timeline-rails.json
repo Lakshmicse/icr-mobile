@@ -1,0 +1,520 @@
+[
+  {
+    "kind": "jobs",
+    "items": [
+      {
+        "id": "design-lj-job-extra-1",
+        "kind": "jobs",
+        "title": "Facilities Manager - Technology Campus",
+        "subtitle": "Global Infra Solutions",
+        "meta": "Hyderabad",
+        "imageUrl": "/uploads/design-lj-company-logo.png",
+        "href": "/jobs/design-lj-job-extra-1",
+        "stat": {
+          "kind": "applicants",
+          "value": 2
+        },
+        "reason": {
+          "signal": "FOLLOWERS",
+          "count": 2
+        }
+      },
+      {
+        "id": "design-career-job-invite2",
+        "kind": "jobs",
+        "title": "Procurement Lead - Facilities",
+        "subtitle": "Northwind Facilities",
+        "meta": "Indore",
+        "imageUrl": null,
+        "href": "/jobs/design-career-job-invite2",
+        "stat": {
+          "kind": "applicants",
+          "value": 1
+        },
+        "reason": {
+          "signal": "FOLLOWERS",
+          "count": 1
+        }
+      },
+      {
+        "id": "design-lj-job-stp-1",
+        "kind": "jobs",
+        "title": "Senior Facilities Manager for STP Plant",
+        "subtitle": "CBRE South Asia",
+        "meta": "Mumbai",
+        "imageUrl": "/uploads/design-lj-logo-green.png",
+        "href": "/jobs/design-lj-job-stp-1",
+        "stat": null,
+        "reason": {
+          "signal": "POPULAR"
+        }
+      },
+      {
+        "id": "design-lj-job-global-infra",
+        "kind": "jobs",
+        "title": "Senior Facilities Manager",
+        "subtitle": "Global Infra Solutions",
+        "meta": "Bengaluru",
+        "imageUrl": "/uploads/design-lj-company-logo.png",
+        "href": "/jobs/design-lj-job-global-infra",
+        "stat": null,
+        "reason": {
+          "signal": "POPULAR"
+        }
+      },
+      {
+        "id": "design-career-job-hiringbox",
+        "kind": "jobs",
+        "title": "Facilities Coordinator (hiring sandbox)",
+        "subtitle": "Northwind Facilities",
+        "meta": "Nashik",
+        "imageUrl": null,
+        "href": "/jobs/design-career-job-hiringbox",
+        "stat": {
+          "kind": "applicants",
+          "value": 10
+        },
+        "reason": {
+          "signal": "FOLLOWERS",
+          "count": 10
+        }
+      },
+      {
+        "id": "design-career-job-sandbox2",
+        "kind": "jobs",
+        "title": "Facilities Planner (sandbox)",
+        "subtitle": "Northwind Facilities",
+        "meta": "Lucknow",
+        "imageUrl": null,
+        "href": "/jobs/design-career-job-sandbox2",
+        "stat": {
+          "kind": "applicants",
+          "value": 1
+        },
+        "reason": {
+          "signal": "FOLLOWERS",
+          "count": 1
+        }
+      },
+      {
+        "id": "design-career-job-pipeline",
+        "kind": "jobs",
+        "title": "Facilities Operations Lead",
+        "subtitle": "Northwind Facilities",
+        "meta": "Ahmedabad",
+        "imageUrl": null,
+        "href": "/jobs/design-career-job-pipeline",
+        "stat": {
+          "kind": "applicants",
+          "value": 9
+        },
+        "reason": {
+          "signal": "FOLLOWERS",
+          "count": 9
+        }
+      },
+      {
+        "id": "design-lj-job-extra-2",
+        "kind": "jobs",
+        "title": "Energy and Sustainability Lead",
+        "subtitle": "Global Infra Solutions",
+        "meta": "Pune",
+        "imageUrl": "/uploads/design-lj-company-logo.png",
+        "href": "/jobs/design-lj-job-extra-2",
+        "stat": {
+          "kind": "applicants",
+          "value": 1
+        },
+        "reason": {
+          "signal": "FOLLOWERS",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "kind": "learning",
+    "items": [
+      {
+        "id": "design-lj-course-cals",
+        "kind": "learning",
+        "title": "Certificate in Advanced Leadership Skills",
+        "subtitle": "ICR Institute",
+        "meta": "5 days · 35 hours",
+        "imageUrl": "/uploads/design-lj-course-cover-clean.png",
+        "href": "/learning/professional-development/CALS",
+        "stat": {
+          "kind": "learners",
+          "value": 1
+        },
+        "reason": {
+          "signal": "NETWORK",
+          "count": 1
+        }
+      },
+      {
+        "id": "cmw0d7lq8001mmyqwvysyj9tn",
+        "kind": "learning",
+        "title": "Demo FM Fundamentals 1103072713",
+        "subtitle": "Demo Learning Institute 1103072713",
+        "meta": null,
+        "imageUrl": null,
+        "href": "/learning/professional-development/DFF1",
+        "stat": null,
+        "reason": {
+          "signal": "NEW"
+        }
+      },
+      {
+        "id": "cmv6lual0001pmyt8rscibdql",
+        "kind": "learning",
+        "title": "Workplace Strategy management",
+        "subtitle": "ICR",
+        "meta": null,
+        "imageUrl": "/uploads/224279727ee625c0a7ea57c3.png",
+        "href": "/learning/assessment/wsm",
+        "stat": null,
+        "reason": {
+          "signal": "NEW"
+        }
+      },
+      {
+        "id": "cmv6luakx001nmyt841kz0tkz",
+        "kind": "learning",
+        "title": "Workplace Management",
+        "subtitle": "ICR",
+        "meta": null,
+        "imageUrl": "/uploads/227064e47c854b332fc5fa84.png",
+        "href": "/learning/assessment/wm",
+        "stat": null,
+        "reason": {
+          "signal": "NEW"
+        }
+      },
+      {
+        "id": "cmv6luakv001lmyt8dlsbg6io",
+        "kind": "learning",
+        "title": "Utility Management",
+        "subtitle": "ICR",
+        "meta": null,
+        "imageUrl": "/uploads/d8a337558f1fdfaceed198fe.png",
+        "href": "/learning/assessment/um",
+        "stat": null,
+        "reason": {
+          "signal": "NEW"
+        }
+      },
+      {
+        "id": "cmv6luaks001jmyt88wk3b46a",
+        "kind": "learning",
+        "title": "Technical Services",
+        "subtitle": "ICR",
+        "meta": null,
+        "imageUrl": "/uploads/b4c00c5cb6a905f74a074498.png",
+        "href": "/learning/assessment/ts",
+        "stat": null,
+        "reason": {
+          "signal": "NEW"
+        }
+      },
+      {
+        "id": "cmv6luakp001hmyt8mrx167wv",
+        "kind": "learning",
+        "title": "Sustainability",
+        "subtitle": "ICR",
+        "meta": null,
+        "imageUrl": "/uploads/075f3c7f5182093e7a1b3ef7.png",
+        "href": "/learning/assessment/sustainabi",
+        "stat": null,
+        "reason": {
+          "signal": "NEW"
+        }
+      },
+      {
+        "id": "cmv6luakm001fmyt8h9dqo2kc",
+        "kind": "learning",
+        "title": "Strategic Planning",
+        "subtitle": "ICR",
+        "meta": null,
+        "imageUrl": "/uploads/2c38fb3b1aeb4b026ea1ba7b.png",
+        "href": "/learning/assessment/sp",
+        "stat": null,
+        "reason": {
+          "signal": "NEW"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "marketplace",
+    "items": [
+      {
+        "id": "design-mkt-v-securetech",
+        "kind": "marketplace",
+        "title": "SecureTech",
+        "subtitle": "Network Security",
+        "meta": "Hyderabad",
+        "imageUrl": "/uploads/design-mkt-logo_securetech.png",
+        "href": "/companies/design-mkt-co-securetech",
+        "stat": {
+          "kind": "rating",
+          "value": 4.7
+        },
+        "reason": {
+          "signal": "POPULAR"
+        }
+      },
+      {
+        "id": "design-rfq-v-securetech",
+        "kind": "marketplace",
+        "title": "SecureNet Systems",
+        "subtitle": "Network and electronic security: firewalls, access control, CCTV",
+        "meta": "Bengaluru",
+        "imageUrl": null,
+        "href": "/companies/design-rfq-co-securetech",
+        "stat": {
+          "kind": "rating",
+          "value": 4.7
+        },
+        "reason": {
+          "signal": "POPULAR"
+        }
+      },
+      {
+        "id": "design-mkt-v-fill-033",
+        "kind": "marketplace",
+        "title": "Northwind Integrated Services",
+        "subtitle": "Integrated Services for corporate campuses",
+        "meta": "Chennai",
+        "imageUrl": null,
+        "href": "/companies/design-mkt-co-fill-033",
+        "stat": {
+          "kind": "rating",
+          "value": 4.6
+        },
+        "reason": {
+          "signal": "POPULAR"
+        }
+      },
+      {
+        "id": "design-mkt-v-fill-108",
+        "kind": "marketplace",
+        "title": "Summit MEP Works",
+        "subtitle": "MEP Works for corporate campuses",
+        "meta": "Mumbai",
+        "imageUrl": null,
+        "href": "/companies/design-mkt-co-fill-108",
+        "stat": {
+          "kind": "rating",
+          "value": 4.6
+        },
+        "reason": {
+          "signal": "POPULAR"
+        }
+      },
+      {
+        "id": "design-mkt-v-fill-065",
+        "kind": "marketplace",
+        "title": "Crestline Engineering",
+        "subtitle": "Engineering for corporate campuses",
+        "meta": "Pune",
+        "imageUrl": null,
+        "href": "/companies/design-mkt-co-fill-065",
+        "stat": {
+          "kind": "rating",
+          "value": 4.5
+        },
+        "reason": {
+          "signal": "POPULAR"
+        }
+      },
+      {
+        "id": "design-mkt-v-fill-022",
+        "kind": "marketplace",
+        "title": "Orion Integrated Services",
+        "subtitle": "Integrated Services for corporate campuses",
+        "meta": "Hyderabad",
+        "imageUrl": null,
+        "href": "/companies/design-mkt-co-fill-022",
+        "stat": {
+          "kind": "rating",
+          "value": 4.4
+        },
+        "reason": {
+          "signal": "POPULAR"
+        }
+      },
+      {
+        "id": "design-mkt-v-fill-140",
+        "kind": "marketplace",
+        "title": "Lumen Guarding Services",
+        "subtitle": "Guarding Services for corporate campuses",
+        "meta": "Delhi",
+        "imageUrl": null,
+        "href": "/companies/design-mkt-co-fill-140",
+        "stat": {
+          "kind": "rating",
+          "value": 4.6
+        },
+        "reason": {
+          "signal": "POPULAR"
+        }
+      },
+      {
+        "id": "design-mkt-v-bluedot",
+        "kind": "marketplace",
+        "title": "BlueDot",
+        "subtitle": "Corporate Security",
+        "meta": "Bengaluru",
+        "imageUrl": "/uploads/design-mkt-logo_bluedot.png",
+        "href": "/companies/design-mkt-co-bluedot",
+        "stat": {
+          "kind": "rating",
+          "value": 4.8
+        },
+        "reason": {
+          "signal": "POPULAR"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "mentors",
+    "items": [
+      {
+        "id": "cmvar8d3l000fmymkz0nhwo6u",
+        "kind": "mentors",
+        "title": "Fatima Sheikh",
+        "subtitle": "ESG and net-zero for buildings — reporting that survives an audit",
+        "meta": "Sustainability & ESG",
+        "imageUrl": "/uploads/seed-avatar-female-13.jpg",
+        "href": "/mentorship/mentors/cmvar8d3l000fmymkz0nhwo6u",
+        "stat": {
+          "kind": "followers",
+          "value": 2
+        },
+        "reason": {
+          "signal": "NETWORK",
+          "count": 1
+        }
+      },
+      {
+        "id": "cmvkdmw2g0003myfgg54x5le3",
+        "kind": "mentors",
+        "title": "Karthik Subramaniam",
+        "subtitle": "Workplace & facilities leader — APAC portfolio operations, ex-aerospace plant facilities",
+        "meta": "Facility Management",
+        "imageUrl": "/uploads/seed-avatar-showcase-male-03.jpg",
+        "href": "/mentorship/mentors/cmvkdmw2g0003myfgg54x5le3",
+        "stat": {
+          "kind": "followers",
+          "value": 1
+        },
+        "reason": {
+          "signal": "NETWORK",
+          "count": 1
+        }
+      },
+      {
+        "id": "cmvar8d4z000rmymkhgkrxk18",
+        "kind": "mentors",
+        "title": "Priya Nair",
+        "subtitle": "Workplace experience and employee wellbeing at scale",
+        "meta": "Workplace Experience",
+        "imageUrl": "/uploads/seed-avatar-female-20.jpg",
+        "href": "/mentorship/mentors/cmvar8d4z000rmymkhgkrxk18",
+        "stat": {
+          "kind": "followers",
+          "value": 1
+        },
+        "reason": {
+          "signal": "NETWORK",
+          "count": 1
+        }
+      },
+      {
+        "id": "cmvar8ct10003mymk9vl6c7fw",
+        "kind": "mentors",
+        "title": "Anita Raghavan",
+        "subtitle": "Campus FM leader — GCC operations, soft services and SLA design",
+        "meta": "Facility Management",
+        "imageUrl": "/uploads/seed-avatar-female-11.jpg",
+        "href": "/mentorship/mentors/cmvar8ct10003mymk9vl6c7fw",
+        "stat": {
+          "kind": "followers",
+          "value": 1
+        },
+        "reason": {
+          "signal": "NETWORK",
+          "count": 1
+        }
+      },
+      {
+        "id": "cmvar8d87001cmymkqxu3qthd",
+        "kind": "mentors",
+        "title": "Lakshmi Prasad",
+        "subtitle": "Data centre facilities — uptime, cooling and capacity planning",
+        "meta": "Engineering & Maintenance",
+        "imageUrl": "/uploads/seed-avatar-female-17.jpg",
+        "href": "/mentorship/mentors/cmvar8d87001cmymkqxu3qthd",
+        "stat": {
+          "kind": "followers",
+          "value": 1
+        },
+        "reason": {
+          "signal": "NETWORK",
+          "count": 1
+        }
+      },
+      {
+        "id": "cmvar8d6o0012mymke2185xon",
+        "kind": "mentors",
+        "title": "Deepa Iyer",
+        "subtitle": "Health, safety and business continuity for industrial facilities",
+        "meta": "Health, Safety & Risk",
+        "imageUrl": "/uploads/seed-avatar-female-12.jpg",
+        "href": "/mentorship/mentors/cmvar8d6o0012mymke2185xon",
+        "stat": {
+          "kind": "followers",
+          "value": 1
+        },
+        "reason": {
+          "signal": "NETWORK",
+          "count": 1
+        }
+      },
+      {
+        "id": "dsgn-mentorship-mp-b-rajesh-1",
+        "kind": "mentors",
+        "title": "Rajesh Sharma",
+        "subtitle": "VP Facility Ops @ Infosys",
+        "meta": "Smart Campuses",
+        "imageUrl": "/uploads/design-mentorship-avatar_rajesh.jpg",
+        "href": "/mentorship/mentors/dsgn-mentorship-mp-b-rajesh-1",
+        "stat": {
+          "kind": "rating",
+          "value": 5
+        },
+        "reason": {
+          "signal": "POPULAR"
+        }
+      },
+      {
+        "id": "dsgn-mentorship-mp-b-rajesh-2",
+        "kind": "mentors",
+        "title": "Rajesh Sharma",
+        "subtitle": "VP Facility Ops @ Infosys",
+        "meta": "Smart Campuses",
+        "imageUrl": "/uploads/design-mentorship-avatar_rajesh2.jpg",
+        "href": "/mentorship/mentors/dsgn-mentorship-mp-b-rajesh-2",
+        "stat": {
+          "kind": "rating",
+          "value": 5
+        },
+        "reason": {
+          "signal": "POPULAR"
+        }
+      }
+    ]
+  }
+]

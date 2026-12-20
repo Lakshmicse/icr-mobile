@@ -1,0 +1,242 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/invite-candidates?page=1&limit=20",
+    "viewer": "buyer@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:18:08.448Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "design-career-u-aarav",
+        "profileSlug": null,
+        "firstName": "Aarav",
+        "lastName": "Khanna",
+        "avatarUrl": null,
+        "headline": "Facilities Manager",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "design-chu-abhishek",
+        "profileSlug": "abhishek-nair-cdesign",
+        "firstName": "Abhishek",
+        "lastName": "Nair",
+        "avatarUrl": "/uploads/design-chapters-avatar-abhishek.jpg",
+        "headline": "Facilities Lead, GCC at Deloitte",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmuy2vsrr00irmy1kmv9udf9o",
+        "profileSlug": null,
+        "firstName": "Ada",
+        "lastName": "Twocompany",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "Alpha FM 1791375773053",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmv9gdi2q0012mylwhnsmbsjr",
+        "profileSlug": null,
+        "firstName": "Ada",
+        "lastName": "Twocompany",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "Alpha FM 1792063561953",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvf8cvtx000jmy58gm9ys29q",
+        "profileSlug": "ada-twocompany",
+        "firstName": "Ada",
+        "lastName": "Twocompany",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "Alpha FM 1792412893275",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "dsgn-mentorship-u-aditi-menon",
+        "profileSlug": null,
+        "firstName": "Aditi",
+        "lastName": "Menon",
+        "avatarUrl": "/uploads/design-mentorship-face-female-01.jpg",
+        "headline": "Director, Workplace Strategy @ Microsoft",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvar8ddv002jmymk7jic325i",
+        "profileSlug": null,
+        "firstName": "Aisha",
+        "lastName": "Khan",
+        "avatarUrl": "/uploads/seed-avatar-female-09.jpg",
+        "headline": null,
+        "company": "Mumbai Facility 100",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "dsgn-mentorship-u-alka-verma",
+        "profileSlug": null,
+        "firstName": "Alka",
+        "lastName": "Verma",
+        "avatarUrl": "/uploads/design-mentorship-face-female-25.jpg",
+        "headline": "Senior Manager, Property Operations @ Brookfield",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "dsgn-mentoring-u-anand",
+        "profileSlug": null,
+        "firstName": "Anand",
+        "lastName": "Iyer",
+        "avatarUrl": "/uploads/design-mentoring-face-male-02.jpg",
+        "headline": "Head of Facilities Strategy",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "dsgn-mentorship-u-mentee-ananya",
+        "profileSlug": null,
+        "firstName": "Ananya",
+        "lastName": "Das",
+        "avatarUrl": null,
+        "headline": null,
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "design-chu-ananya",
+        "profileSlug": "ananya-iyer-cdesign",
+        "firstName": "Ananya",
+        "lastName": "Iyer",
+        "avatarUrl": "/uploads/design-chapters-avatar-ananya.jpg",
+        "headline": "Workplace Experience Lead at Cisco GCC",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmwm02xvj0000myskj7qaxqxs",
+        "profileSlug": "ananya-rao",
+        "firstName": "Ananya",
+        "lastName": "Rao",
+        "avatarUrl": "/uploads/8157d54e8d3af7dbb1e080d2.jpg",
+        "headline": "Head of Workplace & Facilities, Meridian Tech Parks",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "dsgn-mentorship-u-anil-kumar",
+        "profileSlug": "anil-kumar",
+        "firstName": "Anil",
+        "lastName": "Kumar",
+        "avatarUrl": "/uploads/design-mentorship-face-male-14.jpg",
+        "headline": "Head of Facilities @ Wipro",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "design-acct-u-anita",
+        "profileSlug": "anita-account",
+        "firstName": "Anita",
+        "lastName": "Account",
+        "avatarUrl": "",
+        "headline": "Senior Facilities Analyst",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvar8chn0001mymk9px32tes",
+        "profileSlug": "anita-raghavan",
+        "firstName": "Anita",
+        "lastName": "Raghavan",
+        "avatarUrl": "/uploads/seed-avatar-female-11.jpg",
+        "headline": "Campus FM leader — GCC operations, soft services and SLA design",
+        "company": "Mumbai Facility 100",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "inbox-seed-u-anita",
+        "profileSlug": "anita-rao",
+        "firstName": "Anita",
+        "lastName": "Rao",
+        "avatarUrl": null,
+        "headline": "Facilities analyst (mobile inbox seed)",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvkf54z0000umyp0ni5a57h7",
+        "profileSlug": "anjali-bhatt",
+        "firstName": "Anjali",
+        "lastName": "Bhatt",
+        "avatarUrl": null,
+        "headline": "Talent Acquisition Lead @ CBRE South Asia",
+        "company": "CBRE South Asia",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvpyoarb048nmyq8i9hmisni",
+        "profileSlug": null,
+        "firstName": "Applicant",
+        "lastName": "Tester",
+        "avatarUrl": null,
+        "headline": null,
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvq00p7w07v3myq8tk2yrprt",
+        "profileSlug": null,
+        "firstName": "Applicant",
+        "lastName": "Tester",
+        "avatarUrl": null,
+        "headline": null,
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvq07wez090umyq83wqrj1zd",
+        "profileSlug": null,
+        "firstName": "Applicant",
+        "lastName": "Tester",
+        "avatarUrl": null,
+        "headline": null,
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 20,
+      "total": 335,
+      "totalPages": 17,
+      "hasNext": true,
+      "hasPrev": false
+    }
+  }
+}

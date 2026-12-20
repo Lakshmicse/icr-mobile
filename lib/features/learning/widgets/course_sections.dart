@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -127,58 +129,67 @@ class KeyTakeaways extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(30.5, 14.5, 20, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Key Takeaways', style: LearningText.section),
-          const SizedBox(height: 11.9),
-          for (final (i, outcome) in outcomes.indexed)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: 36,
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AppColors.primary, width: 2),
-                          ),
-                          child: Text('${i + 1}', style: LearningText.stepNumber),
+      child: LayoutBuilder(builder: (context, constraints) => _steps(constraints.maxWidth)),
+    );
+  }
+
+  Widget _steps(double room) {
+    // The circle's 36 dp and the 14.5 dp gap beside it.
+    final textWidth = math.max(0.0, math.min(222.0, room - 36 - 14.5));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Key Takeaways', style: LearningText.section),
+        const SizedBox(height: 11.9),
+        for (final (i, outcome) in outcomes.indexed)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: 36,
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppColors.primary, width: 2),
                         ),
-                        // The line runs on below the last circle too, as the design draws it.
-                        const Expanded(
-                          child: Center(
-                            child: SizedBox(
-                              width: 1,
-                              height: double.infinity,
-                              child: ColoredBox(color: LearningColors.stepLine),
-                            ),
+                        child: Text('${i + 1}', style: LearningText.stepNumber),
+                      ),
+                      // The line runs on below the last circle too, as the design draws it.
+                      const Expanded(
+                        child: Center(
+                          child: SizedBox(
+                            width: 1,
+                            height: double.infinity,
+                            child: ColoredBox(color: LearningColors.stepLine),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 14.5),
-                  // The design's text column, narrower than the room: a fixed
-                  // width, since a tight flex width would win over a maximum.
-                  SizedBox(
-                    width: 222,
-                    child: Padding(
-                      padding: EdgeInsets.only(top: 2.9, bottom: i < outcomes.length - 1 ? 16.6 : 1),
-                      child: Text(outcome, style: LearningText.takeaway),
-                    ),
+                ),
+                const SizedBox(width: 14.5),
+                // The design's text column, narrower than the room: a fixed
+                // width, since a tight flex width would win over a maximum
+                // (and a flex child is measured at the whole room, which
+                // under IntrinsicHeight leaves the text too short); on a
+                // 320 dp phone, where 222 dp is more than the room, the room.
+                SizedBox(
+                  width: textWidth,
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 2.9, bottom: i < outcomes.length - 1 ? 16.6 : 1),
+                    child: Text(outcome, style: LearningText.takeaway),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }

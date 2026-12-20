@@ -8,9 +8,9 @@ import '../messaging_models.dart';
 import '../messaging_styles.dart';
 
 /// The box a message is written in, with what hangs off it, as the thread design draws it: a row of pills (the
-/// paperclip, "RFQ", "Join", an emoji, and "Draft Saved" once a draft is kept), then the input as a slim grey pill
-/// with the send arrow centred beside it. Above the input: the message being answered, a file waiting to go,
-/// "writing as the company", and the character count near the limit.
+/// paperclip, "RFQ", "Join", "Location", an emoji, and "Draft Saved" once a draft is kept), then the input as a slim
+/// grey pill with the send arrow centred beside it. Above the input: the message being answered, a file waiting to
+/// go, "writing as the company", and the character count near the limit.
 class Composer extends StatelessWidget {
   const Composer({
     super.key,
@@ -42,7 +42,8 @@ class Composer extends StatelessWidget {
   /// session is still to come: no pill is drawn.
   final VoidCallback? onJoin;
 
-  /// The "Location" pill: sends where the phone is, as a map link (owner, 9 Nov 2026). Null draws none.
+  /// The "Location" pill: finds where the phone is and asks before sending it as a map link (owner, 9 Nov 2026; B9,
+  /// 11 Dec 2026: it used to send at once). Null draws none.
   final VoidCallback? onShareLocation;
   final VoidCallback? onEmoji;
 

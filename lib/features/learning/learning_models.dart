@@ -124,6 +124,7 @@ class CourseRun {
     required this.mode,
     required this.startsAt,
     this.endsAt,
+    this.enrollmentClosesAt,
     this.title,
     this.location,
     this.seatsCapacity,
@@ -137,14 +138,31 @@ class CourseRun {
     this.specialist,
     this.instructor,
     this.confirmed = false,
+    this.discountPercent,
+    this.discountEndsOn,
+    this.apiMode,
   });
 
   final String id;
   final String courseId;
   final String code;
   final DeliveryMode mode;
+
+  /// The run's own offer (`LearningBatch.discountPercent`), a percent off its price; read through `runOffer`
+  /// (`enrol/course_offer.dart`), which rounds it, caps it at 90 and drops it once its last day is over.
+  final num? discountPercent;
+
+  /// The offer's last day, `YYYY-MM-DD` (`discountEndsOn`); anything else reads as an offer with no end.
+  final String? discountEndsOn;
+
+  /// The run's mode as the API stores it (`VIRTUAL`, `IN_PERSON`, `ONLINE`, `HYBRID`), which [mode] folds into the
+  /// two tabs; the enrol sheet's chip and the questions at the foot word it (`deliveryModeText`).
+  final String? apiMode;
   final DateTime startsAt;
   final DateTime? endsAt;
+
+  /// When the run stops taking places (`enrollmentClosesAt`); null when its institute set no time of its own.
+  final DateTime? enrollmentClosesAt;
   final String? title;
 
   /// "Riyadh, KSA".
@@ -267,9 +285,43 @@ class Course {
     this.contact,
     this.enrolment,
     this.detailLoaded = false,
+    this.access,
+    this.recorded = false,
+    this.formats = const [],
+    this.domains = const [],
+    this.competencies = const [],
+    this.ratingAverage,
+    this.ratingCount = 0,
+    this.enrollmentClosesAt,
   });
 
   final String id;
+
+  /// `LearningAccess`: `FREE` or `PAID`; null from a source that does not say (the demo, older fakes).
+  final String? access;
+
+  /// A recorded video course (`delivery: RECORDED`): enrolled on as a whole, never on a run.
+  final bool recorded;
+
+  /// How it is taught: keys of the website's `LEARNING_FORMATS` ("classroom", "virtual", …), as stored.
+  final List<String> formats;
+
+  /// The competency domains it maps to: keys of `COMPETENCY_DOMAINS` ("facility-management", …), as stored.
+  final List<String> domains;
+
+  /// What it covers when it has no modules of its own.
+  final List<String> competencies;
+
+  /// Its learners' published ratings (`rating: {average, count}`); null when none.
+  final double? ratingAverage;
+  final int ratingCount;
+
+  /// When a course with no runs stops taking places (`enrollmentClosesAt`).
+  final DateTime? enrollmentClosesAt;
+
+  /// The course charges for a place. A source that does not say ([access] null) is read by its price alone, as
+  /// before the field was read.
+  bool get paidAccess => access == null || access == 'PAID';
 
   /// "CALS": also the public route param.
   final String code;
@@ -388,6 +440,14 @@ class Course {
     contact: detail?.contact ?? contact,
     enrolment: clearEnrolment ? null : enrolment ?? detail?.enrolment ?? this.enrolment,
     detailLoaded: detail?.detailLoaded ?? detailLoaded,
+    access: detail?.access ?? access,
+    recorded: detail?.recorded ?? recorded,
+    formats: detail?.formats ?? formats,
+    domains: detail?.domains ?? domains,
+    competencies: detail?.competencies ?? competencies,
+    ratingAverage: detail?.ratingAverage ?? ratingAverage,
+    ratingCount: detail?.ratingCount ?? ratingCount,
+    enrollmentClosesAt: detail?.enrollmentClosesAt ?? enrollmentClosesAt,
   );
 }
 

@@ -1,0 +1,252 @@
+{
+  "data": [
+    {
+      "user": {
+        "id": "cmuwohi3p000omyasil85e2q7",
+        "firstName": "Nadia",
+        "lastName": "ContentAdmin",
+        "avatarUrl": "/uploads/seed-avatar-female-06.jpg",
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T14:13:29.495Z"
+    },
+    {
+      "user": {
+        "id": "cmuy2ra9u0099my1kq01kv9e9",
+        "firstName": "Sam",
+        "lastName": "Switcher",
+        "avatarUrl": null,
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T14:10:07.793Z"
+    },
+    {
+      "user": {
+        "id": "cmvf8t65100gnmy58t609yvye",
+        "firstName": "Meera",
+        "lastName": "History",
+        "avatarUrl": "/uploads/seed-avatar-female-07.jpg",
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T14:08:30.196Z"
+    },
+    {
+      "user": {
+        "id": "cmvf5wwmk001hmyv0kiyy3xos",
+        "firstName": "Mira",
+        "lastName": "Multicompany",
+        "avatarUrl": null,
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T14:01:51.379Z"
+    },
+    {
+      "user": {
+        "id": "cmuy2t1i800femy1kd1tdmzn3",
+        "firstName": "Kavya",
+        "lastName": "Iyer",
+        "avatarUrl": null,
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T14:01:17.144Z"
+    },
+    {
+      "user": {
+        "id": "cmv930s8j004wmylc3i7p892b",
+        "firstName": "Kiran",
+        "lastName": "Joiner",
+        "avatarUrl": null,
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T14:00:35.551Z"
+    },
+    {
+      "user": {
+        "id": "cmvf48znb0077myz4ip6cuo6b",
+        "firstName": "Money",
+        "lastName": "Test discount",
+        "avatarUrl": null,
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T13:59:30.848Z"
+    },
+    {
+      "user": {
+        "id": "cmuy2r2240087my1ki4puub3m",
+        "firstName": "Lina",
+        "lastName": "Linker51633",
+        "avatarUrl": null,
+        "headline": "Site Lead · E2E Test Vendor Co",
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T13:57:27.154Z"
+    },
+    {
+      "user": {
+        "id": "cmvar8d4n000pmymk6rc14xdc",
+        "firstName": "Priya",
+        "lastName": "Nair",
+        "avatarUrl": "/uploads/seed-avatar-female-20.jpg",
+        "headline": "Workplace experience and employee wellbeing at scale",
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T13:56:00.706Z"
+    },
+    {
+      "user": {
+        "id": "design-home-user-priya",
+        "firstName": "Priya",
+        "lastName": "Nambiar",
+        "avatarUrl": null,
+        "headline": "Facilities Lead at Infosys",
+        "reputation": 10
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T13:52:59.896Z"
+    },
+    {
+      "user": {
+        "id": "cmvf8gfsu0058my58e94k1jea",
+        "firstName": "Sana",
+        "lastName": "Sender",
+        "avatarUrl": null,
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "INSIGHTFUL",
+      "reactedAt": "2026-10-30T13:51:40.761Z"
+    },
+    {
+      "user": {
+        "id": "cmvf8gfzg005dmy58nqf3em5i",
+        "firstName": "Ravi",
+        "lastName": "Reader",
+        "avatarUrl": null,
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T13:51:00.192Z"
+    },
+    {
+      "user": {
+        "id": "cmuy2qze5007jmy1kcnwkn3mz",
+        "firstName": "Fiona",
+        "lastName": "Founder",
+        "avatarUrl": null,
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "CELEBRATE",
+      "reactedAt": "2026-10-30T13:50:08.597Z"
+    },
+    {
+      "user": {
+        "id": "cmvf8qi1p00ckmy58nmmn8u7s",
+        "firstName": "Priya",
+        "lastName": "Raman",
+        "avatarUrl": "/uploads/seed-avatar-female-25.jpg",
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T13:48:48.365Z"
+    },
+    {
+      "user": {
+        "id": "design-home-user-elena",
+        "firstName": "Elena",
+        "lastName": "Rostova",
+        "avatarUrl": "/uploads/design-home-avatar_elena.jpg",
+        "headline": "Civil & Sustainability Engineer",
+        "reputation": 15
+      },
+      "reaction": "INSIGHTFUL",
+      "reactedAt": "2026-10-30T13:46:41.718Z"
+    },
+    {
+      "user": {
+        "id": "cmvf5wk10000pmyv0wsd89zii",
+        "firstName": "Sam",
+        "lastName": "Staffed",
+        "avatarUrl": null,
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T13:45:55.995Z"
+    },
+    {
+      "user": {
+        "id": "cmv0yvlbl001gmyos330yi48l",
+        "firstName": "Ola",
+        "lastName": "Owner",
+        "avatarUrl": null,
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T13:44:54.393Z"
+    },
+    {
+      "user": {
+        "id": "cmv930o60004omylc281eotck",
+        "firstName": "Ravi",
+        "lastName": "Joiner",
+        "avatarUrl": null,
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "INSIGHTFUL",
+      "reactedAt": "2026-10-30T13:42:48.736Z"
+    },
+    {
+      "user": {
+        "id": "cmv9gdi2q0012mylwhnsmbsjr",
+        "firstName": "Ada",
+        "lastName": "Twocompany",
+        "avatarUrl": null,
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T13:39:41.813Z"
+    },
+    {
+      "user": {
+        "id": "cmv0veyph00d6mywk5ed8tcfu",
+        "firstName": "Meera",
+        "lastName": "History",
+        "avatarUrl": "/uploads/seed-avatar-female-10.jpg",
+        "headline": null,
+        "reputation": 0
+      },
+      "reaction": "LIKE",
+      "reactedAt": "2026-10-30T13:37:51.888Z"
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "limit": 20,
+    "total": 184,
+    "totalPages": 10,
+    "hasNext": true,
+    "hasPrev": false
+  }
+}

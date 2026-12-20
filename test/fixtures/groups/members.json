@@ -1,0 +1,87 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/members?status=ACTIVE&page=1&limit=20",
+    "viewer": "buyer@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:17:52.126Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmuwohh9p000emyasx14j5xth",
+        "profileSlug": "bina-branchadmin",
+        "firstName": "Bina",
+        "lastName": "BranchAdmin",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "E2E Test Vendor Co",
+        "role": "OWNER",
+        "status": "ACTIVE",
+        "note": null,
+        "since": "2026-11-03T06:49:47.794Z"
+      },
+      {
+        "id": "cmuwohhe7000gmyasu76joi1p",
+        "profileSlug": "vivek-vendor",
+        "firstName": "Vivek",
+        "lastName": "Vendor",
+        "avatarUrl": null,
+        "headline": "Hard services and vendor management across mixed-use portfolios",
+        "company": "E2E Test Vendor Co",
+        "role": "MANAGER",
+        "status": "ACTIVE",
+        "note": null,
+        "since": "2026-11-13T06:49:47.794Z"
+      },
+      {
+        "id": "cmuwohhij000hmyas5lcsccm4",
+        "profileSlug": "bhavna-buyer",
+        "firstName": "Bhavna",
+        "lastName": "Buyer",
+        "avatarUrl": null,
+        "headline": null,
+        "company": null,
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "note": null,
+        "since": "2026-11-17T06:49:47.794Z"
+      },
+      {
+        "id": "cmuwohhr2000kmyasfd7mdiss",
+        "profileSlug": "rahul-recruiter",
+        "firstName": "Rahul",
+        "lastName": "Recruiter",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "E2E Test Vendor Co",
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "note": null,
+        "since": "2026-11-21T06:49:47.794Z"
+      },
+      {
+        "id": "cmuwohhms000imyasn604jbhh",
+        "profileSlug": "pooja-professional",
+        "firstName": "Pooja",
+        "lastName": "Professional",
+        "avatarUrl": "/uploads/design-persona-me.jpg",
+        "headline": "",
+        "company": null,
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "note": null,
+        "since": "2026-11-24T06:24:57.243Z"
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 20,
+      "total": 5,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

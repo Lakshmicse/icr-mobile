@@ -15,6 +15,7 @@ import '../account/members/block_member.dart';
 import '../feed/feed_models.dart';
 import '../feed/forum_json.dart';
 import '../feed/widgets/comment_widgets.dart';
+import '../timeline/timeline_controller.dart';
 import 'forum_callbacks.dart';
 import 'forum_models.dart';
 import 'forum_repository.dart';
@@ -44,25 +45,32 @@ Future<ThreadResult?> openThreadPage(
   ForumCallbacks callbacks = const ForumCallbacks(),
   bool scrollToReplies = false,
 }) {
+  // The page is pushed above the providers the tabs share, so the timeline (which knows whether this server takes
+  // LinkedIn's six reactions: portal main refuses Love and Funny) is handed over when the opener has it (review R0).
+  final timeline = context.read<TimelineController?>();
+  Widget withTimeline(Widget child) =>
+      timeline == null ? child : ChangeNotifierProvider<TimelineController>.value(value: timeline, child: child);
   return Navigator.of(context).push<ThreadResult>(
     MaterialPageRoute<ThreadResult>(
-      builder: (_) => ChangeNotifierProvider<ThreadController>(
-        create: (_) => ThreadController(
-          repository: repository,
-          slug: slug,
-          viewer: viewer,
-          preview: preview,
-          focusReplyId: focusReplyId,
-        )..start(),
-        // The editor opens over the page, from the same forum.
-        child: Builder(
-          builder: (page) => SitePlace(
-            path: '/community/$slug',
-            child: ThreadScreen(
-              unread: unread,
-              callbacks: callbacks,
-              scrollToReplies: scrollToReplies,
-              onEdit: (thread) => openComposer(page, repository: repository, editing: thread),
+      builder: (_) => withTimeline(
+        ChangeNotifierProvider<ThreadController>(
+          create: (_) => ThreadController(
+            repository: repository,
+            slug: slug,
+            viewer: viewer,
+            preview: preview,
+            focusReplyId: focusReplyId,
+          )..start(),
+          // The editor opens over the page, from the same forum.
+          child: Builder(
+            builder: (page) => SitePlace(
+              path: '/community/$slug',
+              child: ThreadScreen(
+                unread: unread,
+                callbacks: callbacks,
+                scrollToReplies: scrollToReplies,
+                onEdit: (thread) => openComposer(page, repository: repository, editing: thread),
+              ),
             ),
           ),
         ),

@@ -300,6 +300,16 @@ void main() {
       '/mentorship/mentors': ('mentor.directory', {}),
       '/mentorship/become-a-mentor': ('mentor.application', {}),
       '/mentorship/mentor?tab=work&focus=P1': ('mentor.desk', {'tab': 'work', 'focusId': 'P1'}),
+      // The API's `mentor.desk` since the mentor's pages folded into `/mentorship/my` (MENTORING_SIDES.md §6.4).
+      '/mentorship/my?tab=work&focus=R1': ('mentor.desk', {'tab': 'work', 'focusId': 'R1'}),
+      '/mentorship/my?tab=work&lane=plans&focus=T1': ('mentor.desk', {'tab': 'work', 'lane': 'plans', 'focusId': 'T1'}),
+      '/mentorship/my?tab=sales': ('mentor.desk', {'tab': 'sales'}),
+      '/mentorship/my?tab=settings&section=availability': (
+        'mentor.desk',
+        {'tab': 'settings', 'section': 'availability'},
+      ),
+      '/mentorship/my?tab=reports&concern=CO1': ('mentorship.mine', {'tab': 'reports', 'concernId': 'CO1'}),
+      '/mentorship/my': ('mentorship.mine', {}),
       '/mentorship/my/sessions/P1': ('mentor.purchase', {'purchaseId': 'P1', 'side': 'buyer'}),
       '/admin/mentorship?tab=concerns&concern=CO1': ('admin.mentorship.concern', {'concernId': 'CO1'}),
       '/learning/assessment/CP/capital-planning-advanced': (
@@ -319,6 +329,14 @@ void main() {
       '/admin/forum?tab=reports&report=RP1': ('admin.forum', {'tab': 'reports', 'reportId': 'RP1'}),
       '/blogs/a-post': ('blog', {'slug': 'a-post'}),
       '/manage/articles?edit=AR1': ('articles.mine', {'articleId': 'AR1'}),
+      // Member groups (GROUPS.md §5.5).
+      '/groups/pune-site-heads': ('group', {'slug': 'pune-site-heads'}),
+      '/groups/pune-site-heads?tab=about': ('group', {'slug': 'pune-site-heads', 'tab': 'about'}),
+      '/groups/pune-site-heads/manage?tab=requests': ('group.manage', {'slug': 'pune-site-heads', 'tab': 'requests'}),
+      '/groups/pune-site-heads/manage?tab=pending': ('group.manage', {'slug': 'pune-site-heads', 'tab': 'pending'}),
+      '/groups/pune-site-heads/members': ('group.members', {'slug': 'pune-site-heads'}),
+      '/groups?tab=invitations': ('groups', {'tab': 'invitations'}),
+      '/groups?tab=discover': ('groups', {'tab': 'discover'}),
       '/admin/blogs?review=AR1': ('admin.blogs', {'articleId': 'AR1'}),
       '/members/U1': ('member', {'userId': 'U1'}),
       '/documents': ('documents', {}),
@@ -407,6 +425,10 @@ void main() {
         'admin.forum',
         'blog',
         'articles.mine',
+        'group',
+        'group.manage',
+        'group.members',
+        'groups',
         'admin.blogs',
         'member',
         'documents',
@@ -669,6 +691,31 @@ void main() {
       counts.setNotifications(-3);
       expect(counts.notifications, 0, reason: 'never negative');
       counts.dispose();
+    });
+
+    test('the first answer is known and told, even when it finds the 0 the counts start at', () async {
+      final source = _CountSource(notifications: 0, messages: 0)..failNotifications = true;
+      final counts = UnreadCounts(source, interval: const Duration(hours: 1));
+      var heard = 0;
+      counts.addListener(() => heard++);
+      expect(counts.hasRead, isFalse);
+
+      await counts.refresh();
+      expect((counts.hasRead, heard), (false, 0), reason: 'a failed read answers nothing');
+      source.failNotifications = false;
+      await counts.refresh();
+      expect((counts.hasRead, heard), (true, 1), reason: 'told, though no number changed');
+      await counts.refresh();
+      expect(heard, 1, reason: 'after it, only a change is told');
+
+      // A screen that set the count (it read the list) answered it too.
+      final set = UnreadCounts(source, interval: const Duration(hours: 1))..addListener(() => heard++);
+      set.setNotifications(0);
+      expect((set.hasRead, heard), (true, 2));
+      set.setNotifications(0);
+      expect(heard, 2);
+      counts.dispose();
+      set.dispose();
     });
 
     test('start reads at once and keeps reading on a timer; stop and dispose end it', () async {

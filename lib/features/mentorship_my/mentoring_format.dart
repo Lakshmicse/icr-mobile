@@ -1,7 +1,10 @@
 import 'mentoring_clock.dart';
+import 'mentoring_models.dart' show meetingModes;
 
-/// "₹12,500", "₹1,25,000": rupees in Indian grouping, paise only when there are some.
+/// "₹12,500", "₹1,25,000": rupees in Indian grouping, paise only when there are some. A negative amount (a refund
+/// reversal on Earnings) reads "−₹1,199.20", with the minus sign (U+2212) before the rupee, as the website prints it.
 String inr(int paisa) {
+  if (paisa < 0) return '−${inr(-paisa)}';
   final rupees = paisa ~/ 100;
   final paise = paisa % 100;
   final digits = rupees.toString();
@@ -16,14 +19,9 @@ String inr(int paisa) {
   return paise == 0 ? '₹$grouped' : '₹$grouped.${paise.toString().padLeft(2, '0')}';
 }
 
-/// "Video Call", as the website names a meeting mode.
-String modeLabel(String key) => switch (key) {
-  'VIDEO' => 'Video Call',
-  'PHONE' => 'Phone',
-  'IN_PERSON' => 'In Person',
-  'CHAT' => 'Chat / Async',
-  _ => key,
-};
+/// "Video Call", as the website names a meeting mode (`MENTORSHIP_MODE_LABELS`): the app's one map of them
+/// ([meetingModes]). A value the app does not know is shown as it came.
+String modeLabel(String key) => meetingModes[key] ?? key;
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -82,8 +80,9 @@ String daysFromNow(DateTime at, {DateTime? now}) {
   };
 }
 
-/// "Sat 24 Oct" over "7:00 PM - 7:45 PM": a session's span on one line.
-String spanLabel(DateTime at, int minutes) => '${timeLabel(at)} - ${timeLabel(at.add(Duration(minutes: minutes)))}';
+/// "Sat 24 Oct" over "7:00 PM – 7:45 PM": a session's span on one line, its two times joined by an en dash as every
+/// other time range in the app is (and the website's calendar row).
+String spanLabel(DateTime at, int minutes) => '${timeLabel(at)} – ${timeLabel(at.add(Duration(minutes: minutes)))}';
 
 /// "October 2026".
 String monthLabel(DateTime at) => '${_fullMonths[at.month - 1]} ${at.year}';
@@ -113,6 +112,21 @@ String minutesLabel(int minutes) {
 
 /// "3 sessions", "1 session".
 String countLabel(int n, String one, [String? many]) => '$n ${n == 1 ? one : (many ?? '${one}s')}';
+
+/// A stored key in words, each word capitalised: an older profile's slug ("facility-management") reads "Facility
+/// Management", an enum word ("MID_CAREER") "Mid Career", as the website's header humanises them. Anything that is not
+/// a bare key is returned as it is, so a person's own text is never re-cased: a single word, or an area a member typed
+/// with its spaces ("Mid-size portfolios") or its capitals ("ISO-41001", "Co-working"), as the website's chips show it.
+String keyWords(String value) {
+  final key = value.trim();
+  if (!_bareKey.hasMatch(key)) return value;
+  return key.split(RegExp('[-_]')).map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}').join(' ');
+}
+
+/// The two kinds of stored key, and nothing else: a slug, two or more runs of lowercase letters and digits joined by
+/// single hyphens or underscores (the website's `humanizeKey` rule), or an enum word, two or more runs of capitals and
+/// digits joined by single underscores.
+final _bareKey = RegExp(r'^(?:[a-z0-9]+(?:[-_][a-z0-9]+)+|[A-Z0-9]+(?:_[A-Z0-9]+)+)$');
 
 /// The meeting link as a URL the phone can open; a bare host gets https.
 Uri? meetingUri(String? link) {

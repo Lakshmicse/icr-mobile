@@ -36,7 +36,12 @@ class _ShellPageState extends State<ShellPage> {
       bottomNavigationBar: HidingBar(
         controller: _bar,
         barHeight: IcrBottomNav.height,
-        child: IcrBottomNav(current: widget.tab, onSelect: (next) => AppShell.goToTab(context, next)),
+        child: IcrBottomNav(
+          current: widget.tab,
+          onSelect: (next) => AppShell.goToTab(context, next),
+          // The shell's count of invitations waiting, so My Network reads the same under a pushed page.
+          networkBadge: AppShell.networkBadgeOf(context),
+        ),
       ),
     );
   }

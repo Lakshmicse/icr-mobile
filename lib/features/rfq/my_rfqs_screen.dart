@@ -390,7 +390,10 @@ class _MyRfqsScreenState extends State<MyRfqsScreen> {
     return [SliverList(delegate: SliverChildListDelegate(children))];
   }
 
+  /// The website's "Pending Actions": the next step on each live requirement, as the API lists them. Until 11 Dec
+  /// 2026 it read "Waiting on You", which a tester took to mean a supplier had answered (B11).
   Widget _actionItems(RequirementsSummary summary) {
+    final now = RfqClock.now();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
       child: RfqCard(
@@ -402,7 +405,7 @@ class _MyRfqsScreenState extends State<MyRfqsScreen> {
               children: [
                 const Icon(LucideIcons.bellRing, size: 16, color: AppColors.amber800),
                 const SizedBox(width: 8),
-                Expanded(child: Text('Waiting on You', style: RfqText.section.copyWith(fontSize: 14))),
+                Expanded(child: Text('Pending Actions', style: RfqText.section.copyWith(fontSize: 14))),
                 Text('${summary.actionCount}', style: RfqText.metaStrong),
               ],
             ),
@@ -411,7 +414,7 @@ class _MyRfqsScreenState extends State<MyRfqsScreen> {
               InkWell(
                 key: ValueKey('rfq-action-${a.rfqId}'),
                 onTap: () async {
-                  await pushRfqDetail(context, _hooks, a.rfqId, section: a.kind == 'SCREEN' ? 'prequal' : null);
+                  await pushRfqDetail(context, _hooks, a.rfqId, section: actionSection(a));
                   if (mounted) await _rfqs.refresh();
                 },
                 child: Padding(
@@ -424,10 +427,7 @@ class _MyRfqsScreenState extends State<MyRfqsScreen> {
                           children: [
                             Text(a.title, style: RfqText.metaStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
                             const SizedBox(height: 2),
-                            Text(
-                              actionSentence(a) + (a.deadline == null ? '' : ' · by ${shortDay(a.deadline!)}'),
-                              style: RfqText.small,
-                            ),
+                            Text(actionLine(a, now), style: RfqText.small),
                           ],
                         ),
                       ),
@@ -490,6 +490,8 @@ class RequirementCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final clock = now ?? RfqClock.now();
     final deadline = deadlineOf(rfq, clock);
+    // Its days, as the website's row: two enquiries with one generated title are told apart by them (B11).
+    final dates = datesLine(rfq);
     final responses = responsesOf(rfq);
     final primary = primaryOf(rfq);
     final places = rfq.places;
@@ -545,7 +547,7 @@ class RequirementCard extends StatelessWidget {
                   },
                 ),
               if (rfq.visibility == RfqVisibility.targeted) const _Meta(icon: LucideIcons.lock, text: 'Invite Only'),
-              if (rfq.postedBy != null) _Meta(icon: LucideIcons.user, text: 'Posted by ${rfq.postedBy}'),
+              if (dates != null) _Meta(icon: LucideIcons.calendar, text: dates),
               if (rfq.awardedTo != null) _Meta(icon: LucideIcons.trophy, text: 'Awarded to ${rfq.awardedTo}'),
             ],
           ),
@@ -600,7 +602,10 @@ class _Meta extends StatelessWidget {
       children: [
         Icon(icon, size: 12, color: color ?? AppColors.slate500),
         const SizedBox(width: 4),
-        Text(text, style: RfqText.small.copyWith(color: color)),
+        // A long line (a colleague's name and a day) wraps inside the card rather than running past it.
+        Flexible(
+          child: Text(text, style: RfqText.small.copyWith(color: color)),
+        ),
       ],
     );
   }

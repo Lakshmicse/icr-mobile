@@ -2,20 +2,22 @@
 
 Owner: the requirements builder. Folder: `lib/features/rfq/**`. The Marketplace design's chips "Post RFQ", "My RFQ's (3)" and "Alerts (2 new)" open these screens, and a "Find work" chip (on the Marketplace and on My RFQ's, since 2 Nov 2026 — a supplier had no way to the open requirements) opens the supplier board; the website's `/manage/bids` and its `?tab=` land on the board and My bids. There is no design for the screens themselves: they are built in the language of the Marketplace, Supplier Overview and Jobs designs (Work Sans headings, IBM Plex Sans body, slate ink, 12-radius hairline cards, pill chips). Pixel matching is postponed by the owner's call; the four list screens have recorded goldens (`test/golden/rfq_golden_test.dart`, green) and nothing more was done to them.
 
+> Since 11 Dec 2026 (flows round 1, P10): the composer's **Key Requirement Details** model lives in `rfq_checklist.dart` (`RequirementDetails`, `composeDescription`, `splitDescription`, `detailProblems`, beside `withoutEmptyPrompts`); the block is `RequirementDetailsBlock` in `widgets/composer_parts.dart`. The work email a poster with no company proves is `lib/features/work_email/` (`docs/screens/work_email.md`).
+
 ## Status
 
 | Screen | File | Widget tests | Live tests |
 |---|---|---|---|
 | Requirements (everything posted, 3 Nov 2026) | `requirements_board_screen.dart` | 21 (`test/rfq_requirements_board_test.dart`) | 8 (`test/live/rfq_posted_live_test.dart`) |
 | Alerts | `rfq_alerts_screen.dart` | 9 (`test/rfq_alerts_test.dart`) | reading + marking read |
-| My RFQ's | `my_rfqs_screen.dart` | 27 (`test/rfq_my_rfqs_test.dart`) | reading + the write flows below |
-| Post your requirement (composer, the website's `/rfq/new` since 3 Nov 2026) | `post_rfq_screen.dart` | 51 (`test/rfq_post_test.dart`) | post, edit, files, no-company enquiry and RFQ refusal |
+| My RFQ's | `my_rfqs_screen.dart` | 38 (`test/rfq_my_rfqs_test.dart`) | reading + the write flows below |
+| Post your requirement (composer, the website's `/rfq/new` since 3 Nov 2026) | `post_rfq_screen.dart` | 71 (`test/rfq_post_test.dart` 50, `test/rfq_post_details_test.dart` 15, `test/rfq_post_work_email_test.dart` 6) | post, edit, files, no-company enquiry and RFQ refusal |
 | Requirement (buyer's page) | `rfq_detail_screen.dart` | 46 (`test/rfq_detail_test.dart`) | triage, award, PO, thread, invites, close |
 | Open requirements (supplier board, "Find work") | `open_requirements_screen.dart` | 22 (`test/rfq_board_test.dart`) | reading |
 | Opportunity (supplier's page, reply / bid) | `opportunity_screen.dart` | 43 (`test/rfq_opportunity_test.dart`) | reply, plan gate, pre-qualification, decline |
 | My Bids | `my_bids_screen.dart` | 13 (`test/rfq_my_bids_test.dart`) | reading |
 
-Totals: 209 widget tests, 4 golden tests, 45 live tests (`test/live/rfq_live_test.dart`, 29 reading + 16 writing). `flutter analyze --no-pub lib/features/rfq` and every rfq test file are clean. Every live write is undone: each requirement the tests post is deleted in `addTearDown` (which takes its bids, invitations and responses with it); a check after the last run found 0 leftover requirements and 0 leftover bids.
+Totals: 229 widget tests, 4 golden tests, 45 live tests (`test/live/rfq_live_test.dart`, 29 reading + 16 writing). `flutter analyze --no-pub lib/features/rfq` and every rfq test file are clean. Every live write is undone: each requirement the tests post is deleted in `addTearDown` (which takes its bids, invitations and responses with it); a check after the last run found 0 leftover requirements and 0 leftover bids.
 
 Not drawn, because the API has no call for it: **edit or withdraw a placed bid** (see "Backend request" below). Everything else in the brief is built.
 
@@ -52,13 +54,17 @@ The API filters notifications by read state only, so the screen reads them a hun
 
 ### My RFQ's
 
-27 widget tests: views (Live / Drafts / Awarded / Closed with counts), search, status filter, a card opens the buyer's page, Post RFQ, the account with no company is offered `onCreateCompany`, paging, pull down, failed load, empty states. Live: `an enquiry posted through the composer's controller reads back as it was typed` (the row and `summary()` counts), `a draft is saved, edited ... and published`.
+38 widget tests: views (Live / Drafts / Awarded / Closed with counts), search, status filter, a card opens the buyer's page, Post RFQ, the account with no company is offered `onCreateCompany`, paging, pull down, failed load, empty states; since 11 Dec 2026 also the Pending Actions card (each line's words and where it opens) and each row's dates (below). Live: `an enquiry posted through the composer's controller reads back as it was typed` (the row and `summary()` counts), `a draft is saved, edited ... and published`.
 
 ### Post your requirement (the composer)
 
 **The website's `/rfq/new`, as it behaves on `main` (owner, 3 Nov 2026: "how this page is behaving has to replicate in the Post Requirement").** Read from `RequirementComposer.tsx`, `RequirementModePicker.tsx`, `YourDetailsFields.tsx`, `PostingForEmployer.tsx`, `RequirementSideRail.tsx`, `ProgressCard.tsx` and `RequirementSuccessPanel.tsx`, and matched in order, words and behaviour. One scrolling form with a review step; every rule is the API's own (`CreateRfqDto`), held in `rfq_rules.dart` (`RequirementDraft`, `RfqLimits`).
 
 What changed to match it: the title bar reads "Post your requirement"; the kind is a card with no heading or number, two compact cards side by side ("ENQUIRY · Quick supplier matching", "RFQ · Formal quotation process"); the numbered sections start at Your details (1) and run to Timeline (6); the contact fields show no counter and the email carries a lock with the website's sentence; Service needed carries the website's caption and help; an enquiry's text is "Your requirement"; after the form come the website's send note, **Your progress** (sections ticked, each a tap away), **What happens next** (with the dates picked) and **Why ICR**; the success panel adds "Browse suppliers". **Taken out, because the website's composer has none of them:** the Title field (a new requirement is titled from what it asks, "IT & ITES — Security Services", "Bharat Facilities — Security Services RFQ"), Budget, Line items, an enquiry's Reply-by date, "Who can reply" (a private enquiry starts from a supplier's "Request a quote", as on the website) and "Save draft" (a new requirement is posted once reviewed). None of them is sent unseen either, from a copy or a date picked before the kind changed (`PostRfqController._newRequirement`). Editing a requirement, which the website does not offer, keeps its own fields (title, budget, reply-by, and Save draft for a draft).
+
+**Key Requirement Details (11 Dec 2026, the website's `RequirementDetailsFields`).** Six short answers sit above the text, under "Key Requirement Details" with "{n} of 6 answered": Scope of Work, Area / Quantity, Service Frequency (a list: One-Off, Daily, Weekly, Fortnightly, Monthly, Quarterly, Annually, 24×7, with Not Decided to clear), Expected Start Date (today or later, from the calendar), Operating Hours and Number of Locations (1 to 999). Each answered one is written at the head of the description as a labelled line ("Frequency: 24x7", "Number of sites: 3", "Start date: 15 Nov 2026"), then a blank line, then the text; an unanswered one adds nothing, and editing or copying a requirement whose description carries the lines fills the fields back and leaves the rest as text (`splitDescription`). The 20-character minimum and the 5,000 maximum count the whole description ("n / 5,000" under the field, red past the limit), so an enquiry with details and no text sends, and the text box is optional once a detail is answered; an RFQ's box reads "Scope of Services" until then and "Detailed Requirement Description" after. **The model is in `rfq_checklist.dart`** (`RequirementDetails`, `composeDescription`, `splitDescription`, `detailProblems`), ported from the website's `requirementDetails.ts` and its spec; `withoutEmptyPrompts` stays there for older descriptions. It replaced the "Add to your description" checklist.
+
+**The work email (11 Dec 2026, MART-2).** Someone acting for no company (not staff) sends an enquiry only with a work email proven by a code (the API's `verifiedWorkEmail`, `WORK_EMAIL_NEEDED`): Buyer Details shows the shared `WorkEmailField` (`lib/features/work_email/`, `docs/screens/work_email.md`) in place of the locked Business Email, Buyer Details is not ticked until it is proven, Send lists "Business Email: Confirm your business email with the code we send to it", and the requirement carries the proven address as `contactEmail`, never the account's. Editing such a requirement asks the same. A 403 `WORK_EMAIL_NEEDED` from the API closes the review, puts its sentence under the field and scrolls to Buyer Details (a section the list has not built yet is reached by stepping down from the top). A company's buyer keeps the locked account address.
 
 **Acting for no company** (the website's `PostingForEmployer`, and the API since the requirement party guard): the form opens, and an enquiry is theirs to send. "Posting for" names the employers from the profile's current roles and the companies they belong to in another role (a choice when there are several), and offers the companies they may post for, which switch the account (`RfqHooks.onSwitchCompany`, the account screens' switch with the fresh session adopted). With no employer, the line is left out and the company's name is asked. An RFQ says "An RFQ is posted for a registered company, so suppliers know who is buying. An enquiry needs no registration.", offers Create a company (and Switch company when they belong to one that posts), and Create RFQ is disabled. It used to block the whole form.
 
@@ -67,11 +73,11 @@ What changed to match it: the title bar reads "Post your requirement"; the kind 
 | Kind: Enquiry / RFQ | two compact cards side by side, no heading; RFQ adds criteria and the two deadlines; switching keeps what was typed | `opens on an enquiry...`, `choosing RFQ adds its criteria...` |
 | Section numbers and progress | Your details is 1; each number becomes a tick once its section is complete (the website's rules); the progress card counts them and each row scrolls to its section | `the sections are numbered from Your details...` |
 | Posting for | the company acted for; for someone acting for no company, the employer (a choice among several), or a company to switch to | `acting for no company, an enquiry is sent for the employer...`, `with several employers "Posting for" is a choice...`, `with no employer on the profile, the company name is asked`; live: `acting for no company, the composer sends an enquiry named for the employer...` |
-| Company and contact | filled from the account; no counters; the email is locked; phone shape and name length checked | `opens on an enquiry...`, `a phone of the wrong shape and a long contact name are refused...` |
+| Company and contact | filled from the account; no counters; the email is locked for a company's buyer, and for someone acting for no company is the work email proven in place; phone shape and name length checked | `opens on an enquiry...`, `a phone of the wrong shape and a long contact name are refused...`; `test/rfq_post_work_email_test.dart` (all six) |
 | Places | type-ahead on `GET /locations/search`; a tap adds a place with its state and country; the typed text can be added as it stands; a cross removes; at most 10; a failed search says so and still lets the typed name in. Places in two countries send no single country or state | `a search finds places...`, `what was typed can be added...`, `a failed search says so...`, `at most ten places`, `places in two countries...` |
 | Category, sub-category, specialisation | each opens the next level; the website's help under them | `a category opens its sub-categories...` |
 | Title | made from the facility and the service, as the website makes it; shown only when editing | `a new requirement is titled from the facility and the service...`, `an RFQ is titled from the company and the service...` |
-| Description + checklist | the checklist ticks what the text already says and adds a labelled line for the rest; a prompt nobody answered is not sent; the 20-character minimum is shown with the count | `the checklist ticks...`, `a prompt line nobody answered...`, `too short a description...` |
+| Key Requirement Details + description | six answers written as labelled lines at the head of the description; an unanswered one adds nothing; the minimum and maximum count the whole description, shown as "n / 5,000"; a past start date and a number of sites outside 1 to 999 are refused under their fields and listed as "Key Requirement Details" | `test/rfq_post_details_test.dart` (15), `a detail answered and then cleared adds nothing...`, `too short a description...` |
 | Budget | shown only when editing; a rupee amount | `editing a requirement shows its budget...` |
 | Files | picked, uploaded at once (`POST /uploads?purpose=rfq-attachment`, public), each with a title; wrong type and over 10 MB turned away with the reason before any trip; a refused upload stays with its sentence and Retry; a bin removes; at most 10; the post waits while one is going up; sent as titled uploads | `a file goes up as it is chosen...`, `the title is the buyer's own words...`, `a wrong type and a file over 10 MB...`, `a refused upload stays...`, `a file is removed...`, `the files are sent with the post...`, `while a file is still going up the post waits`; live: `files: a requirement's is public...` |
 | RFQ criteria | years in business (>= 1, whole), turnover, compliance items toggle; counted when closed | `its criteria open, are counted...`, `the last 3 years cannot be less than one year...` |
@@ -241,7 +247,7 @@ Password for every persona below: `Rfq@12345`. Markers: ids start `design-rfq-`,
 ## Left
 
 - Edit / withdraw a bid goes live when the portal ships the two endpoints above.
-- A quote-request sheet for supplier pages (`QuoteRequest`, `QuoteTarget`): the controller exists, there is no screen.
+- The quote sheet a supplier's page opens is the Marketplace's (`request_quote_sheet.dart`, `docs/screens/marketplace.md`, "Request a quote").
 - Goldens and pixel matching for the screens built in this run (composer, buyer's page, opportunity page) are postponed by the owner's call.
 
 ## 13 Nov 2026: copy refined to the client's standard
@@ -289,5 +295,62 @@ rupees"), which already use the direct verb and are also printed after a label i
 keep their form without a full stop; the sentences about who may post or bid, which state the API's roles; the
 upload row's small "Retry".
 
+11 Dec 2026, the composer's new words, from the website: Key Requirement Details · {n} of 6 answered · "Answering
+these now avoids follow-up questions. Fill in what you know; each answer is added to your requirement." · Scope of Work · Area / Quantity · Service Frequency
+· Not Decided · Expected Start Date · Operating Hours · Number of Locations · Detailed Requirement Description ·
+"Suppliers see this exactly as you write it. Specific details get more accurate quotes." · Add a detailed description
+of your requirement · Use at most 5,000 characters (n now) · Pick today or a later date · Business Email: Confirm your
+business email with the code we send to it. The labelled lines written into a description ("Scope of work:", "Size or
+quantity:", "Frequency:", "Start date:", "Working hours:", "Number of sites:") are the website's stored labels, which it
+reads back; they stay as they are.
+
 Goldens re-recorded (wording only, each diff looked at first): `rfq_board.png`, `rfq_my_bids.png`,
 `rfq_my_rfqs.png`, `rfq_alerts.png`, `rfq_posted.png`.
+
+## 17 Nov 2026: "Not Shortlisted", never "Declined", for a bid
+
+The owner, on an enquiry's Supplier Responses: "Its not Declined ---> Not Shortlisted". A bid the owner turns
+down, or one left over when another is awarded or selected, reads **Not Shortlisted** on the owner's response card
+(`ownerBidLabel`) and in `BidStatus.rejected.label`, the website's own word for it (`rfq.json` →
+`bidStatuses.REJECTED`). The card's button is still "Decline" and the supplier's side still reads "Not Selected";
+"Declined" stays only where a supplier turned an invitation down ("You Declined", "Invitation Declined").
+
+## 11 Dec 2026: "Pending Actions", "Pending Responses" and the rows' dates (B11)
+
+A tester's report: My RFQ's opened on a card headed "Waiting on You 2" over two live enquiries nobody had answered,
+each reading "No responses yet: invite more suppliers". Read plainly, "Waiting on You" says a supplier answered. A line
+opened its enquiry on Responses ("No Responses Yet"), not on Suppliers, where the invite is. A Closed enquiry lower in
+the list had a live one's title, and no row showed a date to tell them apart.
+
+What it was. The card is the API's next steps on the buyer's live requirements (`GET /rfq/mine/summary` →
+`actionItems`: AWARD, SCREEN, BIDS and NO_REPLIES, from published requirements only), which the website calls
+"Pending Actions". The app headed it "Waiting on You", the website's old name (until 19 Oct 2026) for the ATTENTION
+view, and its ATTENTION tab still carried that name, so one name stood for two sets. The demo data sends only SCREEN
+and BIDS, which are exactly the requirements with responses to review, so the two looked like one set. The Closed
+enquiry is a second record: an enquiry's title is generated from its facility type and service ("Manufacturing —
+Integrated Facility Management"), and that one was posted and closed on 5 Nov.
+
+What changed. The grouping is the API's and the website's (the owner reviewed it on 12 Nov 2026), so it stays.
+
+| Where | Was | Now |
+|---|---|---|
+| The card's heading | Waiting on You | Pending Actions (`rfq.json` → `RequirementActionItems.title`) |
+| The ATTENTION tab | Waiting on You | Pending Responses (the website's tile) |
+| A NO_REPLIES line | No responses yet: invite more suppliers · by 13 Dec | No responses yet. Invite relevant suppliers to increase visibility. With a reply-by date still to come: Responses close in 2 days. Invite relevant suppliers to increase visibility. (the website's words; no " · by") |
+| Where a NO_REPLIES line opens | Responses | Suppliers, with Invite Suppliers (`actionSection` → `invited`, as the website's `consoleHref(rfqId, 'invited')`) |
+| A row | no date, unless it had a deadline; "Posted by {name}" on a colleague's | its days, in the website's words (`datesLine`): "Created by you on 24 Oct", "Posted on 2 Nov", "Posted by {name} on 2 Nov", "Posted: 5 Nov · Closed: 5 Nov" (Awarded and Cancelled alike; the second day is its last change) |
+
+- AWARD, SCREEN and BIDS lines keep " · by {day}" (`actionLine` in `rfq_format.dart`).
+- A date that has passed is never named after "Responses close", since `relativeDay` says "closed today" of one.
+- A colleague's name is in the draft's and the live row's date line, so the row's separate "Posted by" went. An ended
+  row names no one, as the owner's review of the website's row has it (12 Nov 2026). "Awarded to …" stays.
+- A row's line that is too long for the card (a long name) now wraps instead of running past the edge.
+
+Left for the owner: the row's "Awaiting Supplier Responses" line, the AWARD line's words (its " · by" names a quote
+date that has passed), and the Ended tab as "Closed", all three as on the website. "My RFQ's" stays (the owner's word,
+13 Nov 2026). The support desk's "Waiting on You" is another screen and is unchanged.
+
+Tests: `test/rfq_my_rfqs_test.dart` (38): the tester's account as the API shapes it (two NO_REPLIES steps,
+ATTENTION 0), the lines with dates, `actionSection`, `actionLine` read hour by hour around a date, and the dates on a
+card. Golden: only `rfq_my_rfqs.png` was re-recorded, after a look beside the old one. It differs in the heading and
+the three rows' dates, and the rows below them move down to make room.

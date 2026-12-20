@@ -1015,9 +1015,7 @@ void main() {
         }),
         throwsA(
           predicate(
-            (e) =>
-                e.toString() ==
-                'Group sessions are hosted by listed ICR mentors. List your mentor profile first.',
+            (e) => e.toString() == 'Group sessions are hosted by listed ICR mentors. List your mentor profile first.',
           ),
         ),
       );

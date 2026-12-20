@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api/api_error.dart';
+import '../../core/theme/app_colors.dart';
 import '../account/widgets/account_kit.dart';
 import '../site/site_kit.dart';
+import 'course_categories.dart';
 import 'partner_console_controllers.dart';
 import 'partner_console_kit.dart';
 import 'partner_console_models.dart';
@@ -20,10 +22,12 @@ Future<bool> showCourseSheet(
     ) ??
     false;
 
-/// Create or edit a course: the name (its code and URL follow), the one-line summary, the category it is filed
-/// under, a cover and a brochure, the overview, the key takeaways and who should attend, and Free or Paid. A
-/// partner's course has no status field: Save keeps its state, and "Save and publish" appears once it has a batch
-/// still going ahead (the API's own rule), unless ICR reviews this institute's courses.
+/// Create or edit a course, in the website's order: the name (its code and URL follow), how it is delivered
+/// (stated on an existing course), its delivery mode, the instructor, the short description, the category (one of
+/// Master Data's course subjects), a cover and a brochure, the overview, the key takeaways, who should attend and
+/// what learners need before starting, then Free or Paid and whether it awards a certificate. A partner's course
+/// has no status field: Save keeps its state, and "Save and Publish" appears once it has a batch still going ahead
+/// (the API's own rule), unless ICR reviews this institute's courses or the course is recorded.
 class CourseSheet extends StatefulWidget {
   const CourseSheet({super.key, required this.controller, this.course, this.pickers = const ConsolePickers()});
 
@@ -38,9 +42,14 @@ class CourseSheet extends StatefulWidget {
 class _CourseSheetState extends State<CourseSheet> {
   late final CourseDraft _d = widget.course == null ? CourseDraft() : CourseDraft.fromCourse(widget.course!);
   late final _title = TextEditingController(text: _d.title);
+  late final _instructor = TextEditingController(text: _d.instructor);
   late final _summary = TextEditingController(text: _d.summary);
   late final _overview = TextEditingController(text: _d.description);
-  List<CourseCategory> _categories = const [];
+  late final _certificateTitle = TextEditingController(text: _d.certificateTitle);
+
+  /// The seeded subjects, standing in until Master Data's live list arrives, so the field is never empty or stuck.
+  /// While they only stand in, Save does not judge the key (see [CourseCategoryOptions.live]).
+  CourseCategoryOptions _categories = CourseCategoryOptions.standIn;
   bool _saving = false;
   bool _dirty = false;
   String? _error;
@@ -53,22 +62,27 @@ class _CourseSheetState extends State<CourseSheet> {
   bool get _live => course?.published ?? false;
   bool get _batchReady => course?.hasActiveBatch ?? false;
   bool get _underReview => widget.controller.underReview;
+
+  /// A recorded video course: no batch, so no delivery mode, no batch caption and no "Save and Publish".
+  bool get _recorded => _d.recorded;
   bool get _canSaveAndPublish =>
-      widget.controller.can('publish') && !_underReview && course != null && !_live && _batchReady;
+      widget.controller.can('publish') && !_underReview && course != null && !_live && _batchReady && !_recorded;
 
   @override
   void initState() {
     super.initState();
-    widget.controller.repository.categories().then((list) {
-      if (mounted) setState(() => _categories = list);
+    widget.controller.repository.categories().then((options) {
+      if (mounted && options.items.isNotEmpty) setState(() => _categories = options);
     }, onError: (_) {});
   }
 
   @override
   void dispose() {
     _title.dispose();
+    _instructor.dispose();
     _summary.dispose();
     _overview.dispose();
+    _certificateTitle.dispose();
     super.dispose();
   }
 
@@ -77,38 +91,29 @@ class _CourseSheetState extends State<CourseSheet> {
     _dirty = true;
   });
 
-  CourseCategory? get _category => _categories.where((c) => c.key == _d.category).firstOrNull;
-  CourseCategory? get _subcategory => _category?.children.where((c) => c.key == _d.subcategory).firstOrNull;
-
   Future<void> _pickCategory() async {
     final picked = await showAccountPicker<CourseCategory>(
       context,
       title: 'Category',
-      items: _categories,
+      items: _categories.items,
       labelOf: (c) => c.name,
-      searchable: _categories.length > 8,
-      selected: _category,
+      searchable: _categories.items.length > 8,
+      selected: courseCategoryOf(_d.category, _categories.items),
     );
     if (picked == null) return;
-    _touch(() {
-      if (picked.key != _d.category) _d.subcategory = null;
-      _d.category = picked.key;
-    });
+    _touch(() => _d.category = picked.key);
   }
 
-  Future<void> _pickSubcategory() async {
-    final parent = _category;
-    if (parent == null) return;
-    final picked = await showAccountPicker<CourseCategory>(
+  Future<void> _pickMode() async {
+    final picked = await showAccountPicker<String>(
       context,
-      title: 'Sub-category',
-      items: parent.children,
-      labelOf: (c) => c.name,
-      searchable: parent.children.length > 8,
-      selected: _subcategory,
+      title: 'Delivery Mode',
+      items: courseModeOptions(_d.deliveryMode),
+      labelOf: deliveryModeLabel,
+      selected: _d.deliveryMode,
     );
     if (picked == null) return;
-    _touch(() => _d.subcategory = picked.key);
+    _touch(() => _d.deliveryMode = picked);
   }
 
   Future<void> _pickAccess() async {
@@ -167,8 +172,10 @@ class _CourseSheetState extends State<CourseSheet> {
 
   Future<void> _save({bool publish = false}) async {
     _d.title = _title.text;
+    _d.instructor = _instructor.text;
     _d.summary = _summary.text;
     _d.description = _overview.text;
+    _d.certificateTitle = _certificateTitle.text;
     setState(() {
       _saving = true;
       _error = null;
@@ -185,17 +192,23 @@ class _CourseSheetState extends State<CourseSheet> {
     });
   }
 
+  /// The website's hint beside Save: what happens next for a new course, or what an unpublished one lacks.
+  String? get _caption {
+    if (_recorded) return course == null ? 'Saves as a draft. Add lessons next.' : null;
+    if (course == null) return 'Saves as a draft. Add a batch next.';
+    return !_live && !_batchReady ? 'Needs a batch to publish.' : null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final complete = _title.text.trim().isNotEmpty && (_d.category ?? '').isNotEmpty;
-    final caption = course == null
-        ? 'Saved as a draft. Add a batch from the list, then publish it.'
-        : !_live && !_batchReady
-        ? 'Add a batch to publish this course.'
-        : null;
+    final complete = _d.completeWith(_categories.items, live: _categories.live);
+    final caption = _caption;
     return EditSheet(
-      title: course == null ? 'New Course' : 'Edit Course',
-      subtitle: 'Describe the course here. Its dates, duration and seats are set on each batch.',
+      // A recorded course's form is headed plainly, with no sub-heading, whether it is new or being edited.
+      title: _recorded ? 'Course Details' : (course == null ? 'New Scheduled Course' : 'Edit Scheduled Course'),
+      subtitle: _recorded
+          ? null
+          : 'What learners see on the course page. Its dates, duration and seats are set on each batch.',
       saving: _saving,
       error: _error,
       dirty: _dirty,
@@ -213,17 +226,65 @@ class _CourseSheetState extends State<CourseSheet> {
           required: true,
           controller: _title,
           hint: 'Facility Management Fundamentals',
-          helper: 'Its code and URL are generated from this.',
+          textCapitalization: TextCapitalization.words,
+          onChanged: (v) => _touch(() => _d.title = v),
+        ),
+        // How the course is delivered: chosen once, before the course was made, and stated here, never asked again.
+        if (course != null)
+          Padding(
+            key: const Key('course.delivery'),
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Delivery', style: SiteText.meta),
+                const SizedBox(height: 2),
+                // The website's icon before the words: a video for a recorded course, an event note for batches.
+                Row(
+                  children: [
+                    Icon(
+                      _recorded ? Icons.smart_display_outlined : Icons.event_note_outlined,
+                      size: 18,
+                      color: AppColors.slate500,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(child: Text(_recorded ? 'Recorded video' : 'Live batches', style: SiteText.strong)),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  _recorded
+                      ? 'Learners enrol on the course itself and watch its lessons in their own time.'
+                      : 'Learners enrol on a scheduled batch, which carries its own dates, seats and price.',
+                  style: SiteText.meta,
+                ),
+              ],
+            ),
+          ),
+        if (!_recorded)
+          AccountSelectField(
+            key: const Key('course.deliveryMode'),
+            label: 'Delivery Mode',
+            hint: 'Not stated',
+            value: _d.deliveryMode == null ? null : deliveryModeLabel(_d.deliveryMode!),
+            helper: 'How the course is taught. Each run says its own on the batch.',
+            onTap: _pickMode,
+            onClear: _d.deliveryMode == null ? null : () => _touch(() => _d.deliveryMode = null),
+          ),
+        AccountField(
+          key: const Key('course.instructor'),
+          label: 'Instructor',
+          controller: _instructor,
+          helper: 'Printed on the course page and on the completion certificate.',
           textCapitalization: TextCapitalization.words,
           onChanged: (_) => _touch(() {}),
         ),
         AccountField(
           key: const Key('course.summary'),
-          label: 'Summary',
+          label: 'Short Description',
           required: true,
           controller: _summary,
           maxLines: 2,
-          helper: 'One line, shown on the card. Required before a course can be submitted for review.',
           onChanged: (_) => _touch(() {}),
         ),
         AccountSelectField(
@@ -231,17 +292,9 @@ class _CourseSheetState extends State<CourseSheet> {
           label: 'Category',
           required: true,
           hint: 'Select a category',
-          value: _category?.name ?? _d.category,
-          onTap: _categories.isEmpty ? null : _pickCategory,
-        ),
-        AccountSelectField(
-          key: const Key('course.subcategory'),
-          label: 'Sub-category',
-          hint: 'None',
-          value: _subcategory?.name ?? _d.subcategory,
-          helper: 'Candidates filter the course catalogue by it.',
-          onTap: _category == null || _category!.children.isEmpty ? null : _pickSubcategory,
-          onClear: _d.subcategory == null ? null : () => _touch(() => _d.subcategory = null),
+          // A course still on an old key reads as unset until a subject is picked, as the website shows it.
+          value: courseCategoryName(_d.category, _categories.items),
+          onTap: _pickCategory,
         ),
         UploadField(
           label: 'Cover Image',
@@ -277,7 +330,6 @@ class _CourseSheetState extends State<CourseSheet> {
           value: _d.learningOutcomes,
           hint: 'Apply FM best practices across operations and maintenance',
           addLabel: 'Add Another Takeaway',
-          helper: 'What a candidate can do once they finish. Shown as a numbered list.',
           onChanged: (v) => _touch(() => _d.learningOutcomes = v),
         ),
         ListEditor(
@@ -289,6 +341,15 @@ class _CourseSheetState extends State<CourseSheet> {
           helper: 'One line per audience. Order is not shown to candidates.',
           onChanged: (v) => _touch(() => _d.audience = v),
         ),
+        ListEditor(
+          label: 'What Learners Need Before Starting',
+          value: _d.prerequisites,
+          numbered: false,
+          hint: 'Two years in facilities, or an equivalent role',
+          addLabel: 'Add Another Requirement',
+          helper: 'Experience, tools or earlier courses. Leave empty if anyone can start.',
+          onChanged: (v) => _touch(() => _d.prerequisites = v),
+        ),
         const SectionLabel('Publication'),
         AccountSelectField(
           key: const Key('course.access'),
@@ -297,6 +358,24 @@ class _CourseSheetState extends State<CourseSheet> {
           value: _d.access == 'PAID' ? 'Paid' : 'Free',
           onTap: _pickAccess,
         ),
+        ConsoleSwitch(
+          key: const Key('course.certificate'),
+          label: 'Award a Certificate',
+          caption:
+              'Issued when a learner finishes every section, with a number anyone can check. Switching it on also '
+              'issues one to everyone who has already finished this course.',
+          value: _d.certificateEnabled,
+          onChanged: (on) => _touch(() => _d.certificateEnabled = on),
+        ),
+        // Switched off, the title typed so far is kept (the website's form keeps it too).
+        if (_d.certificateEnabled)
+          AccountField(
+            key: const Key('course.certificateTitle'),
+            label: 'Certificate Title',
+            controller: _certificateTitle,
+            helper: "What the certificate calls the achievement. Blank: the course's own title.",
+            onChanged: (_) => _touch(() {}),
+          ),
         if (caption != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),

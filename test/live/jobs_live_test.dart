@@ -439,7 +439,11 @@ void main() {
     final mine = await repo.myJobs();
     final titles = mine.applications.map((a) => a.job.title);
     expect(titles, containsAll(['Facilities Manager - Technology Campus', 'Energy and Sustainability Lead']));
-    expect(mine.applications.map((a) => a.stageLabel), containsAll(['Applied', 'Interview']));
+    // Where each stands, in My Applications' words: one the hiring team has opened reads "Viewed".
+    expect(
+      mine.applications.map((a) => seekerStatus(a.stage, viewedAt: a.viewedAt, offerStatus: a.offerStatus).label),
+      containsAll([anyOf('Applied', 'Viewed'), 'Interviewing']),
+    );
     expect(mine.applications.every((a) => a.open && a.appliedAt != null), isTrue);
     expect(mine.applications.first.job.company.name, isNotEmpty);
   });
@@ -533,7 +537,8 @@ void main() {
 
     final mine = await (await repoFor(pooja)).myJobs();
     expect(mine.applications.map((a) => a.job.id), contains(campusJob));
-    expect(mine.applications.firstWhere((a) => a.job.id == campusJob).stageLabel, 'Applied');
+    final made = mine.applications.firstWhere((a) => a.job.id == campusJob);
+    expect(seekerStatus(made.stage, viewedAt: made.viewedAt, offerStatus: made.offerStatus).label, 'Applied');
 
     final again = await controller.apply();
     expect(again.ok, isFalse);

@@ -275,7 +275,7 @@ class _ProposeMoveFormState extends State<ProposeMoveForm> {
             final slots = snap.data ?? const <Slot>[];
             final own = _at != null && !slots.any((s) => s.at.isAtSameMomentAs(_at!));
             return FieldBlock(
-              label: slots.isEmpty ? 'Date and Time' : 'Free Times in Your Hours',
+              label: slots.isEmpty ? 'Date and Time' : 'Free Times in My Hours',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

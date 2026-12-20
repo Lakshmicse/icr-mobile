@@ -209,6 +209,23 @@ invites, article writing (`/manage/articles`), every payment
 The first two to build, by how often a member meets them: company verification (the post-job gate sends people
 there) and the team page.
 
+The gaps found by the 11 Dec 2026 audit of every area (`session-work/2026-12-11/flows/*-audit.md`, codes such as
+MART-1 and LEARN-2) are tracked by code in [Round 1 of the other flows](#round-1-of-the-other-flows-11-dec-2026) below.
+
+The list above is as of 29 Oct 2026. Since then the team page (5 Nov), payments (in the app's own payment view since
+2 Nov), the company workspace with its verification and certifications, My Products, My Services, Projects and talent
+search (12 Nov) became the app's own (`docs/WEBSITE_HANDOFFS.md`). **Round 1 (11 Dec 2026, verified 15 Dec) closed:**
+MENT-1, -2, -3, -4, -5, -7, -8, -12, -15, -17, -18, -20 (Become a Mentor and its page about mentoring, Find Mentors
+and its home, a mentor's page); JOBS-1, -2, -3, -5, -8, -9, -10, -12, -14, -17, -18, -22, -23 (applicants, the job
+page and applying, My Interviews and the Hire dashboard, the profile's résumés and preferences, the Career dashboard);
+COMM-1, -2, -20, -22 and ASSOC-1, -2, -24 (Manage Invitations, a member's page with Connect and the follow lists, the
+own profile's résumés, preferences, diversity and side cards, the forum and timeline links, `/manage/certifications`); MART-1, -2, -3, -4, -9, -13, -20, -21 (one company page, the quote forms, the products
+board and categories, the `/vendors` links); LEARN-1 (watching), -2, -3, -4, -8, -10, -12, -22, -24 (enrolment, the
+course page's sections, the lesson player, the learner's course page and calendar, the partner's course form, deck
+and verify links). What each left open is in the table below. Still on the website: writing an article
+(`/manage/articles`), accepting an emailed invitation (`/invite/<token>`), Hiring Reports (`/manage/reports`, P47),
+a course certificate's page (`/learning/courses/<code>/certificate`, P22) and the staff consoles.
+
 ## What the tests leave behind
 
 As the role records say: threads a bid or a message opened outlive the test; uploads stay in `uploads/`; a sitting
@@ -329,3 +346,41 @@ translations panel; picture cropping.
 
 **Found in the portal, not the app's to fix:** the council form's five About fields are never saved — `CreateCouncilDto`
 and `UpdateCouncilDto` have no `aboutHtml`, so the API drops it without a word (the website's dialog loses it too).
+
+## One company page (11 Dec 2026)
+
+`/companies/<id>` and `/vendors/<id>` open one native page, as the website's `CompanyPage.tsx`
+(`docs/screens/company_page.md`). This closes MART-1, JOBS-10 and MART-13.
+
+- Tabs: Overview, Services, Products, Jobs, People, Reviews. A retired tab in a link (salaries, interviews, credentials)
+  opens Overview; `/companies/<id>/careers` opens Jobs, as the website's 308 does.
+- Actions: Message with a topic, Work Here? / Request to Join, Suggested Similar Suppliers, Report a Problem, Edit Listing,
+  and logo and banner editing for the company's editors.
+- Reviews: employees may review their company; only its active admins are refused. The author's own refused review
+  shows the moderator's note (`moderationNote`).
+- **A deliberate difference, for the owner:** the website's seller head has a "Request for Quote (RFQ)" button beside
+  Enquiry and its bar reads "Request a Quote"; the app's head has Enquiry only and its bar reads "Request for Quote
+  (RFQ)". Matching it moves the words ten tests find by; left for Round 2 (P28, P44).
+
+## Round 1 of the other flows (11 Dec 2026)
+
+Fourteen packets (`session-work/2026-12-11/flows/PLAN.md`), wired by the lead; every address and notice below is opened
+by `test/flows_r1_wiring_test.dart`.
+
+| Gap | Now |
+|---|---|
+| MENT-1, MENT-2, MENT-3 | **Closed (P01).** Become a Mentor as redesigned on 7 Dec: the status line, Profile Information, My Application; `/become-a-mentor` is the page about mentoring on ICR, for a link from outside the app; every Become a Mentor inside the app (the drawer's row for someone acting for a company, Apply as Mentor) opens the form, `/mentorship/become-a-mentor`, as the website's `useBecomeMentorHref` does (Round 1 review X2, 18 Dec). How It Works and Check & List left the website on 10 Dec and are not built. |
+| MENT-5, MENT-15, MENT-18, MENT-4 (cards) | **Closed (P02).** Every Find Mentors filter and sort, and a `/mentorship/mentors?…` link on all of them; the landing's rows; Save on the cards. |
+| MENT-4 (hero), MENT-7, MENT-8, MENT-12, MENT-17, MENT-20 | **Closed (P03).** The mentor's page: Save, Share and Copy Link, the main button's states and `?request=1`, Credentials, Similar Mentors, Report, the photo full size. Open: the website's follower counts beside the name (FollowStats) are not drawn. |
+| JOBS-1, JOBS-2, JOBS-22 (pipeline half) | **Closed (P04).** Tab counts from the summary, paging, final rejections with the six reasons; `/manage/jobs/<id>/pipeline[?applicant=]`. The apply form's "Persons with disabilities" is P05's. |
+| JOBS-5, JOBS-8, JOBS-14, JOBS-18, JOBS-22 (apply half), JOBS-23 | **Closed (P05).** The job page in the website's order, a new résumé while applying, `referredBy` from a link and a notice, similar jobs, what is on file. |
+| JOBS-3, JOBS-12 | **Closed (P06).** My Interviews for every hiring role and the Hire dashboard (the interviewer's for a hiring manager); Give Feedback lands on the scorecard. Open: `/manage/reports` (Hiring Reports) is the web view until P47. |
+| ASSOC-1, JOBS-9, JOBS-8 (library half) | **Closed (P07).** Résumés, Job Preferences and Ready for My Next Role, the private diversity declaration; `/profile?tab=` with the website's older tab names. |
+| COMM-1, COMM-2, ASSOC-2, COMM-20 | **Closed (P08).** Manage Invitations (`/network?tab=invitations…` and the `network` notice), Connect on a member's page, the degree, connections and mutual connections, follow lists, grouped roles and breaks. |
+| MART-1, JOBS-10, MART-13 | **Closed (P09).** One company page, above. |
+| MART-2, MART-3, MART-4 | **Closed (P10).** An enquiry from a member with no company (company named, work email proven by code), Key Requirement Details, the Enquiry and Quick RFQ Desk tabs. |
+| LEARN-4, LEARN-12 | **Closed (P11).** Enrolment in the app (cart, plan booking, the price line by line, the app's checkout), and the course page's sections. Open for P21: "Dates on Enquiry" and the recorded-course panel. |
+| LEARN-1 (watching half) | **Closed (P12).** The lesson player (video, article PDF, quiz), resources, previews, progress, the learner's card; `/learning/courses/<code>/learn/<lessonId>` and the `learning.lesson` notice. Open for P21: the course sheet's Preview buttons, the progress card mounted on the sheet, Start on the sheet, writing a review. The screen is not kept awake while a video plays: that needs a new package (`wakelock_plus`), which this round does not add, so a long lesson dims and locks on the phone's own timeout unless the member touches it. |
+| LEARN-2, LEARN-8 | **Closed (P13)**, except LEARN-2's tile progress ("3 of 8" under a bar, P21) and the hub's Resume Learning card (P33). The learner's course page (`/learning/courses/<code>[?tab=]` and `learning.workspace` notices on their tab), My Courses' tiles open it, My Calendar (`/learning/calendar` and its Learning row). |
+| LEARN-3, LEARN-10 | **Closed (P14).** The partner's course form: Master Data's categories, delivery, instructor, prerequisites, the certificate. The recorded half stays under LEARN-9 (P35). |
+| LEARN-22, LEARN-24, MART-9, MART-20, MART-21, ASSOC-24, COMM-22, JOBS-17 (Career dashboard) | **Closed (lead).** `/learning/resources/<slug>`, `/learning/verify/<id>`, `/vendors?q=&cat=&city=…`, `/products`, `/categories[/<slug>]` and the Marketplace row's Categories for every member, `/vendors/new` and `/vendors/mine`, `/manage/certifications`, `/manage/requirements/<id>/edit`, `/manage/bids/<id>`, `/timeline`, `/community/c/<slug>`, `/community/<slug>/edit`, `/career/alerts?search=`, `/dashboard/career`, `/contact?topic=`. |

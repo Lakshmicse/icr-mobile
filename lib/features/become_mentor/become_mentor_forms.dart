@@ -11,7 +11,7 @@ import 'become_mentor_widgets.dart';
 
 typedef SaveProfile = Future<String?> Function(Map<String, dynamic> patch);
 
-/// 'How You Mentor': plain paragraphs, stored as HTML. A draft saves with any length under the limit; the
+/// 'Mentoring Approach': plain paragraphs, stored as HTML. A draft saves with any length under the limit; the
 /// 100 characters are needed to submit.
 class BioForm extends StatefulWidget {
   const BioForm({super.key, required this.initialHtml, required this.onSave});
@@ -39,9 +39,11 @@ class _BioFormState extends State<BioForm> with SheetState<BioForm> {
     final chars = htmlToPlainText(_html).length;
     final under = mentorProfileProblems(MentorProfileFacts(bioHtml: _html));
     return frame(
-      title: 'How You Mentor',
+      title: 'Mentoring Approach',
       subtitle:
-          'What you are good at, who you tend to help, and how you like to work. This is the first thing a mentee reads on your card.',
+          'Describe your key strengths, the individuals you support, and your preferred mentoring style. This '
+          'introduction is prominently displayed on your Mentor Profile card and helps prospective mentees understand '
+          'how you can guide them.',
       submitLabel: 'Save',
       onSubmit: busy
           ? null
@@ -51,10 +53,10 @@ class _BioFormState extends State<BioForm> with SheetState<BioForm> {
             ),
       children: [
         FieldBlock(
-          label: 'How You Mentor',
+          label: 'Mentoring Approach',
           help: chars < MentorLimits.bioMin
-              ? '$chars of the ${MentorLimits.bioMin} characters needed to submit. Blank lines start a new paragraph.'
-              : 'Blank lines start a new paragraph.',
+              ? 'Minimum ${MentorLimits.bioMin} characters required to submit. Use blank lines to separate paragraphs.'
+              : 'Use blank lines to separate paragraphs.',
           child: TextField(
             key: const ValueKey('bio-text'),
             controller: _text,
@@ -102,7 +104,7 @@ class _ExpertiseFormState extends State<ExpertiseForm> with SheetState<Expertise
       children: [
         FieldBlock(
           label: 'Areas of Expertise *',
-          help: 'This is how mentees find you. Up to ${MentorLimits.competenciesMax}.',
+          help: 'It is how mentees find you. Up to ${MentorLimits.competenciesMax}.',
           child: OptionPicker(
             options: competencyDomains,
             selected: _competencies,
@@ -113,13 +115,13 @@ class _ExpertiseFormState extends State<ExpertiseForm> with SheetState<Expertise
           ),
         ),
         FieldBlock(
-          label: 'Conversation Topics',
-          help: 'Specific topics, for example “Managing your first team”. Up to ${MentorLimits.topicsMax}.',
+          label: 'Happy to Talk About',
+          help: 'Concrete conversations, e.g. “Managing your first team”. Up to ${MentorLimits.topicsMax}.',
           child: TextChipEditor(
             fieldKey: const ValueKey('topic-text'),
             items: _topics,
             max: MentorLimits.topicsMax,
-            hint: 'Enter a topic',
+            hint: 'Type a topic',
             error: of(MentorProfileField.topics),
             onChanged: (v) => setState(() => _topics = v),
           ),
@@ -170,7 +172,7 @@ class _AudienceFormState extends State<AudienceForm> with SheetState<AudienceFor
       children: [
         FieldBlock(
           label: 'Who You Want to Mentor *',
-          help: 'Select everyone you are willing to mentor.',
+          help: 'Pick everyone you are happy to hear from.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -198,13 +200,13 @@ class _AudienceFormState extends State<AudienceForm> with SheetState<AudienceFor
         ),
         FieldBlock(
           label: 'Roles You Can Help People Reach',
-          help: 'Select from the list or enter your own. Up to ${MentorLimits.targetRolesMax}.',
+          help: 'Pick from the list or type your own. Up to ${MentorLimits.targetRolesMax}.',
           child: TextChipEditor(
             fieldKey: const ValueKey('role-text'),
             items: _roles,
             max: MentorLimits.targetRolesMax,
             suggestions: widget.jobTitles,
-            hint: 'Select or enter a role',
+            hint: 'Pick or type a role',
             error: of(MentorProfileField.targetRoles),
             onChanged: (v) => setState(() => _roles = v),
           ),
@@ -262,7 +264,7 @@ class _AvailabilityFormState extends State<AvailabilityForm> with SheetState<Ava
             ),
       children: [
         FieldBlock(
-          label: 'Meeting Modes',
+          label: 'How You\'ll Meet',
           child: Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -278,7 +280,7 @@ class _AvailabilityFormState extends State<AvailabilityForm> with SheetState<Ava
           ),
         ),
         FieldBlock(
-          label: 'Preferred Meeting Frequency',
+          label: 'Preferred Cadence',
           help: 'Leave it empty for no preference.',
           child: Wrap(
             spacing: 6,
@@ -295,7 +297,7 @@ class _AvailabilityFormState extends State<AvailabilityForm> with SheetState<Ava
           ),
         ),
         FieldBlock(
-          label: 'Availability Note',
+          label: 'When You\'re Free',
           help: '${_note.text.length} / ${MentorLimits.availabilityNoteMax}',
           child: TextField(
             key: const ValueKey('availability-note'),
@@ -304,7 +306,7 @@ class _AvailabilityFormState extends State<AvailabilityForm> with SheetState<Ava
             maxLines: 4,
             onChanged: (_) => setState(() {}),
             style: MentoringText.formInput,
-            decoration: fieldDecoration('Weekday evenings after 7 pm IST'),
+            decoration: fieldDecoration('Weekday evenings after 7pm IST'),
           ),
         ),
       ],
@@ -501,21 +503,27 @@ class _CertificationsFormState extends State<CertificationsForm> with SheetState
         ? '${stale.first} is no longer on your profile. Remove it to save.'
         : '${stale.join(', ')} are no longer on your profile. Remove them to save.';
     return frame(
-      title: 'Certifications on Your Card',
+      title: 'Certifications on My Card',
       submitLabel: 'Save',
       onSubmit: busy ? null : () => send(() => staleMessage, () => widget.onSave({'certifications': _codes})),
       children: [
         FieldBlock(
           label: 'Certifications You Hold',
-          help: widget.held.isEmpty && stale.isEmpty
-              ? 'Record a certification under your credentials and you can show it here.'
-              : _codes.length >= CertificationsForm.max
-              ? '${CertificationsForm.max} of ${CertificationsForm.max}. This is the most your mentor card shows.'
+          // The website's helper: the limit once it is reached, else what can be chosen here.
+          help: _codes.length >= CertificationsForm.max
+              ? '${CertificationsForm.max} of ${CertificationsForm.max}. The most my mentor card shows.'
               : 'Only credentials you have recorded, by their short code.',
           child: Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
+              // Nothing to pick: the website's picker says so in its empty list.
+              if (widget.held.isEmpty && stale.isEmpty)
+                Text(
+                  'No other certification with a short code on your profile',
+                  key: const ValueKey('certs-none'),
+                  style: MentoringText.meta,
+                ),
               for (final h in widget.held)
                 FilterChip(
                   key: ValueKey('cert-${h.code}'),
@@ -577,11 +585,11 @@ class _ConductSheetState extends State<ConductSheet> with SheetState<ConductShee
   @override
   Widget build(BuildContext context) {
     final c = widget.conduct;
-    // The website's `ConductDialog`, word for word: the title with the version, the commitment and its intro, the
-    // clauses, then the declaration "I Agree" confirms.
+    // The website's `ConductDialog`, word for word but for the subtitle's "My" (owner, 9 Dec 2026): the title with
+    // the version, the commitment and its intro, the clauses, then the declaration "I Agree" confirms.
     return frame(
       title: 'ICR Mentor Code of Conduct · version ${c.version}',
-      subtitle: 'Your Commitment as an ICR Mentor',
+      subtitle: 'My Commitment as an ICR Mentor',
       submitLabel: widget.accepted ? 'Done' : 'I Agree',
       onSubmit: busy
           ? null
@@ -642,14 +650,14 @@ class _ConductSheetState extends State<ConductSheet> with SheetState<ConductShee
 /// "Where the pop-up for a checklist line is opened" lives in the screen; this names a line's button.
 String fixLabel(FixTarget t) => switch (t) {
   FixTarget.photo => 'Add a Photo',
-  FixTarget.intro => 'Edit Role and Years',
+  FixTarget.intro => 'Edit Intro',
   FixTarget.languages => 'Edit Languages',
   FixTarget.experience => 'Add a Role',
-  FixTarget.bio => 'Edit How You Mentor',
-  FixTarget.expertise => 'Edit Expertise',
-  FixTarget.audience => 'Edit Who You Mentor',
-  FixTarget.availability => 'Edit Availability',
-  FixTarget.certifications => 'Edit Certifications',
+  FixTarget.bio => 'Edit Mentoring Approach',
+  FixTarget.expertise => 'Edit Areas of Expertise',
+  FixTarget.audience => 'Edit Mentee Groups',
+  FixTarget.availability => 'Edit Mentoring Availability',
+  FixTarget.certifications => 'Edit Featured Certifications',
   FixTarget.training => 'Open Training',
   FixTarget.conduct => 'Read the Code of Conduct',
 };

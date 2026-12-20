@@ -12,9 +12,9 @@ import 'package:icr_mobile/features/feed/feed_models.dart';
 import 'package:icr_mobile/features/jobs/employer/hiring_routes.dart';
 import 'package:icr_mobile/features/learning_hub/learning_doors.dart';
 import 'package:icr_mobile/features/learning_hub/partner_courses_screen.dart';
-import 'package:icr_mobile/features/mentor_desk/mentor_desk_screen.dart';
 import 'package:icr_mobile/features/mentorship_my/group_sessions_screen.dart';
-import 'package:icr_mobile/features/mentorship_my/my_mentoring_screen.dart';
+import 'package:icr_mobile/features/mentorship_my/hub/hub_model.dart';
+import 'package:icr_mobile/features/mentorship_my/hub/my_mentoring_page.dart';
 import 'package:icr_mobile/features/mentorship_my/programmes_screen.dart';
 import 'package:icr_mobile/features/messaging/inbox_screen.dart';
 import 'package:icr_mobile/features/notifications/notifications_screen.dart';
@@ -71,8 +71,18 @@ List<ScreenCase> memberScreens() {
     ScreenCase('my requirements', doors['/manage/requirements']!, "My RFQ's"),
     ScreenCase('post a requirement', doors['/rfq/new']!, 'Your details'),
     ScreenCase('found a company', doors['/account/companies/new?role=VENDOR']!, 'Company name *'),
-    ScreenCase('my mentoring', (c) => const MyMentoringScreen(), 'My Mentoring'),
-    ScreenCase('the mentor desk', (c) => const MentorDeskScreen(), 'Mentor Desk'),
+    // My Mentoring, the one mentoring page (owner, 10 Dec 2026), on Overview and on its two sides' tabs.
+    ScreenCase('my mentoring', (c) => const MyMentoringPage(), 'My Mentoring'),
+    ScreenCase(
+      'my mentoring sessions',
+      (c) => const MyMentoringPage(place: HubPlace(tab: HubTab.purchases)),
+      'Mentoring Sessions',
+    ),
+    ScreenCase(
+      'my mentor engagements',
+      (c) => const MyMentoringPage(place: HubPlace(tab: HubTab.work)),
+      'Mentor Engagements',
+    ),
     ScreenCase('become a mentor', (c) => const BecomeMentorScreen(), 'Become a Mentor'),
     ScreenCase('programmes', (c) => const ProgrammesScreen(), 'Programmes'),
     ScreenCase('group sessions', (c) => const GroupSessionsScreen(), 'Group Sessions'),

@@ -1,0 +1,232 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/analytics?days=30&tz=Mars%2FPhobos",
+    "viewer": "branchadmin@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:18:11.047Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "days": 30,
+    "timeZone": "Asia/Kolkata",
+    "totals": {
+      "activeMembers": 4,
+      "newMembers": 4,
+      "posts": 3,
+      "postViews": 10
+    },
+    "series": [
+      {
+        "day": "2026-11-04",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-05",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-06",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-07",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-08",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-09",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-10",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-11",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-12",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-13",
+        "activeMembers": 0,
+        "newMembers": 1,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-14",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-15",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-16",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-17",
+        "activeMembers": 0,
+        "newMembers": 1,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-18",
+        "activeMembers": 1,
+        "newMembers": 0,
+        "posts": 1,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-19",
+        "activeMembers": 2,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-20",
+        "activeMembers": 1,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 1
+      },
+      {
+        "day": "2026-11-21",
+        "activeMembers": 1,
+        "newMembers": 1,
+        "posts": 1,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-22",
+        "activeMembers": 1,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-23",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 2
+      },
+      {
+        "day": "2026-11-24",
+        "activeMembers": 1,
+        "newMembers": 1,
+        "posts": 1,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-25",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 2
+      },
+      {
+        "day": "2026-11-26",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 2
+      },
+      {
+        "day": "2026-11-27",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 1
+      },
+      {
+        "day": "2026-11-28",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-29",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-11-30",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-12-01",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 2
+      },
+      {
+        "day": "2026-12-02",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      },
+      {
+        "day": "2026-12-03",
+        "activeMembers": 0,
+        "newMembers": 0,
+        "posts": 0,
+        "postViews": 0
+      }
+    ]
+  }
+}

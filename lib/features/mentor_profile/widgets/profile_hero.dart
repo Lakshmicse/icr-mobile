@@ -4,10 +4,13 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/util/links.dart';
+import '../../../core/widgets/picture_viewer.dart';
 import '../../account/widgets/account_kit.dart' show CoverBand;
+import '../../mentorship_my/mentoring_models.dart' show meetingModes;
 import '../mentor_profile_format.dart';
 import '../mentor_profile_models.dart';
 import '../mentor_profile_styles.dart';
+import 'hero_icon_buttons.dart';
 import 'mentor_picture.dart';
 import 'mentor_ring.dart';
 
@@ -16,36 +19,69 @@ class HeroActions {
   const HeroActions({
     required this.primaryLabel,
     required this.barLabel,
-    this.primaryIcon = LucideIcons.calendar,
+    this.primaryIcon,
+    this.quiet = false,
     this.onPrimary,
     this.onMessage,
+    this.messageEnabled = true,
+    this.note,
   });
 
-  /// "Book Trial (₹0)".
+  /// "Request Mentoring".
   final String primaryLabel;
 
-  /// "Book Free Trial", on the pinned bar. Null draws no bar (the mentor's own profile: its one Edit My Profile is
-  /// in the hero — owner, 7 Nov 2026, "the edit profile is shown in two places").
+  /// The same, on the pinned bar. Null draws no bar (the mentor's own profile: its one Edit My Profile is in the
+  /// hero — owner, 7 Nov 2026, "the edit profile is shown in two places").
   final String? barLabel;
-  final IconData primaryIcon;
 
-  /// Null greys the button out (a request already in play).
+  /// The glyph before the words; null for none. The website gives one only to Request Mentoring (the calendar).
+  final IconData? primaryIcon;
+
+  /// The quiet button, white inside a hairline, for an ask already made ("Request Pending"): still a button, never
+  /// the filled one that reads as a fresh call to action (the website's `quietSx`).
+  final bool quiet;
+
+  /// Null greys the button out (the API says the viewer may not ask).
   final VoidCallback? onPrimary;
 
   /// Null hides "Send Message" (the mentor's own profile).
   final VoidCallback? onMessage;
+
+  /// False greys "Send Message" and the bar's chat glyph out, and they do nothing: no pairing and no right to ask, as
+  /// on the website.
+  final bool messageEnabled;
+
+  /// Why the viewer cannot ask, in the API's own words (`viewer.blockedReason`), under the buttons. Never for the
+  /// mentor's own profile.
+  final String? note;
 }
 
-/// Cover, photo in its MENTOR ring, rating, name, role line, the facts, the
-/// next free slot and the two asks: the top of the Mentor Profile design.
+/// Cover, photo in its MENTOR ring, Share / Copy Link / Save, name and rating,
+/// role line, the facts, the next free slot, the two asks and the note under
+/// them: the top of the Mentor Profile design. The photo and a chosen cover
+/// open full size.
 class ProfileHero extends StatelessWidget {
-  const ProfileHero({super.key, required this.profile, required this.actions});
+  const ProfileHero({
+    super.key,
+    required this.profile,
+    required this.actions,
+    this.saved = false,
+    this.onShare,
+    this.onCopyLink,
+    this.onSave,
+  });
 
   static const coverHeight = 112.3;
   static const _gutter = 12.5;
 
   final MentorProfile profile;
   final HeroActions actions;
+
+  /// Whether the member saved this mentor (the heart fills).
+  final bool saved;
+  final VoidCallback? onShare;
+  final VoidCallback? onCopyLink;
+  final VoidCallback? onSave;
 
   @override
   Widget build(BuildContext context) {
@@ -70,31 +106,64 @@ class ProfileHero extends StatelessWidget {
                     alignment: Alignment.bottomCenter,
                     fallback: p.coverPreset == null ? const NavyFallback() : CoverBand(cover: p.coverPreset),
                   ),
+                  // A cover the mentor chose (their picture or a ready-made one) opens full size; the navy band is
+                  // no picture. Under the pill, which keeps its own note.
+                  if (p.cover != null || p.coverPreset != null)
+                    Positioned.fill(
+                      child: Semantics(
+                        button: true,
+                        label: "View ${p.name}'s cover image",
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => showPictureViewer(
+                            context,
+                            round: false,
+                            label: "${p.name}'s cover image",
+                            picture: MentorPicture(
+                              picture: p.cover,
+                              fallback: p.coverPreset == null ? const NavyFallback() : CoverBand(cover: p.coverPreset),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   if (p.verified) Positioned(right: 37.5, top: 5.4, child: _MentorPill(firstName: p.firstName)),
                 ],
               ),
             ),
             const SizedBox(height: 3.4),
+            // Share, Copy Link and Save, right of the photo (the website's three round buttons).
             SizedBox(
-              height: 31.8,
+              height: HeroIconButtons.size,
               child: Padding(
                 padding: const EdgeInsets.only(right: 13),
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: p.ratingCount > 0 ? _RatingChip(rating: p.rating, count: p.ratingCount) : null,
+                  child: HeroIconButtons(
+                    saved: saved,
+                    onShare: onShare ?? () {},
+                    onCopyLink: onCopyLink ?? () {},
+                    onSave: onSave ?? () {},
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 9.9),
+            const SizedBox(height: 9.7),
+            // The name, then the rating beside it, as the website draws them.
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: _gutter),
               child: SizedBox(
-                height: 21,
+                height: 22,
                 child: Row(
                   children: [
                     Flexible(
                       child: Text(p.name, style: MentorText.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
+                    if (p.ratingCount > 0) ...[
+                      const SizedBox(width: 8),
+                      _RatingChip(rating: p.rating, count: p.ratingCount),
+                    ],
                   ],
                 ),
               ),
@@ -117,7 +186,14 @@ class ProfileHero extends StatelessWidget {
                 children: [
                   if (p.yearsExperience != null && p.yearsExperience! > 0)
                     _FactChip(icon: Symbols.work_history, label: '${p.yearsExperience}+ Yrs Exp'),
-                  if (p.placeLabel != null) _FactChip(icon: LucideIcons.mapPin, label: p.placeLabel!),
+                  // The pin is for a place: the city, with how they meet ("Pune (Hybrid)", design 16). With no city,
+                  // each way of meeting is a chip with its own glyph, as the website's hero draws them (MODE_ICON), in
+                  // the words of the page's request sheet ("Video Call", the app's one map).
+                  if (p.city != null)
+                    _FactChip(icon: LucideIcons.mapPin, label: p.placeLabel!)
+                  else
+                    for (final key in p.modeKeys)
+                      if (meetingModes[key] case final word?) _FactChip(icon: _modeGlyph(key), label: word),
                 ],
               ),
             ),
@@ -142,7 +218,8 @@ class ProfileHero extends StatelessWidget {
                       label: actions.primaryLabel,
                       icon: actions.primaryIcon,
                       onTap: actions.onPrimary,
-                      primary: true,
+                      primary: !actions.quiet,
+                      quiet: actions.quiet,
                     ),
                   ),
                   if (actions.onMessage != null) ...[
@@ -152,26 +229,75 @@ class ProfileHero extends StatelessWidget {
                       child: _HeroButton(
                         label: 'Send Message',
                         icon: LucideIcons.messageSquare,
-                        onTap: actions.onMessage,
+                        onTap: actions.messageEnabled ? actions.onMessage : null,
                       ),
                     ),
                   ],
                 ],
               ),
             ),
+            if (actions.note != null) ...[
+              const SizedBox(height: 9),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _gutter),
+                child: _Note(text: actions.note!),
+              ),
+            ],
           ],
         ),
-        Positioned(
-          left: 13.5,
-          top: 63.2,
-          child: MentorRing(
-            child: MentorPicture(
-              picture: p.photo,
-              alignment: Alignment.topCenter,
-              fallback: InitialsTile(name: p.name),
-            ),
+        Positioned(left: 13.5, top: 63.2, child: _photo(context, p)),
+      ],
+    );
+  }
+
+  /// The photo in its ring; a photo (never the initials) opens full size.
+  Widget _photo(BuildContext context, MentorProfile p) {
+    final ring = MentorRing(
+      child: MentorPicture(
+        picture: p.photo,
+        alignment: Alignment.topCenter,
+        fallback: InitialsTile(name: p.name),
+      ),
+    );
+    if (p.photo == null) return ring;
+    return Semantics(
+      button: true,
+      label: "View ${p.name}'s photo",
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showPictureViewer(
+          context,
+          label: "${p.name}'s photo",
+          picture: MentorPicture(
+            picture: p.photo,
+            alignment: Alignment.topCenter,
+            fallback: InitialsTile(name: p.name),
           ),
         ),
+        child: ring,
+      ),
+    );
+  }
+}
+
+/// The API's reason the viewer cannot ask, under the buttons: one muted sentence beside an info glyph, no box.
+class _Note extends StatelessWidget {
+  const _Note({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 2),
+          child: Icon(LucideIcons.info, size: 13, color: AppColors.onSurfaceVariant),
+        ),
+        const SizedBox(width: 6),
+        Expanded(child: Text(text, style: MentorText.body)),
       ],
     );
   }
@@ -223,11 +349,10 @@ class _MentorPill extends StatelessWidget {
       label: 'ICR Mentor',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () =>
-            showMessage(
-              context,
-              'ICR Mentor: $firstName is listed in the ICR mentor directory and has agreed to the mentor code of conduct.',
-            ),
+        onTap: () => showMessage(
+          context,
+          'ICR Mentor: $firstName is listed in the ICR mentor directory and has agreed to the mentor code of conduct.',
+        ),
         child: Container(
           height: 22.6,
           padding: const EdgeInsets.only(left: 7, right: 9.7),
@@ -258,8 +383,8 @@ class _RatingChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 31.8,
-      padding: const EdgeInsets.only(left: 8.5, right: 9),
+      height: 22,
+      padding: const EdgeInsets.only(left: 6.5, right: 7),
       decoration: BoxDecoration(color: AppColors.surfaceContainer, borderRadius: BorderRadius.circular(6)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -274,6 +399,15 @@ class _RatingChip extends StatelessWidget {
     );
   }
 }
+
+/// A way of meeting's glyph by its code (`MentorshipMode`), as the website's `MODE_ICON` and the offering composer
+/// draw it: a video camera, a phone, a speech bubble, and for meeting in person the place mark.
+IconData _modeGlyph(String mode) => switch (mode) {
+  'PHONE' => LucideIcons.phone,
+  'CHAT' => LucideIcons.messageSquare,
+  'IN_PERSON' => LucideIcons.mapPin,
+  _ => LucideIcons.video,
+};
 
 class _FactChip extends StatelessWidget {
   const _FactChip({required this.icon, required this.label});
@@ -323,33 +457,52 @@ class _SlotPill extends StatelessWidget {
 }
 
 class _HeroButton extends StatelessWidget {
-  const _HeroButton({required this.label, required this.icon, required this.onTap, this.primary = false});
+  const _HeroButton({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.primary = false,
+    this.quiet = false,
+  });
 
   final String label;
-  final IconData icon;
+  final IconData? icon;
   final VoidCallback? onTap;
   final bool primary;
+
+  /// White inside a pale blue hairline, dark blue words: an ask already made.
+  final bool quiet;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
     final fill = primary
         ? (enabled ? AppColors.primary : AppColors.primary.withValues(alpha: 0.5))
+        : quiet
+        ? Colors.white
         : AppColors.surfaceContainer;
-    final style = primary ? MentorText.primaryButton : MentorText.softButton;
+    final soft = enabled ? MentorText.softButton : MentorText.softButton.copyWith(color: AppColors.outline);
+    final style = primary
+        ? MentorText.primaryButton
+        : quiet
+        ? MentorText.quietButton
+        : soft;
+    final radius = BorderRadius.circular(8);
     return Material(
       color: fill,
-      borderRadius: BorderRadius.circular(8),
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: quiet ? const BorderSide(color: MentorColors.quietBorder) : BorderSide.none,
+      ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: radius,
         child: SizedBox(
           height: 33,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 11.5, color: style.color),
-              const SizedBox(width: 6.7),
+              if (icon != null) ...[Icon(icon, size: 11.5, color: style.color), const SizedBox(width: 6.7)],
               Flexible(
                 child: Text(label, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),

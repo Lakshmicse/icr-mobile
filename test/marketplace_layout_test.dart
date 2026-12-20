@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
+import 'package:icr_mobile/features/company_page/company_page_models.dart';
+import 'package:icr_mobile/features/company_page/company_page_screen.dart';
+import 'package:icr_mobile/features/company_page/demo_company_page_repository.dart';
 import 'package:icr_mobile/features/marketplace/demo_marketplace_repository.dart';
 import 'package:icr_mobile/features/marketplace/marketplace_controller.dart';
 import 'package:icr_mobile/features/marketplace/marketplace_filters.dart';
 import 'package:icr_mobile/features/marketplace/marketplace_screen.dart';
-import 'package:icr_mobile/features/marketplace/supplier_controller.dart';
-import 'package:icr_mobile/features/marketplace/supplier_sheet.dart';
 import 'package:icr_mobile/features/marketplace/widgets/supplier_card.dart';
 import 'package:provider/provider.dart';
 
@@ -24,8 +25,8 @@ void main() {
   });
 
   /// A design's fixed heights were set for text under the app's 12 sp floor, so a card's rating ("4.8"), its
-  /// "(124 reviews)" and a two-line company name were cut at the bottom, and the profile's "View Hubs" hung
-  /// below the title it belongs to. Both the common 390 dp phone and a narrow 360 dp one, where the cards are
+  /// "(124 reviews)" and a two-line company name were cut at the bottom. The seller's company page (MART-1) on each
+  /// of its six tabs too. Both the common 390 dp phone and a narrow 360 dp one, where the cards are
   /// narrower still.
   group('no text on the Marketplace screens is cut off by its box', () {
     void sized(WidgetTester tester, double width, double height) {
@@ -51,29 +52,22 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> pumpSheet(WidgetTester tester, SupplierTab tab) async {
+    /// The seller's company page (the demo Vikasha), on [tab], as the Marketplace opens it.
+    Future<void> pumpSheet(WidgetTester tester, CompanyTab tab) async {
       final repo = DemoMarketplaceRepository();
       final market = MarketplaceController(repo);
-      final controller = SupplierController(repository: repo, seed: DemoMarketplaceRepository.vikasha, tab: tab);
       addTearDown(market.dispose);
-      addTearDown(controller.dispose);
-      await tester.runAsync(() async {
-        await market.start();
-        await controller.load();
-      });
       await tester.pumpWidget(
         MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: buildAppTheme(),
-          home: ChangeNotifierProvider.value(
-            value: market,
-            child: ChangeNotifierProvider.value(
-              value: controller,
-              child: const Scaffold(
-                backgroundColor: Colors.white,
-                body: SupplierSheetFrame(topInset: 0, body: SupplierSheetBody(), bottomBar: SupplierSheetBar()),
-              ),
-            ),
+          home: CompanyPageScreen(
+            companyId: DemoMarketplaceRepository.vikasha.companyId,
+            tab: tab,
+            supplier: DemoMarketplaceRepository.vikasha,
+            repository: DemoCompanyPageRepository(),
+            market: market,
+            thisYear: 2026,
           ),
         ),
       );
@@ -121,8 +115,8 @@ void main() {
         expectNothingCut(tester);
       });
 
-      for (final tab in SupplierTab.values) {
-        testWidgets('the supplier profile, ${tab.label}, at $dp dp', (tester) async {
+      for (final tab in CompanyTab.values) {
+        testWidgets('the supplier\'s company page, ${tab.name}, at $dp dp', (tester) async {
           sized(tester, width, 1200);
           await pumpSheet(tester, tab);
           expect(find.text('Vikasha Aero Tech'), findsWidgets);

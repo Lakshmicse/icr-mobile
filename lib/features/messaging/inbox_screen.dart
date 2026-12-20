@@ -382,9 +382,11 @@ class _Controls extends StatelessWidget {
 
   bool _isKind(InboxKind kind, Conversation c) => switch (kind) {
     InboxKind.requirement => c.kind?.isRequirement ?? false,
+    // As the API's `mentorship` filter: pairings, rooms (a batch's included) and consultations.
     InboxKind.mentorship =>
       c.kind == ConversationKind.mentorship ||
           c.kind == ConversationKind.groupSession ||
+          c.kind == ConversationKind.batch ||
           c.kind == ConversationKind.consultation,
     InboxKind.direct => c.kind == ConversationKind.direct || c.kind == ConversationKind.company,
   };

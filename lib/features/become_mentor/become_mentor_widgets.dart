@@ -321,6 +321,7 @@ class SectionCard extends StatelessWidget {
     this.subtitle,
     this.cardKey,
     this.trailing,
+    this.gap = 8,
   });
 
   final String title;
@@ -330,6 +331,10 @@ class SectionCard extends StatelessWidget {
   final Widget child;
   final Key? cardKey;
   final Widget? trailing;
+
+  /// The space between the heading and what the card holds: 8 dp, or 2 for a card that opens with a list row,
+  /// whose own padding does the rest (My Listing's switch, design 15).
+  final double gap;
 
   @override
   Widget build(BuildContext context) {
@@ -358,7 +363,7 @@ class SectionCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 2),
               child: Text(subtitle!, style: MentoringText.meta),
             ),
-          const SizedBox(height: 8),
+          SizedBox(height: gap),
           child,
         ],
       ),

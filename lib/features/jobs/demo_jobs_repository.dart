@@ -1,4 +1,5 @@
 import '../../core/config.dart';
+import 'apply_rules.dart' show resumeFormat, resumeTitleFrom;
 import 'job_models.dart';
 import 'jobs_repository.dart';
 
@@ -190,7 +191,7 @@ class DemoJobsRepository implements JobsRepository {
   Future<bool> hasPhone() async => true;
 
   @override
-  Future<void> apply(
+  Future<JobApplicationRef?> apply(
     Job job, {
     String? phone,
     String? coverNote,
@@ -200,13 +201,38 @@ class DemoJobsRepository implements JobsRepository {
     String? linkedinUrl,
     List<String>? diversityIdentities,
     String? gender,
-  }) async => _applied.add(job.id);
+    String? referredById,
+  }) async {
+    _applied.add(job.id);
+    return JobApplicationRef('demo-app-${job.id}', 'APPLIED');
+  }
+
+  final _uploaded = <ResumeChoice>[];
 
   @override
-  Future<List<ResumeChoice>> resumes() async => const [
-    ResumeChoice(id: 'demo-resume', title: 'Senior Facilities Manager résumé', isDefault: true),
-    ResumeChoice(id: 'demo-resume-pdf', title: 'Facilities CV (PDF)', hasFile: true),
+  Future<List<ResumeChoice>> resumes() async => [
+    ..._uploaded,
+    const ResumeChoice(id: 'demo-resume', title: 'Senior Facilities Manager résumé', isDefault: true),
+    const ResumeChoice(id: 'demo-resume-pdf', title: 'Facilities CV (PDF)', hasFile: true, format: 'PDF'),
   ];
+
+  @override
+  Future<ResumeChoice> uploadResume(ResumeFile file) async {
+    final row = ResumeChoice(
+      id: 'demo-upload-${_uploaded.length + 1}',
+      title: resumeTitleFrom(file.name),
+      hasFile: true,
+      format: resumeFormat(file.name),
+    );
+    _uploaded.insert(0, row);
+    return row;
+  }
+
+  @override
+  Future<ApplicantFacts> applicantFacts() async => const ApplicantFacts();
+
+  @override
+  Future<List<Job>> similar(Job job) async => _rows().where((j) => j.id != job.id).toList();
 
   @override
   Future<SeekerQuota?> quota() async => const SeekerQuota(used: 3, limit: 10, tier: 'FREE');

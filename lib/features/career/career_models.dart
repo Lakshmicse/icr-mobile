@@ -464,6 +464,7 @@ class EmployerReview {
     this.verifiedEmployee = false,
     this.status,
     this.subRatings = const {},
+    this.moderationNote,
   });
 
   final String id;
@@ -485,6 +486,10 @@ class EmployerReview {
   /// CURRENT or FORMER.
   final String? employmentStatus;
   final bool verifiedEmployee;
+
+  /// The moderator's note on the author's own refused review (`GET /companies/:id/reviews/mine`); a public review has
+  /// none.
+  final String? moderationNote;
 }
 
 /// One role's pay at a company: percentiles a year, from at least the API's minimum of reports.

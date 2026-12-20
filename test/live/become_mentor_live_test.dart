@@ -182,12 +182,12 @@ void main() {
 
         List<String> mine() => [for (final n in c.needed) n.message];
         expect(mine(), apiBlockers(c.readiness.data!), reason: 'the first state: nothing but a short bio');
-        expect(mine(), contains('Describe how you mentor in at least 100 characters (6 so far).'));
+        expect(mine(), contains('Describe your mentoring approach (minimum 100 characters, 6 so far).'));
 
         await completePerson(c);
         expect(mine(), apiBlockers(c.readiness.data!), reason: 'the person\'s half done');
         expect(mine(), isNot(contains('Add your current role.')));
-        expect(mine(), isNot(contains('Add at least one role to your career history.')));
+        expect(mine(), isNot(contains('Add at least one role to your professional experience.')));
 
         expect(
           await c.saveProfile({

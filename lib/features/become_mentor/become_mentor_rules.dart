@@ -141,15 +141,15 @@ List<MentorProblem<MentorProfileField>> mentorProfileProblems(MentorProfileFacts
   int count(List<String>? l) => l?.length ?? 0;
 
   if ((p.bioHtml ?? '').length > MentorLimits.bioHtmlMax) {
-    add(MentorProfileField.bioHtml, '“How You Mentor” is too long. Keep it under 20,000 characters.');
+    add(MentorProfileField.bioHtml, 'Your mentoring approach is too long. Keep it under 20,000 characters.');
   } else if (forSubmit) {
     final chars = htmlToPlainText(p.bioHtml).length;
     if (chars < MentorLimits.bioMin) {
       add(
         MentorProfileField.bioHtml,
         chars > 0
-            ? 'Describe how you mentor in at least ${MentorLimits.bioMin} characters ($chars so far).'
-            : 'Describe how you mentor in at least ${MentorLimits.bioMin} characters.',
+            ? 'Describe your mentoring approach (minimum ${MentorLimits.bioMin} characters, $chars so far).'
+            : 'Describe your mentoring approach (minimum ${MentorLimits.bioMin} characters).',
       );
     }
   }
@@ -157,15 +157,15 @@ List<MentorProblem<MentorProfileField>> mentorProfileProblems(MentorProfileFacts
   if (count(p.competencies) > MentorLimits.competenciesMax) {
     add(MentorProfileField.competencies, 'Choose at most ${MentorLimits.competenciesMax} areas of expertise.');
   } else if (forSubmit && count(p.competencies) == 0 && count(p.expertiseKeys) == 0) {
-    add(MentorProfileField.competencies, 'Add at least one area of expertise. This is how mentees find you.');
+    add(MentorProfileField.competencies, 'Add your areas of expertise to help mentees discover you.');
   }
 
   if (count(p.topics) > MentorLimits.topicsMax) {
-    add(MentorProfileField.topics, 'Keep “Conversation Topics” to ${MentorLimits.topicsMax} topics.');
+    add(MentorProfileField.topics, 'Keep “Happy to Talk About” to ${MentorLimits.topicsMax} topics.');
   }
 
   if (forSubmit && count(p.targetAudiences) == 0) {
-    add(MentorProfileField.targetAudiences, 'Choose who you want to mentor.');
+    add(MentorProfileField.targetAudiences, 'Select the types of mentees you’d like to mentor.');
   }
 
   if (count(p.targetRoles) > MentorLimits.targetRolesMax) {
@@ -178,7 +178,7 @@ List<MentorProblem<MentorProfileField>> mentorProfileProblems(MentorProfileFacts
   if ((p.availabilityNote ?? '').length > MentorLimits.availabilityNoteMax) {
     add(
       MentorProfileField.availabilityNote,
-      'Keep “Availability Note” to ${MentorLimits.availabilityNoteMax} characters.',
+      'Keep “Preferred Days & Times” to ${MentorLimits.availabilityNoteMax} characters.',
     );
   }
   return out;
@@ -201,7 +201,7 @@ List<MentorProblem<MentorPersonField>> mentorPersonProblems(MentorPersonFacts p,
   if (role.length > MentorLimits.roleMax) {
     add(
       MentorPersonField.designation,
-      'Keep your current role to ${MentorLimits.roleMax} characters. Enter the job title only.',
+      'Keep your current role to ${MentorLimits.roleMax} characters, just the job title.',
     );
   } else if (role.isNotEmpty && role.length < MentorLimits.roleMin) {
     add(MentorPersonField.designation, 'Your current role needs at least ${MentorLimits.roleMin} characters.');
@@ -222,11 +222,11 @@ List<MentorProblem<MentorPersonField>> mentorPersonProblems(MentorPersonFacts p,
   if (count(p.languages) > MentorLimits.languagesMax) {
     add(MentorPersonField.languages, 'Choose at most ${MentorLimits.languagesMax} languages.');
   } else if (forSubmit && count(p.languages) == 0) {
-    add(MentorPersonField.languages, 'Add at least one language you mentor in.');
+    add(MentorPersonField.languages, 'Add the languages you mentor in.');
   }
 
   if (forSubmit && (p.experienceCount ?? 0) == 0) {
-    add(MentorPersonField.experience, 'Add at least one role to your career history.');
+    add(MentorPersonField.experience, 'Add at least one role to your professional experience.');
   }
   return out;
 }

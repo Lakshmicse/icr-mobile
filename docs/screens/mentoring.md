@@ -62,7 +62,7 @@ Tab keys follow the website (`?tab=`): `active` (Mentoring), `requests`, `calend
 | Calendar | `GET /mentorship/sessions?from&to`, `/mentor-services/bookings/range`, `/mentorship/group-sessions/mine/upcoming` | Month grid (Monday first) with a dot per kind; a day shows its agenda; an entry opens in full with Join and the way to its mentorship, booking or group session; the arrows read the neighbouring month | `mentoring_tabs_test.dart` Calendar ×3; live "the calendar reads a month…" |
 | Purchases | `GET /mentor-services/purchases/mine`, `/mentor-plans/subscriptions/mine`, `/mentorship/group-sessions/mine/upcoming`, `/mentorship/programmes/mine` | See [Purchases](#purchases) | `mentoring_purchases_test.dart` (29), live ×7 |
 | Goals | `GET /mentorship/mentees/me`, `/goals/mine`, `/mentors/facets` | "What you want from mentoring" (`PUT /mentorship/mentees/me`: career stage required, at most 12 focus areas, 2,000 characters), the goals of every pairing, a goal opens its pairing | `mentoring_tabs_test.dart` Goals ×2; live "what a mentee wants from mentoring is saved…" |
-| Saved | `GET /mentorship/mentors/saved` | View profile (callback), Remove | `mentoring_tabs_test.dart` Saved ×2; live "saving a mentor puts them on the Saved tab…" |
+| Saved | `GET /mentorship/mentors/saved` | View profile (callback), Remove (with the directory's heart; the hearts on Find Mentors and the mentor's page empty at once, and a mentor saved there joins the list: `MentorSaves`, 18 Dec, Round 1 review X1) | `mentoring_tabs_test.dart` Saved ×2; `mentee_sessions_test.dart` "Saved Mentors: Remove…"; live "saving a mentor puts them on the Saved tab…" |
 | Certificates | `GET /mentorship/mine/certificates` | A certificate opens in full; "Verify online" opens `/mentorship/certificates/<number>` on the website (the public check) | `mentoring_tabs_test.dart` Certificates ×2 |
 | Reports | `GET /mentorship/concerns/mine` | Status, urgency and what ICR told the reporter | `mentoring_tabs_test.dart` Reports |
 
@@ -124,7 +124,7 @@ One list in three groups: **Needs you** (a time to accept, a payment due, a move
 
 ## Group sessions
 
-`GroupSessionsScreen`: segmented "Open sessions" / "My seats" (`registered=true`), search, mode chips (`mode`), "Seats free" (`availableOnly`), pages of 12 with "Load more sessions" (`page`, `meta.hasNext`). `GroupSessionScreen(id)`: host, when (a series lists its days), mode and venue, seats and price, about, agenda (the sanitised HTML as plain text), topics, the roster the API lets this member see (`rosterScope`), and one thing to do:
+`GroupSessionsScreen`: segmented "Open sessions" / "My seats" (`registered=true`), search, mode chips "Video Call", "Phone", "In Person" (`mode`; in the words its cards use, `modeLabel`, since 18 Dec), "Seats free" (`availableOnly`), pages of 12 with "Load more sessions" (`page`, `meta.hasNext`). `GroupSessionScreen(id)`: host, when (a series lists its days), mode and venue, seats and price, about, agenda (the sanitised HTML as plain text), topics, the roster the API lets this member see (`rosterScope`), and one thing to do:
 
 | State (the API's `myStatus`, `canRegister`, `seatForSale`, `blockedReason`) | Control | Proved by |
 | --- | --- | --- |
@@ -140,6 +140,8 @@ One list in three groups: **Needs you** (a time to accept, a payment due, a move
 ## Programmes
 
 `ProgrammesScreen`: "Open for applications" (`status=OPEN`, the default), "Under way" (`RUNNING`), "All"; a card shows the member's own application status. `ProgrammeScreen(slug)`: dates, who it has room for (mentees and mentors taken of capacity), the detail, "Your place" (applications, status, the organiser's note, **Withdraw**), the group sessions inside it (`groupSessions(programId)`), and **Apply to join** (open programmes): side (Mentee/Mentor), why (2,000). The API's eligibility refusals are read **by `code`**, not by wording: `PROGRAMME_NEEDS_MENTEE_PROFILE` offers "Tell us what you are after" (the same intent sheet as the Goals tab, saved with `PUT /mentorship/mentees/me`, then the application can go), `PROGRAMME_NEEDS_MENTOR_PROFILE` offers "Set up my mentor profile" (`onBecomeMentor`, else the website). A full side is said so and the button is off. Proved by `mentoring_groups_test.dart` "programmes" ×8 and live "programmes: …".
+
+A cohort's organiser runs it on two screens of the app's own since 10 Dec 2026: Open a Cohort (`/mentorship/mentor/programmes/new`) and the organiser's page of one cohort (`/mentorship/mentor/programmes/<slug>`), both reached from My Mentoring's Cohorts tab (below, "10 Dec 2026", "The cohort organiser's two screens"). The programme page itself has no "Manage This Cohort" yet.
 
 ## What the audit found (API behaviour worth knowing)
 
@@ -401,3 +403,207 @@ The client asked for the on-screen text to be refined "crisp, for global standar
 | Couldn't load your purchases | Unable to Load Your Purchases |
 | About {subject}. For conduct, use "Report a concern": that stays private. | About {subject}. For conduct issues, use "Report a Concern". It stays private. |
 | Buttons, headings, tabs, chips, field labels and status names to Title Case: 215 strings | e.g. "Valid ICR mentoring certificate" → "Valid ICR Mentoring Certificate"; "Certificate not found" → "Certificate Not Found"; "This certificate is no longer valid" → "This Certificate Is No Longer Valid" |
+
+## Mentor Engagements and Mentoring Sessions each show one side (16 Nov 2026)
+
+Owner, on Mentor Engagements → Requests: "please check if we have wrongly mapped, are they my mentors or mentee and down search should not be search mentors". The people listed were right (mentees who asked this mentor: the card draws the request's mentee), but the page also showed the member's own requests to mentors, the plan's request count and Find a Mentor under them. The website splits My mentoring by side: Mentor Engagements is the mentor's (`work`: My Mentees, Upcoming, Past, Engagement Requests, Mentoring Goals), Mentoring Sessions the mentee's (`purchases`: My Mentors, …, the requests they sent).
+
+`MentoringSide` (`my_mentoring_controller.dart`) is passed by the drawer's pages (`app_workspaces.dart`: Mentor Engagements → `mentor`, Mentoring Sessions → `mentee`) to `MyMentoringScreen.side` and on to `RequestsTab`. Mentor side: only **Requests from Mentees** ("No Requests Waiting · Members who ask you to mentor them appear here."); a member who mentors no one is never left with an empty page (they see their own requests). Mentee side: only **My Requests to Mentors**, the plan's count and Find a Mentor. Opened on its own (no side), both show under those headings. A request card now says whose it is: "Mentee · Mid Career · Asked you on 7 Oct" for one received, "<mentor's headline> · You asked on 7 Oct" for one sent. Tests: `test/mentoring_tabs_test.dart` ("Mentor Engagements shows only who asks the mentor…").
+
+## My mentoring is two screens, one per side (8 Dec 2026)
+
+The owner's decisions of 7 Dec 2026 (`docs/mentoring/MENTORING_SIDES.md`, decisions 1 to 4, and §6.8) replace My mentoring (`MyMentoringScreen`, `openMyMentoring`, `mentoring_overview.dart`, `purchases_tab.dart`, all deleted) with **My Mentor Engagements** (the mentor's side: `mentorship_my/mentor_side/`, `openMentorEngagements(context, tab:, focusId:)`, the website's `/mentorship/my?tab=work`; Mentees, Upcoming, Past, Requests, Goals) and **My Mentoring Sessions** (the mentee's: `mentorship_my/mentee_side/`, `openMenteeSessions(context, tab:, focusPurchaseId:)`, `/mentorship/my?tab=purchases`; Mentors, Upcoming, Past, Requests, Goals), which share the sessions list, the calendar (`openMentoringCalendar(context, side:)`) and the ⋯ pages (`openSavedMentorsPage`, `openCertificatesPage`, `openReportsPage`) in `mentorship_my/sessions/`. `my_mentoring_tabs.dart` keeps `respondToRequest`, `SavedTab`, `CertificatesTab`, `showCertificateSheet` and `ReportsTab`; `MyMentoringController`, `PurchasesBook` and `purchases_flows.dart` stay for the screens that still use them. Every address the old screen answered still opens, on the side and tab it means (`myMentoringPlace` / `mentorDeskPlace` in `lib/app_site_pages.dart`, the table of §6.3); `/mentorship/my` with no side opens My Mentor Engagements for a member who acts as a mentor and My Mentoring Sessions for anyone else, and the `MentoringSide` the drawer passed on 16 Nov is no longer needed (each side is its own screen). The old screen's tests went with it (`test/mentoring_tabs_test.dart`, `test/mentoring_purchases_test.dart`, `test/golden/mentoring_golden_test.dart`, `pumpMyMentoring`); the sides are proved by `test/mentor_engagements_test.dart`, `test/mentee_sessions_test.dart`, their `_actions_` tests and goldens, and the wiring by `test/mentoring_wiring_test.dart`. The entry points and the tests table at the top of this page describe the screen as it was before.
+
+Integration, 8 Dec 2026 (the same work): the intent sheet's "Your Objective (Optional)" reads **"My Objective (Optional)"** (the owner's "My", as design 11 writes it); **Target Certification** is chosen from ICR's 25 certifications, as on the website's goals form (`icrCertifications` in `mentoring_models.dart`, "CFMP · Certified Facility Management Professional"; None clears it; a value the list does not hold, set before the list, is shown and kept as it is) and is sent with every save of `PUT /mentorship/mentees/me`, so a save that never touched it keeps the one set on the website; and a missing line of My Matching Profile opens the sheet scrolled to its field (`showIntentSheet(focus:)`, `IntentField`). Saathi's "Mentor Dashboard" and "My Offerings" chips are offered to a listed or paused mentor only (`assistantContextFor`, `listedMentor`). Tests: `test/mentee_sessions_actions_test.dart` (goals and the intent), `test/mentoring_wiring_test.dart` (Saathi).
+
+## 9 Dec 2026: the device check's fixes on both sides
+
+The emulator check of 8 Dec (Pooja, Meera and Bhavna) found these on the two sides; each is fixed, with a test that failed first (`docs/mentoring/MENTORING_SIDES.md` §10, the "Device check" notes on look and words and on bookings and money).
+
+* **A paid call booked more than 60 days ahead.** The mentor's Upcoming lists it after the 60 days, under Later, with its ⋯ (Propose a New Time, Add or Change Meeting Link, Cancel Session) and its sheet (`bookedCallsFrom` in `sessions/session_items.dart`, `SessionsFeed.upcomingItems`), so the calendar's Open Booking finds and rings it. On the mentee's side it stays off Upcoming, as on the website's table, and its row under Mentors › Active now offers Ask to Move and Cancel Session in its sheet (`canAskToMove`, `canCancelCall` in `mentee_purchases.dart`). The next-session lines still look 60 days ahead (C16, the owner's call).
+* **Payment words.** A call's last word comes from its sale only: Payment Due while owed, Free for a paid ₹0 sale, Paid for a paid one (and, to its mentor, for one a session credit paid), and nothing when the screen does not know the sale (`callPayment`; it used to guess "Paid"). Both sides now add the closed sales they have read to the session sources, so a held ₹0 call on Past reads Free.
+* **Session credits.** To its mentor, a sale a session credit paid for shows its list price on Past Engagements and reads "Paid with a session credit · You earn ₹…" in its sheet; to its buyer it reads Free on the row and in the sheet (`sessions/purchase_money.dart`: `purchasePaid`, `paidWithCredit`, `creditedValuePaisa`; `purchasePrice`).
+* **A call opened from the mentee's Past** offers what its purchase does: Leave a Review while it waits for one, Message, Report a Problem; read from the API when no list holds the sale (`MenteeActions.openItem`).
+* **Look and words.** The title bar's ⋯ entries are 14 sp medium in ink, counts in grey (`side_frame.dart`). Past's "Past 60 Days" and "By Month" chips are 32 dp (`sessions_list.dart`). Every form sheet opened through `showFormSheet` stops under the status bar. A request the member sent shows the mentor's headline alone on the person line and "You asked on {day}" on a line of its own (`RequestCard`), so a long headline never hides the day. The empty Goals tab's Add Goal has the plus glyph on both sides (`EmptyNote.actionIcon`). Report a Problem gives the example "The file would not open" for a resource only.
+
+Tests: `test/mentoring_bookings_money_test.dart` (bookings, payment words, credits, the Past sheet), `test/mentoring_sides_look_test.dart` (the look and words), and updates to `test/mentoring_session_items_test.dart`, `test/mentoring_sessions_feed_test.dart` and `test/mentee_sessions_test.dart`. Goldens regenerated: `mentoring_session_items.png`, `mentee_sessions_upcoming_menu.png`, `mentor_engagements_upcoming.png`, `mentee_sessions_requests.png`, `mentee_sessions_past.png`, `mentor_engagements_past.png`.
+
+## 9 Dec 2026: after the review and the device re-check
+
+The reviewers of those fixes and a second emulator walk raised 21 points (`device-fix-report.md` in the session's working folder, "After the review and device re-check"). These changed the two sides and Group Sessions; each has a test that failed first (`docs/mentoring/MENTORING_SIDES.md` §10, "Review and device re-check").
+
+* **Session credits paid in part.** A credit takes at most ₹1,500 off what the buyer pays, and the mentor still earns a full-price sale's share. Such a sale now counts as a credit sale on the mentor's side: Past Engagements shows its list price, and its sheet reads "Paid ₹500 and a session credit · You earn ₹1,600" (`paidWithCredit` in `sessions/purchase_money.dart`).
+* **Requests rows.** The mentor's rows for a booked call (asked to move, another time offered, ended) word a credit sale by its list price ("₹500 Paid", or "Paid" when the sale carries none), never "₹0 Paid" (`soldPriceWords`).
+* **A call held before it was paid** offers only Pay ₹X, on the row and in its sheet. Cancel shows only while the booking is still scheduled, as on the website, since the API refuses to cancel a held call (`MenteePurchaseRow`).
+* **Menus.** A session row's ⋯ entries are in the title bar's menu type, 14 sp medium in ink, a danger entry in red (`MentoringText.menuEntry`, `SessionMenuButton`), so one screen no longer shows two menu sizes.
+* **Sheets.** The purchase sheet, Add Goal's Choose a Mentee or Choose a Mentor sheet, the calendar's entry sheet, the certificate sheet and the certificate check stop under the status bar (`useSafeArea`), as the form sheets already did.
+* **Add a Goal** opened from a side's Goals tab names the other person, and its example is in no one's voice, since either side may add the goal.
+* **Group Sessions** with no search or filter on and nothing open reads the website's words. "No Matching Sessions" stays for a search or filter that finds nothing, and "No Seats Held" for a member's own seats.
+
+| Old | New |
+| --- | --- |
+| Lead a site audit on my own | Lead a site audit end to end (the website's: "Lead a full RFQ cycle end to end") |
+| A goal you both agree to work towards. Either of you can update it. (from a side's Goals tab) | A goal you and {first name} agree to work towards. Either of you can update it. (a pairing's own Goals keep the old line) |
+| No Matching Sessions (no search or filter on) | Nothing Scheduled Right Now |
+| Try another filter, or check again later. Hosts add sessions regularly. (no search or filter on) | Mentors announce group sessions as they schedule them. Check back later, or ask a mentor directly. |
+| ₹0 Paid (a credit sale, on the mentor's Requests) | ₹500 Paid (its list price) |
+| Paid ₹500 · You earn ₹1,600 (a sale a credit paid in part) | Paid ₹500 and a session credit · You earn ₹1,600 |
+
+Left for the owner: the switch row of My Listing when its sentence takes two lines (about 28 dp under the title, against about 34 dp for one line; design 15's own tile centres it the same way), a 48 dp tap target for Past's 32 dp chips, Ask to Move on a booked call whose payment is due (the website offers it; the app's contract does not), a closed sale's payment word on the mentor's Upcoming before Past is first opened (left out, never guessed), the two sides' Upcoming tabs, and the "Unable to Load Your …" titles, which the approved words per screen prescribe.
+
+Tests: `test/mentor_asks_test.dart`, `test/mentoring_bookings_money_test.dart`, `test/mentoring_sides_look_test.dart` and `test/mentoring_side_kit_test.dart` (the tests named "review …"). No golden moved.
+
+## 9 Dec 2026: "My" on every mentoring screen (owner)
+
+The owner's answer to the review's C5: the member's own things say "My", the load errors included, which the approved words per screen had kept as "Unable to Load Your …". Only Title Case words changed; a sentence that speaks to the member keeps its "Your" ("Your seat is booked.", "Your rating helps others choose.").
+
+| Was | Now |
+| --- | --- |
+| Unable to Load Your Mentoring / Requests / Goals / Past Purchases (My Mentoring Sessions) | Unable to Load My Mentoring / Requests / Goals / Past Purchases |
+| Unable to Load Your Requests / Mentees / Goals / Past Engagements (My Mentor Engagements) | Unable to Load My Requests / Mentees / Goals / Past Engagements |
+| Unable to Load Your Calendar / Saved Mentors / Certificates / Reports | Unable to Load My Calendar / Saved Mentors / Certificates / Reports |
+| Your Mentee / Your Mentor (a pairing's title) | My Mentee / My Mentor |
+| Your Plan, Your Review, Your Certificate (a pairing) | My Plan, My Review, My Certificate |
+| Rate Your Mentorship with {name} | Rate My Mentorship with {name} |
+| Your Rating (a group session, and the review sheet) | My Rating |
+| Free Times in Your Hours (a mentor booking a time) | Free Times in My Hours |
+| Your Seat, Reserve Your Seat (a group session) | My Seat, Reserve My Seat |
+| Your Place (a programme) | My Place |
+| Pay for Your Session / Programme / Plan | Pay for My Session / Programme / Plan |
+
+Kept at first as the confirmed design draws them, since they say what waits on the member rather than name a thing of theirs: the pill "Awaiting Your Reply" (PNG 04 and 08) and the empty Requests' "Nothing Needs Your Attention" (both say "My" since the afternoon: the last section). This settles the "Unable to Load Your …" titles left for the owner above. Tests: the files that asserted the old words, and "review C5…" in `test/mentoring_sides_look_test.dart`, which reads every mentoring folder for a Title Case "Your". No golden of these screens moves: none draws a load error, these sheets or these headings.
+
+## 9 Dec 2026: the owner's choices on both sides
+
+The owner took the recommended answer to each point left for the owner above (`device-fix-report.md`, "The owner's six choices (9 Dec, afternoon)"; `docs/mentoring/MENTORING_SIDES.md` §10). Besides "My" (the section above) and My Listing (`become_mentor.md`):
+
+* **Calls booked far ahead are under Later on both sides.** The mentee's Upcoming now lists the 1:1 calls booked beyond the 60 days after them, under Later, with their buttons and ⋯, as the mentor's Upcoming already did (`SessionsFeed.upcomingItems`, `bookedCallsFrom`). Such a call keeps its row under Mentors too. The empty state shows only when Upcoming lists nothing at all.
+* **Open Booking placed a mentee's call as the mentor's side does** (`MenteeSessionsController.callTab`). A call waiting on the member (its payment, or the mentor's move) rang its row under Mentors › Action Needed, where it is answered. Any other call rang its row on Upcoming, near or far ahead. A paid call inside the 60 days used to ring under Mentors › Active. The afternoon's review took this back (the last section).
+* **Ask to Move on a call still to pay for.** A booked call whose payment is due offers Ask to Move in its ⋯ on Upcoming, and in its sheet under Mentors between Pay ₹X and Cancel. The row itself stays [Pay ₹X] [Cancel]. The website's card offers it, and the API's `proposeReschedule` takes a move on any scheduled booking, paid or not. The API refuses a move once the call has started, while a report or the other side's move is open, and after two moves; the app leaves the last to the API's answer, as the website does.
+* **The mentor's closed sales are read at the start.** My Mentor Engagements reads the first page of closed sales when it opens and after every action, so a call held earlier today shows its payment word on Upcoming at once, before Past is opened.
+* **Past's chips stay 32 dp**, as design 05 draws them.
+
+Kept then: the pill "Awaiting Your Reply" and the empty Requests' "Nothing Needs Your Attention" (the section above; changed in the next section). Tests: `test/mentoring_bookings_money_test.dart` (the groups "far-calls-alike", "ask-to-move-due" and "closed-sales-at-start"), with the changed expectations in `test/mentee_sessions_test.dart`, `test/mentor_engagements_test.dart` and `test/mentor_engagements_actions_test.dart`. No golden of these screens moved: their worlds hold no call beyond the 60 days and no sale closed today.
+
+## 9 Dec 2026, afternoon: after the review and the device check
+
+A reviewer and an emulator check of the owner's choices raised 18 points (`device-fix-report.md`, "After the afternoon's review and device check"; `docs/mentoring/MENTORING_SIDES.md` §10). On these screens:
+
+| Was | Now |
+| --- | --- |
+| Awaiting Your Reply (the pill, both sides' Upcoming) | Awaiting My Reply |
+| Nothing Needs Your Attention (the mentor's empty Requests) | Nothing Needs My Attention |
+| A goal is set with a mentee on the mentorship page, and its progress will appear here. (the mentor's empty Goals, above its Add Goal) | Add one with a mentee, and its progress will appear here. |
+| Open a mentorship and add one. A goal is what you both work towards. (the mentee's empty Goals, above its Add Goal) | Add one with a mentor. A goal is what you both work towards. |
+
+The owner's "My" made no exception, so the two phrases kept above changed too, and the test that reads every mentoring folder for a Title Case "Your" now has none. The old Goals sentences stay where there is no one to add a goal with, and no Add Goal under them.
+
+* **Open Booking on the mentee's side places a call as a notice does again.** The calendar's Open Booking rings the call's purchase on the tab that lists it (`tabListing`): a booked call under Mentors, near or far ahead. The website's calendar and its notices both open the purchase. Ringing its Upcoming row (the section above) hid a problem report's line and Withdraw Report, which only the purchase's row shows, and left the calendar and the notices landing on different tabs. Upcoming still lists the call, far ones under Later.
+* **A move the mentor asked for comes first on Upcoming**, even while the call's payment is due: the row under "Awaiting My Reply" reads [Review the Move] [Message], not [Pay ₹X] [Message]. Review the Move opens the call's purchase under Mentors, whose row holds Accept New Time and Keep the Booked Time, and while the call is still to pay for, Pay ₹X and Cancel.
+* **A pull on Upcoming reads the closed sales too**, on both sides: a call whose sale the other side closed after the screen opened shows its payment word on the pull.
+* **Group Sessions' filter chips run from one edge of the phone to the other**, with the page's 16 dp inside the row, as Find Mentors' do: a chip that does not fit ("Seats Available" on a narrow phone) is cut at the phone's edge, never at the page's margin.
+
+Tests: `test/mentoring_bookings_money_test.dart` ("far-calls-alike", "review-move-due", "pull-closed"), `test/mentoring_sides_look_test.dart` (the C5 guard, Group Sessions' filter chips), `test/mentee_sessions_test.dart` and `test/mentor_engagements_test.dart` (Goals), with the words in `test/mentoring_session_items_test.dart`. Goldens regenerated: `mentoring_session_items.png`, `mentee_sessions_upcoming_menu.png` and `mentor_engagements_upcoming.png`, each by the pill's words alone.
+
+## 10 Dec 2026: My Mentoring is one page with the website's tabs (owner)
+
+The owner asked for the website's `/mentorship/my` as it is: a header card, one row of tabs, and the open tab under them (`docs/mentoring/MENTORING_SIDES.md` §10, "10 Dec 2026"). The two screens of 8 Dec are now two tabs of **My Mentoring** (`lib/features/mentorship_my/hub/`, `MyMentoringPage`), unchanged inside, and the Mentor Dashboard screen is gone.
+
+| Was | Now |
+| --- | --- |
+| My Mentor Engagements, a screen of its own | My Mentoring's Mentor Engagements tab (`openMentorEngagements` opens the page there), with a count of what waits on the mentor |
+| My Mentoring Sessions, a screen of its own | its Mentoring Sessions tab (`openMenteeSessions`), with the website's count of requests awaiting a reply |
+| The calendar icon on each side's title bar | the Calendar tab, for the sides the member holds (the All · Mentor · Mentee chips only for a member on both, as the website's `showRole`); Open Booking switches to the side's tab, the record ringed |
+| Saved Mentors and Reports in the ⋯ | the Saved Mentors and Reports tabs (Reports once a concern was raised) |
+| Certificates in the ⋯ | still the ⋯ (the website has no tab for them) |
+| The Mentor Dashboard's Overview, Offerings, Earnings, Settings, Availability, Reviews | the Overview tab (the website's, `MentoringOverviewTab`; the reviews open from its See My Reviews), the Offerings and Earnings tabs, and the Settings tab (the website's, `MentorSettingsTab`, whose Weekly Availability replaces Availability) |
+| — | Cohorts, while the member runs a programme cohort |
+
+Each side's tabs show only while the member holds that side, as on the website, and a tab never leaves the row while the page is open. A side comes back on the sub-tab it was left on. The header card shows a chip for each side ("Open to New Mentees", "Mentee · 1 Mentor") and two buttons by the sides held (Find a Mentor, Edit Mentor Profile, Manage Availability, Edit Goals); since 15 Dec 2026 nothing else is written under the name, and the buttons sit beside the photo (the owner's call, "15 Dec 2026: My Mentoring's header" below). Every address and notice of the sections above still lands, now on the page: `/mentorship/my?tab=…&sub=…` and the website's aliases through `mentoringPlaceOf`, `/mentorship/mentor?tab=…` through `deskPlaceOf` (`hub_model.dart`); `myMentoringPlace` and `mentorDeskPlace` of 8 Dec are gone. Tests: `test/my_mentoring_page_test.dart`, `test/mentoring_hub_model_test.dart`, `test/mentoring_wiring_test.dart`.
+
+**The Overview and Settings tabs** are the website's, mounted in the page. The Overview (`MentoringOverviewTab`, `hub/overview_tab.dart`) draws Mentorship Overview, Needs You and Up Next, then each side's cards. What another tab lists opens that tab of the page on the record: a mentee's Answer, Pay Now, Review the Time and a paid call's Details open Mentoring Sessions on the purchase, ringed, where they used to push a second My Mentoring over the first; Find Another and Browse Mentors open Find Mentors over the page, and Back comes back to it. The page keeps the Overview between visits and reads it again only after a minute; it is drawn once the member's sides are known, so a mentor never sees both sides' cards for a moment; a dashboard that cannot be read leaves "Unable to load your figures and listing." with Try Again at its head and the rest of the tab; and Up Next's day reads "In 3 days" (a detail line). Settings (`MentorSettingsTab`, `hub/settings_tab.dart`) tells the page of every change, so the header card's chip follows, and Manage Availability pressed while it is open scrolls to the week on the same form, keeping what was typed. Offerings opens on the section a link names (`group`, `resources`, `plans`). Tests: `test/my_mentoring_page_test.dart` (the two tabs as mounted), `test/mentoring_overview_tab_test.dart`, `test/overview_model_test.dart`, `test/mentoring_overview_cards_test.dart`, `test/mentor_settings_tab_test.dart` and `test/offerings_panel_section_test.dart`. Goldens regenerated on the evening of 10 Dec, each looked at first: `mentor_engagements_*.png` and `mentee_sessions_*.png` (both now draw the page on that tab, the header card and the tab row over the side), `profile_menu_mentorship.png`, `mentoring_overview_{mentor,mentee,both}.png` and `mentor_settings_*.png`; new `my_mentoring_overview.png`; `mentor_dashboard_overview.png` removed (no test draws it).
+
+**Fix round 3 (10 Dec 2026, evening): the review's and the device check's points** (`docs/mentoring/MENTORING_SIDES.md` §10 has them all):
+
+| Was | Now |
+| --- | --- |
+| Find a Mentor (header, Mentors, Requests, Saved Mentors, a row's Find Similar Mentors) closed My Mentoring when it was opened from the profile menu, a notice or search | it opens Find Mentors over the page; `openMyMentoring` carries the Mentorship tab's controller and the links into the page (SH-1, LB-1) |
+| Back from Edit Mentor Profile or Create My Mentor Profile, the page showed what it read before | the page reads the summary, the dashboard and the row again, so a new headline, a hidden listing or a submitted profile shows at once (SH-2; since 15 Dec 2026 the header shows no headline, only the chip's state) |
+| What Is Involved opened the same profile form as Create My Mentor Profile | it opens the page about mentoring (`/become-a-mentor`): the website's in the in-app web view (SH-7), the app's own since 11 Dec 2026 (P01) |
+| A mentor mentored by nobody saw Find a Mentor in the header for a moment | the header reads the mentor's side only until the reads answer (SH-5) |
+| The Overview's Open to New Mentees switch left the header saying "Open to New Mentees" | the header follows at once: the Overview and Settings use the page's own dashboard (SH-3, W1) |
+| Open Offerings on an empty Mentees list pushed a second My Mentoring | it switches this page to Offerings (LB-2) |
+| The page did not say which tab was open | Android brings the member back on the tab and sub-tab they left (LB-4) |
+| `/mentorship/certificates` had no screen, so Saathi dropped its Certificates link | it opens the Certificates page (LB-5) |
+| Saved Mentors flashed "No Saved Mentors Yet" before its list | a spinner first (LB-7) |
+| "Held 19 Oct", the day the call was marked held | "Held 17 Oct", the day of the call (DC1-1) |
+| Past Purchases listed plan and programme terms cancelled before payment | only the website's ended terms (completed, expired, refund due, refunded, declined) (DC1-2) |
+| The mentor's headline under their name on Mentors and the Overview's My Mentors | their title at their company, else the company, else the headline (DC1-6) |
+| Mentees showed nothing of a mentor's ended plans | a "Past Plans (n)" fold with Message, Open and ⋯ Refund This Term (DC1-3) |
+| Offerings: single sessions first, no headings; the pills scrolled away | "Programmes · n" then "Single Sessions · n"; the pills stay pinned (DC1-5, DC1-7) |
+| Earnings: the figures first, "Awaiting Payout", "₹-,500" for a refund, a second "Earnings" heading | Statement first, "Awaiting Settlement" and "Settled to You", "Refund reversal" and "−₹500" in red, How Settlement Works (RL-1, RL-4, RL-5, DC1-8) |
+| The Overview's and Settings' 100% cards ("Your profile is complete.") | not drawn once nothing is left to do (RL-2, the owner's rule of 14 Nov) |
+| My Plans: "with {name} · use by …" | "With {name} · use by …" (RL-7) |
+| A cohort the member runs read "Open", beside the "Open" button of a place | "Applications Open", or "Applications Closed" once its closing day has passed (RL-6) |
+
+Left for the owner, with the reasons in the round's report: the Cohorts organiser screens (built, `lib/features/mentorship_my/cohorts/`, not yet wired to Open a Cohort and Manage, which still open the website's pages in the web view; LB-6), Export CSV on Earnings, the website's "Past plans 0" and "Show N more programmes". Tests: `test/f3_*_test.dart`, `test/s3_rl6_cohort_status_test.dart`, and the page, wiring and side tests named above.
+
+**Fix round 4 (11 Dec 2026): the second device check and the tests review** (`docs/mentoring/MENTORING_SIDES.md` §10 has them all):
+
+| Was | Now |
+| --- | --- |
+| Open a Cohort and Manage opened the website's organiser pages in the web view | the app's own organiser screens, and the Cohorts list is read again on return (LB-6, wired late on 10 Dec) |
+| Profile Completeness listed every missing item over Complete My Profile, and closed the Reputation card with a rule | "To strengthen your profile:" over the first three, then Improve Profile, and no rule (R2-1, R2-5) |
+| The Open to New Mentees switch, the empty Group Sessions and Get Featured in the app's own words | the website's sentences (R2-3) |
+| A rule under How Mentees Find You, just above the save bar's own | none: the bar's rule is the only one (R2-7) |
+| Past Purchases said "Nothing you bought has finished yet." under held calls waiting for a review, and "Newest First" over an empty list | "3 calls waiting for your review are under Mentors, in Action Needed."; "Newest First" only on a list with rows, on Past Engagements too (R2-2) |
+| Mentees' head read "1 active" | "1 Active", as the Overview's Mentees heading (R2-4) |
+| Past Plans rows had no picture | the mentee's face leads each row and opens their profile (R2-6) |
+
+Tests: `test/f4_h2_overview_test.dart`, `test/f4_h2_settings_test.dart`, `test/f4_h3_past_purchases_test.dart`, `test/f4_h3_mentees_count_test.dart`, `test/f4_h3_past_plans_face_test.dart`, and the page, wiring, model and calendar tests (the tests review's T1 to T10).
+
+The second tests review (F4R-1 to F4R-6) tightened six checks, in the tests alone, each shown to fail first against a deliberate break of the code it guards: Edit Cohort checks the day the form shows for an opening day stored as local midnight (F4R-1), and that an untouched description the editor would rewrite goes back as stored (F4R-3); a new cohort's page is read and placed at the unique slug the API answers, `graduate-intake-2027-2`, never at one made from the typed name (F4R-4); the links table's row and the end-to-end Cohorts test check which cohort's page opened, by its slug (F4R-2); Remove in the cohort library reads the shelf again (F4R-5); and the Overview's hairline check takes a rule at a card's foot as a row's only from a row's own key (F4R-6). Files: `test/cohort_organiser_composer_test.dart`, `test/cohort_organiser_library_test.dart`, `test/mentoring_wiring_test.dart` and `test/f4_h2_overview_test.dart`.
+
+**The cohort organiser's two screens** (LB-6; `lib/features/mentorship_my/cohorts/`, the website's `ProgrammeComposer.tsx` and `ProgrammeManage.tsx`). The Cohorts tab's Open a Cohort and Manage go through the links' `openSite`, and `app_site_pages.dart` sends the website's two organiser addresses to the app's own screens (`cohort_routes.dart`):
+
+| Website address | App screen | What it holds |
+| --- | --- | --- |
+| `/mentorship/mentor/programmes/new` | Open a Cohort (`CohortComposerScreen`, `openNewCohort`); the same form opened from a cohort's Edit is Edit Cohort | Name, One-Line Summary, About This Cohort, the four dates (applications open and close, start and end, each a local day with Clear), the mentee and mentor places (blank means unlimited), Competencies, Focus Areas; Create Draft, or Save Changes on Edit. Once a cohort is created, its own page takes the form's place, as on the website |
+| `/mentorship/mentor/programmes/<slug>` | the organiser's page of one cohort (`CohortManageScreen`, `openCohortManage`) | the name with its status pill and "n enrolled · n paired"; Public Page (the app's programme page), Edit, and Publish — Open Applications or Close Intake — Start the Cohort; the mentees' and mentors' applications with Accept, Decline (with a reason the applicant reads, required) and, for an accepted mentee, Pair (a sheet of the accepted mentors ranked by match); the Cohort Library (Share a Link or File). Someone who does not organise the cohort reads "Only this cohort's organisers can manage it." |
+
+Each screen tells the app its website address (`SitePlace`), and each opener finishes only once the member is back where they started, so the Cohorts tab reads its list again then. Where the app differs from the website on purpose (the website's bugs are listed in `E:/ICR/session-work/2026-12-10/hub/G4-report.md`): Publish, Close Intake and Edit send the whole cohort, so they never clear its dates, places, cover, chapter or council; dates are read and written as the phone's local day, so an edit never moves them a day; a refused Accept, Publish or Close Intake shows the API's sentence. Not built: "Manage This Cohort" on the programme page. Tests: `test/cohort_organiser_composer_test.dart` (8), `test/cohort_organiser_manage_test.dart` (16), `test/cohort_organiser_library_test.dart` (7), two rows of the links table and an end-to-end test from the page in `test/mentoring_wiring_test.dart`; goldens `cohort_organiser_new.png`, `_edit_dates.png`, `_edit_foot.png`, `_manage.png`, `_manage_foot.png` and `_pair.png`.
+
+Goldens regenerated on 11 Dec, each looked at before it was accepted: `mentoring_overview_mentor.png` and `mentoring_overview_both.png` (Reputation, the switch's and Get Featured's sentences), `mentor_settings_cards.png` (no rule above the save bar) and `mentor_engagements_mentees.png` ("3 Active · 1 Paused"); none moved with the date. Left for the owner, with the reasons in the round's reports: Needs You and Up Next end on their last row's hairline, where the website draws rules only between rows; whether the mentor's Past Engagements rows lead with the buyer's face, as the website's do; Title Case for the count notes beside Requests and Goals ("1 to answer · 1 waiting", "4 open · 1 achieved"). Suite on 11 Dec 2026: every test outside the live ones, the cohort organiser's included, 6,940 passed; the only failures are the six Groups goldens, which fail on the calendar date as before. `flutter analyze` reports the same 30 issues as before. Run again after the second tests review, at reduced load: 6,940 passed again, the same six Groups goldens failed, and `flutter analyze` reported the same 30 issues.
+
+**Fix round 5 (11 Dec 2026): the final review of build 3** (`docs/mentoring/MENTORING_SIDES.md` §10 has them all):
+
+| Was | Now |
+| --- | --- |
+| The Calendar left no dot on a day holding only a cancelled session, and a missed session kept its kind's colour | a grey dot for anything cancelled or missed, and its row struck through and grey, as on the website (T3-1) |
+| A calendar row's span read "11:30 AM - 12:15 PM" | "11:30 AM – 12:15 PM", with the en dash every other time range uses (T3-16) |
+| A stored key showed as stored, "facility-management" | "Facility Management" on the Requests and Goals chips and in Settings' Expertise Areas, and in the header card until its lines were taken out on 15 Dec 2026 (T3-2); only a stored key is worded, so an area a member typed keeps its capitals and hyphens, "ISO-41001", as on the website's chips (F5R-1) |
+| "Mentee since" took its month on the phone's clock and its year in UTC | both on the phone's clock (T3-4) |
+| A figure with no value read "-" | "—", as on the website (T3-15) |
+| Past Engagements rows had no Message | Message on every row and in the sheet a row opens, the purchase's own thread (T3-5) |
+| Upcoming's headings read "TODAY", "NEXT 7 DAYS", "LATER" | each with its count, "LATER · 1", as the website's board (T3-7) |
+| Offerings: "1:1 Session · ₹499" | "1:1 Call · ₹499", the one name for a 1:1 (T3-11) |
+| A programme: "2 sessions · 6 months to use them", "0 members" | "2 sessions in order · use within 6 months", "0 subscribers", the website's words (T3-12) |
+| Weekly Availability: "Add a Window" | "Add Hours", the website's words, and the sheet it opens is titled the same (T3-13) |
+
+Tests: `test/f5_round5_test.dart` (new), and new checks in the calendar, Mentor Engagements, sessions list, Mentoring Sessions, bookings, Offerings, Settings, Dashboard and Overview model tests; each failed first against round 4's code, and the repair's F5R-1 checks against the round's first build. Goldens regenerated on 11 Dec, each looked at before it was accepted: `mentoring_calendar.png`, `mentor_engagements_upcoming.png`, `mentee_sessions_upcoming_menu.png` and `mentor_settings_availability.png`. For the owner: Past Engagements give Message on every row, as the website does, while Past Purchases keep it on a 1:1 call only; the counts on the member's own Upcoming headings have no website model. Suite after the repair: 6,952 tests passed in 291 files (6,951 before its own check); the only failures are the six Groups goldens, which fail on the calendar date; `flutter analyze` reports the same 30 issues as before.
+
+## 15 Dec 2026: My Mentoring's header, nothing under the name (owner)
+
+The owner, with a screenshot of My Mentoring for a mentee on a 360 dp phone: "remove the content of the Mentor showing below the name and its below the Buttons should come and the space should be well utilised." The header card (`hub/hub_header.dart`, `HubHeaderCard`) now writes nothing under the name in any reading, which overrides the website's `MentoringHeader` on this point (built on 17 and 18 Dec 2026):
+
+| Was | Now |
+| --- | --- |
+| One or two lines under the name and the chips: the mentor's headline, the mentee's goal ("Mid Career · Working towards CFMP"), their focus ("Focus: … · Your goals are visible to listed mentors."), the listing ("ICR mentor · Listed in the mentor directory"), or else the website's subtitle "Build your mentoring journey, define your goals, and get matched with the right mentors." | none: the name, then the chips of the sides held ("Open to New Mentees", "Mentee · 2 Mentors") on one line where they fit, only when a side has one |
+| The two buttons across the card, under the photo row | right under the name and the chips, in the column beside the photo, filling it: side by side in equal halves while each one's words fit half; else side by side, each as wide as its words with the rest shared, while the two together fit; else one under the other, each as wide as the column. Only when one button alone is wider than the column (a very large text size) do they go under the photo row, across the card, one under the other. One button alone (Find a Mentor on the Goals tab) takes the column's width |
+| The page read the mentee's goals as it opened, for the goal and focus lines | not any more: the Goals tab and the Overview read them when they open |
+
+What that gives. On a 360 dp phone at the normal text size: a mentee's Edit Goals and Find a Mentor side by side beside the photo, each as wide as its words; a mentor's Manage Availability and Edit Mentor Profile, and a member on both sides' Find a Mentor and Edit Mentor Profile, one under the other in that column; a member on both sides has their two chips on two lines, since together they are a few dp wider than the column. At 1.3 times the text size a mentee's two buttons are one under the other in the column too; at twice the size a mentor's go under the photo row. On a 411 dp phone a mentee's two sit in equal halves, and a member on both sides has one line of chips and the two buttons side by side; a mentor's two are still one under the other in the column. The photo stays 56 dp and level with the top of the name, the card stays white with no box, and each button keeps its key, words, icon and what it opens.
+
+Gone with the lines: `HubHeaderFacts.lines`, `hubSubtitle`, `HubHeaderMentor.headline` and the `intent` that `hubHeaderFacts` took (the goal, focus and listing lines were built there and used nowhere else). `_HeaderButton.widthIn` rounds the words' width up to a whole dp, so a button sized to its words never overflows by a fraction.
+
+Tests: `test/my_mentoring_page_test.dart`: "the header card's words"; "the header card" (each reading's card holds the name, the chips and the buttons and no other words; opened on Mentoring Sessions, the page reads no goals until Goals is opened, a check that failed first against the old read); and "the header card's buttons" (the photo level with the name, and each way the buttons can sit, each case set up from the buttons' own widths as drawn). Those draw in flutter_test's font, in which a mentee's two buttons are wider than in the app's, so the owner's phone is checked in the app's fonts in `test/my_mentoring_header_look_test.dart`: at 360 dp a mentee's Edit Goals and Find a Mentor side by side right under the name, filling the column (they have about 15 dp to spare: on a phone 16 dp narrower they go one under the other, and the check fails), Find a Mentor alone on the Goals tab, a mentee's two one under the other at 1.3 times the text size, and a mentor's and a member on both sides' two one under the other in the column. `test/f5_round5_test.dart` lost its check of the header's focus line, which no longer exists. Goldens regenerated: the five `mentee_sessions_*.png`, the five `mentor_engagements_*.png` and `my_mentoring_overview.png`; each was compared with its old image, and in each the header is 62 or 63 dp shorter and everything under it is the same, pixel for pixel, only higher.

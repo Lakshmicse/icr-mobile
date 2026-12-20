@@ -1,0 +1,41 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups?search=pune%20chiller&limit=12",
+    "viewer": "companyadmin@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:16:59.903Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmwuf3m0m004smygkpjcy1pc5",
+        "slug": "pune-site-heads-preview-49f38b",
+        "name": "Pune Site Heads (preview)",
+        "description": "For the people who run facilities across Pune: handovers, vendors, audits and the odd 2 a.m. chiller call.",
+        "logoUrl": null,
+        "coverUrl": null,
+        "visibility": "PUBLIC",
+        "listed": true,
+        "topics": [],
+        "industries": [
+          "FM_SERVICES"
+        ],
+        "location": null,
+        "memberCount": 3,
+        "joinApproval": "ADMIN",
+        "viewerRole": null,
+        "viewerStatus": null
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 12,
+      "total": 1,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

@@ -271,9 +271,9 @@ void main() {
   });
 
   group('the order of the All chip', () {
-    test('people lead, then jobs, mentors, courses, suppliers, events, discussions, documents', () async {
+    test('people lead, then jobs, mentors, courses, suppliers, events, groups, discussions, documents', () async {
       final kinds = [
-        SearchKind.document, SearchKind.discussion, SearchKind.event, SearchKind.supplier,
+        SearchKind.document, SearchKind.discussion, SearchKind.group, SearchKind.event, SearchKind.supplier,
         SearchKind.course, SearchKind.mentor, SearchKind.job, SearchKind.person,
       ];
       final c = build([for (final k in kinds) FakeSource(k, answers: {'zzq': ['x']})], features: <String>{});
@@ -281,7 +281,7 @@ void main() {
       await settle();
       expect(c.allOrder, [
         SearchKind.person, SearchKind.job, SearchKind.mentor, SearchKind.course,
-        SearchKind.supplier, SearchKind.event, SearchKind.discussion, SearchKind.document,
+        SearchKind.supplier, SearchKind.event, SearchKind.group, SearchKind.discussion, SearchKind.document,
       ]);
     });
 

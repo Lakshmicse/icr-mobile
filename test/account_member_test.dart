@@ -1,14 +1,28 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/api/api_error.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/features/account/account_models.dart';
 import 'package:icr_mobile/features/account/demo_account_repository.dart';
+import 'package:icr_mobile/features/account/members/member_preview.dart';
 import 'package:icr_mobile/features/account/members/member_profile_screen.dart';
-import 'package:icr_mobile/features/account/widgets/account_kit.dart' show CoverBand;
+import 'package:icr_mobile/features/account/widgets/account_kit.dart' show AccountBar, CoverBand;
 
 import 'helpers/account_harness.dart';
 import 'helpers/fonts.dart';
+
+/// The sample repository, with the member's discussions held until the test lets them go.
+class _PostsOnHold extends DemoAccountRepository {
+  final posted = Completer<List<ForumPost>>();
+
+  @override
+  Future<List<ForumPost>> memberPosts(String userId, {int limit = 5}) {
+    calls.add('memberPosts:$userId');
+    return posted.future;
+  }
+}
 
 /// Another member's public page: what it shows, and what Follow, Message,
 /// Mentor profile, the chapters, councils, companies, discussions and links do.
@@ -75,10 +89,13 @@ void main() {
     return r;
   }
 
+  /// The page for [userId], with what its opener held of the member ([preview]); [settle] waits for its reads.
   Future<void> pump(
     WidgetTester tester,
     DemoAccountRepository repo, {
     String userId = 'm-asha',
+    MemberPreview? preview,
+    bool settle = true,
     void Function(String, MemberProfile)? onMessage,
     List<String>? log,
     List<String>? shared,
@@ -92,6 +109,7 @@ void main() {
         home: MemberProfileScreen(
           key: ValueKey(userId),
           userId: userId,
+          preview: preview,
           repository: repo,
           now: now,
           onMessage: onMessage,
@@ -106,8 +124,10 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
   }
+
+  String barTitle(WidgetTester tester) => tester.widget<AccountBar>(find.byType(AccountBar)).title;
 
   Future<void> reveal(WidgetTester tester, Finder finder) async {
     await tester.scrollUntilVisible(finder, 250, scrollable: find.byType(Scrollable).first);
@@ -124,8 +144,46 @@ void main() {
       expect(find.text('Gurugram'), findsOneWidget);
       expect(find.text('41 followers · 12 following · Member since Mar 2026'), findsOneWidget);
       expect(find.text('Mentor'), findsOneWidget);
-      expect(find.text('Ready for a New Role'), findsOneWidget);
+      // The website's chip and the words My Profile uses for the same fact (X3).
+      expect(find.text('Ready for My Next Role'), findsOneWidget);
+      expect(find.text('Ready for a New Role'), findsNothing);
       expect(find.text('20 yrs experience'), findsOneWidget);
+    });
+
+    // The website's `PublicMemberProfile`: a listed mentor's photo wears the MENTOR band, anyone else who is ready for
+    // their next role and shows it wears the NEXT ROLE band My Profile draws (X3).
+    testWidgets('the photo wears the MENTOR band for a mentor, else NEXT ROLE while they look', (tester) async {
+      await pump(tester, repoWith(mentor));
+      expect(find.byKey(const Key('profile.mentorRing')), findsOneWidget, reason: 'a mentor who also looks: MENTOR');
+      expect(find.byKey(const Key('profile.nextRoleRing')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('profile.avatar')),
+          matching: find.byKey(const Key('profile.mentorRing')),
+        ),
+        findsOneWidget,
+        reason: 'on the photo',
+      );
+
+      // Each its own page: the screen is keyed by the member it shows, so a second pump of one id keeps the first read.
+      MemberProfile someone(String id, {required bool looking}) => MemberProfile(
+        id: id,
+        firstName: 'Ravi',
+        lastName: 'Rao',
+        memberSince: '2026-03-02T00:00:00.000Z',
+        follow: const FollowState(followers: 3, following: 4, viewerFollows: false),
+        signedIn: true,
+        readyForNextRole: looking,
+      );
+      await pump(tester, repoWith(someone('m-ravi', looking: true)), userId: 'm-ravi');
+      expect(find.byKey(const Key('profile.nextRoleRing')), findsOneWidget);
+      expect(find.byKey(const Key('profile.mentorRing')), findsNothing);
+      expect(find.text('Ready for My Next Role'), findsOneWidget);
+
+      await pump(tester, repoWith(someone('m-ravi-2', looking: false)), userId: 'm-ravi-2');
+      expect(find.byKey(const Key('profile.nextRoleRing')), findsNothing);
+      expect(find.byKey(const Key('profile.mentorRing')), findsNothing);
+      expect(find.text('Ready for My Next Role'), findsNothing);
     });
 
     testWidgets('each section the member chose to show', (tester) async {
@@ -360,6 +418,199 @@ void main() {
       expect(find.text('This is how other members see your profile.'), findsOneWidget);
       await tester.tap(find.byKey(const Key('member.edit')));
       expect(edits, 1);
+    });
+  });
+
+  // B4 (11 Dec 2026): View Public Profile showed a grey page titled "Member" with a spinner for a second or two.
+  group('opening (B4)', () {
+    /// What `GET /members/me` answers for the sample person on their own page (`viewer.isOwner`): the name, photo,
+    /// cover and headline My Profile draws, and what only the page holds (followers, since when, the sections).
+    final ownPage = MemberProfile(
+      id: demoProfile.id,
+      firstName: demoProfile.firstName,
+      lastName: demoProfile.lastName,
+      profileSlug: demoProfile.profileSlug,
+      avatarUrl: demoProfile.avatarUrl,
+      coverImage: demoProfile.coverImage,
+      headline: demoProfile.headline,
+      city: demoProfile.location,
+      memberSince: '2025-01-10T00:00:00.000Z',
+      about: demoProfile.summary,
+      yearsExperience: demoProfile.yearsExperience,
+      experience: demoExperience,
+      follow: const FollowState(followers: 255, following: 12, viewerFollows: false),
+      isOwner: true,
+      signedIn: true,
+    );
+
+    testWidgets(
+      'my own page opens on what My Profile holds: my name, cover, photo, headline, Edit Profile and the note',
+      (tester) async {
+        final read = Completer<void>();
+        final repo = repoWith(ownPage, posts: const [])..gate = read.future;
+        var edits = 0;
+        await pump(
+          tester,
+          repo,
+          userId: 'me',
+          preview: MemberPreview.mine(demoProfile),
+          onEdit: () => edits++,
+          settle: false,
+        );
+
+        // The first frame, before anything has been read.
+        final preview = find.byKey(const Key('member.preview'));
+        expect(barTitle(tester), 'Nikhil Majjagi');
+        expect(preview, findsOneWidget);
+        expect(find.descendant(of: preview, matching: find.text('Nikhil Majjagi')), findsOneWidget);
+        expect(find.descendant(of: preview, matching: find.text('Lead Operations Manager')), findsOneWidget);
+        expect(find.descendant(of: preview, matching: find.text('Bengaluru, Karnataka')), findsOneWidget);
+        expect(find.descendant(of: preview, matching: find.text('12 yrs experience')), findsOneWidget);
+        expect(find.byKey(const Key('member.edit')), findsOneWidget);
+        expect(find.text('This is how other members see your profile.'), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.byKey(const Key('member.outline')), findsNothing);
+        expect(find.textContaining('Member'), findsNothing);
+        await tester.tap(find.byKey(const Key('member.edit')));
+        expect(edits, 1, reason: 'Edit Profile works while the page is read');
+
+        read.complete();
+        await tester.pumpAndSettle();
+        expect(preview, findsNothing);
+        expect(barTitle(tester), 'Nikhil Majjagi');
+        expect(find.text('255 followers · 12 following · Member since Jan 2025'), findsOneWidget);
+        expect(find.text('About'), findsOneWidget);
+        expect(find.text('Experience'), findsOneWidget);
+        expect(find.byKey(const Key('member.edit')), findsOneWidget);
+        expect(find.text('This is how other members see your profile.'), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+      },
+    );
+
+    testWidgets('the page arrives where the preview stood: nothing under the head moves', (tester) async {
+      final read = Completer<void>();
+      final repo = repoWith(ownPage, posts: const [])..gate = read.future;
+      await pump(
+        tester,
+        repo,
+        userId: 'me',
+        // What My Profile holds: its Experience (a current role at TechCorp) and Education (none here).
+        preview: MemberPreview.mine(demoProfile, roles: demoExperience, education: const []),
+        onEdit: () {},
+        settle: false,
+      );
+      final preview = find.byKey(const Key('member.preview'));
+      final note = find.byKey(const Key('member.ownerNote'));
+      expect(
+        find.descendant(of: preview, matching: find.text('TechCorp')),
+        findsOneWidget,
+        reason: 'the intro line',
+      );
+      expect(find.byKey(const Key('member.followLine.pending')), findsOneWidget, reason: 'the follow line held');
+      final noteTop = tester.getTopLeft(note).dy;
+      final editTop = tester.getTopLeft(find.byKey(const Key('member.edit'))).dy;
+
+      read.complete();
+      await tester.pumpAndSettle();
+      expect(preview, findsNothing);
+      expect(find.byKey(const Key('profile.affiliation')), findsOneWidget);
+      expect(find.byKey(const Key('member.followLine')), findsOneWidget);
+      expect(tester.getTopLeft(find.byKey(const Key('member.edit'))).dy, editTop);
+      expect(tester.getTopLeft(note).dy, noteTop);
+    });
+
+    testWidgets('with nothing handed over it opens on its outline: an empty bar and one spinner, never "Member"', (
+      tester,
+    ) async {
+      final read = Completer<void>();
+      final repo = repoWith(mentor)..gate = read.future;
+      await pump(tester, repo, settle: false);
+
+      final outline = find.byKey(const Key('member.outline'));
+      expect(outline, findsOneWidget);
+      expect(
+        find.descendant(of: outline, matching: find.byType(Text)),
+        findsNothing,
+        reason: 'no words in it',
+      );
+      expect(barTitle(tester), '');
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Member'), findsNothing);
+      expect(find.byKey(const Key('member.preview')), findsNothing);
+      expect(find.byKey(const Key('member.ownerNote')), findsNothing);
+
+      read.complete();
+      await tester.pumpAndSettle();
+      expect(outline, findsNothing);
+      expect(barTitle(tester), 'Asha Verma');
+      expect(find.text('Member'), findsNothing);
+    });
+
+    testWidgets("someone else's preview is never drawn", (tester) async {
+      final read = Completer<void>();
+      final repo = repoWith(mentor)..gate = read.future;
+      await pump(tester, repo, preview: MemberPreview.mine(demoProfile), settle: false);
+
+      expect(find.byKey(const Key('member.preview')), findsNothing);
+      expect(find.byKey(const Key('member.outline')), findsOneWidget);
+      expect(find.text('Nikhil Majjagi'), findsNothing);
+      expect(barTitle(tester), '');
+      expect(find.byKey(const Key('member.ownerNote')), findsNothing);
+      expect(find.byKey(const Key('member.edit')), findsNothing);
+
+      read.complete();
+      await tester.pumpAndSettle();
+      expect(barTitle(tester), 'Asha Verma');
+      expect(find.text('Nikhil Majjagi'), findsNothing);
+    });
+
+    testWidgets('the page is drawn while its discussions are on their way; they fill in when they come', (
+      tester,
+    ) async {
+      final repo = _PostsOnHold()..members = {mentor.id: mentor};
+      await pump(tester, repo, settle: false);
+      await tester.pump();
+
+      expect(repo.calls, ['member:m-asha', 'memberPosts:m-asha']);
+      expect(barTitle(tester), 'Asha Verma');
+      expect(find.text('Director · Workplace · DLF'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await reveal(tester, find.text('Community Activity'));
+      expect(find.byKey(const Key('post.post-1')), findsNothing);
+
+      repo.posted.complete(demoPosts);
+      await tester.pumpAndSettle();
+      await reveal(tester, find.byKey(const Key('post.post-1')));
+      expect(find.byKey(const Key('post.post-1')), findsOneWidget);
+    });
+
+    testWidgets('a failed read drops the preview: the page is not available, and my name goes with it', (tester) async {
+      final read = Completer<void>();
+      final repo = DemoAccountRepository()
+        ..members = {}
+        ..gate = read.future;
+      await pump(tester, repo, userId: 'me', preview: MemberPreview.mine(demoProfile), onEdit: () {}, settle: false);
+      expect(barTitle(tester), 'Nikhil Majjagi');
+
+      read.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('This Profile Is Not Available'), findsOneWidget);
+      expect(find.text('Nikhil Majjagi'), findsNothing);
+      expect(barTitle(tester), 'Member', reason: "the website's title for a page it could not read");
+      expect(find.byKey(const Key('member.preview')), findsNothing);
+      expect(find.byKey(const Key('member.ownerNote')), findsNothing);
+      expect(find.byKey(const Key('member.edit')), findsNothing);
+
+      // Try Again reads the page on its outline: the preview does not come back.
+      final again = Completer<void>();
+      repo.gate = again.future;
+      await tester.tap(find.byKey(const Key('account.retry')));
+      await tester.pump();
+      expect(find.byKey(const Key('member.outline')), findsOneWidget);
+      expect(find.text('Nikhil Majjagi'), findsNothing);
+      again.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('This Profile Is Not Available'), findsOneWidget);
     });
   });
 }

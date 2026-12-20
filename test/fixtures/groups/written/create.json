@@ -1,0 +1,97 @@
+{
+  "_request": {
+    "method": "POST",
+    "path": "/api/v1/groups",
+    "viewer": "companyadmin@icr.test",
+    "status": 201,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §9.1"
+  },
+  "body": {
+    "id": "cmx1newgroup0001mynewgrp01",
+    "slug": "chennai-facility-leads-5d2e9a",
+    "name": "Chennai Facility Leads",
+    "description": "Facility leads across Chennai: vendors, audits and handovers.",
+    "logoUrl": "/uploads/3f0a9c2b7d1e4a5b9c8d7e6f.png",
+    "coverUrl": null,
+    "visibility": "PUBLIC",
+    "listed": true,
+    "topics": [
+      "audits"
+    ],
+    "industries": [
+      "FM_SERVICES"
+    ],
+    "location": "Chennai, Tamil Nadu",
+    "memberCount": 1,
+    "joinApproval": "ANYONE",
+    "viewerRole": "OWNER",
+    "viewerStatus": "ACTIVE",
+    "rules": null,
+    "postApproval": true,
+    "memberInvites": true,
+    "createdAt": "2026-12-03T06:00:00.000Z",
+    "owner": {
+      "id": "cmuwohh48000cmyas7c9xsqb9",
+      "profileSlug": "chetan-companyadmin",
+      "firstName": "Chetan",
+      "lastName": "CompanyAdmin",
+      "avatarUrl": null,
+      "headline": null,
+      "company": "E2E Test Vendor Co"
+    },
+    "admins": [
+      {
+        "id": "cmuwohh48000cmyas7c9xsqb9",
+        "profileSlug": "chetan-companyadmin",
+        "firstName": "Chetan",
+        "lastName": "CompanyAdmin",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "E2E Test Vendor Co",
+        "role": "OWNER",
+        "status": "ACTIVE",
+        "note": null,
+        "since": "2026-12-03T06:00:00.000Z"
+      }
+    ],
+    "viewer": {
+      "role": "OWNER",
+      "status": "ACTIVE",
+      "canReadPosts": true,
+      "canPost": true,
+      "canSeeMembers": true,
+      "canInvite": true,
+      "canManage": true,
+      "canAdminister": true,
+      "postsHeld": false,
+      "postNotices": true
+    },
+    "waiting": {
+      "requests": 0,
+      "heldPosts": 0
+    },
+    "connections": {
+      "count": 0,
+      "people": []
+    },
+    "joinRules": {
+      "approval": "ANYONE",
+      "industries": [],
+      "jobTitles": [],
+      "skills": [],
+      "needsPhoto": false,
+      "minConnections": null,
+      "maxGroups": null
+    },
+    "welcomeNote": null,
+    "activity": {
+      "earned": false,
+      "posts": 0,
+      "contributors": 0,
+      "days": 30,
+      "targetPosts": 5,
+      "targetContributors": 3
+    }
+  }
+}

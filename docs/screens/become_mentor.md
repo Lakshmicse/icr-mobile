@@ -1,6 +1,6 @@
 # Become a mentor (and "My mentor profile")
 
-Code: `lib/features/become_mentor/`. Tests: `test/become_mentor_rules_test.dart` (the ported shared rules, one pinned sentence per rule, and the API's shapes), `test/become_mentor_test.dart` (a widget test per control, over `test/become_mentor_fakes.dart`, a stateful fake in the real shapes), `test/live/become_mentor_live_test.dart` (the local API, as Kiran). Doc written 26 Oct 2026. No design PNG exists for these screens: they are built in the visual language of the mentoring screens (`lib/features/mentorship_my/widgets/kit.dart`), flows first.
+Code: `lib/features/become_mentor/` (the pitch page in `pitch/`). Since 11 Dec 2026 the page is the website's 7 Dec redesign and the pitch page is new: see "11 Dec 2026" at the end, which wins over the older sections where they differ. Tests: `test/become_mentor_redesign_*_test.dart` and `test/become_mentor_pitch_test.dart` (11 Dec), `test/become_mentor_rules_test.dart` (the ported shared rules, one pinned sentence per rule, and the API's shapes), `test/become_mentor_test.dart` (a widget test per control, over `test/become_mentor_fakes.dart`, a stateful fake in the real shapes), `test/live/become_mentor_live_test.dart` (the local API, as Kiran). Doc written 26 Oct 2026. No design PNG exists for these screens: they are built in the visual language of the mentoring screens (`lib/features/mentorship_my/widgets/kit.dart`), flows first.
 
 ## The screen
 
@@ -29,6 +29,10 @@ Two halves, as the website says out loud. The **person's** half (photo, current 
 ## Wiring (for the lead)
 
 ```dart
+// 11 Dec 2026: the pitch page, the website's /become-a-mentor ("Why mentor on ICR"); its "Become a Mentor" opens the form
+openBecomeMentorPitch(context, links: ..., onBack: ...);
+BecomeMentorPitchScreen({repository, links, onBack, onBecomeMentor});   // repository and onBecomeMentor are test seams
+
 // Pushed from "Apply as Mentor" / the profile drawer / the Mentorship tab's Become a mentor band
 openBecomeMentor(context, onOpenMentor: ..., onBell: ..., onOpenWebsite: ..., onOpenConversation: ...);
 
@@ -59,6 +63,10 @@ BecomeMentorScreen({
 | `GET /profile/experience`, `PUT /profile/experience {rows}` | Career history; the whole list is saved |
 | `GET /credentials/me` | The credentials a card may show (never a rejected one, never one with no short code) |
 | `GET /job-titles` | ICR's job titles, offered as suggestions for a role (any text is accepted) |
+| `GET /profile/education`, `/profile/career-breaks`, `/profile/links` and the profile's writes (`PATCH /users/me`, `PATCH /users/me/resume`, `PUT /profile/experience`, `PUT /profile/education`, `PUT /profile/career-breaks`, `PATCH /profile/links`, the phone OTP pair, `POST /uploads`) | 11 Dec 2026: Profile Information, read and written by the profile's own `MyProfileController` and sheets through `ApiAccountRepository` (no repository code added here) |
+| `GET /mentorship/public-stats` | 11 Dec 2026, the pitch page: the live figures (shown only while `listedMentors > 0`) |
+| `GET /mentorship/mentors?limit=6&sortBy=rating&sortDir=desc` | The pitch page's Mentors on ICR (`data[]`: `id`, `user{firstName, lastName, avatarUrl}`, `headline`, `competencies`, `certifications`, `city`, `rating`, `ratingCount`) |
+| `GET /mentorship/testimonials` | The pitch page's What ICR Mentors Say |
 
 Every shape was checked against a real call as Kiran (and Anand for a listed profile) before the models were written; the fixtures in `test/become_mentor_fakes.dart` are those shapes.
 
@@ -225,3 +233,153 @@ The client asked for the on-screen text to be refined "crisp, for global standar
 | {…} of {…} chosen: the most you can pick. | {…} of {…} selected. This is the maximum. |
 | {…} chosen, up to {…}. | {…} selected, up to {…}. |
 | Buttons, headings, tabs, chips, field labels and status names to Title Case: 85 strings | e.g. "Your profile" → "Your Profile"; "Code of conduct" → "Code of Conduct"; "Mentor training" → "Mentor Training" |
+
+## 7 Dec 2026: the listing wording finished
+
+After icr-mobile PR #15 ("List My Profile", no ICR review), the hints and labels it left still said "submit" or
+"Your". Now as the website's application card (`mentee.json`, 1 Dec 2026) and the mentoring design's screen 15
+(`docs/mentoring/MENTORING_SIDES.md` §5.3):
+
+| Old | New |
+| --- | --- |
+| Check and Submit | Check and List |
+| Your Application (the card, and the renewal callout's "in Your Application") | My Application |
+| Your Profile (the first step) | My Profile |
+| Required to Submit | Required to List My Profile |
+| Missing from Your Card | Missing from My Card |
+| Complete the items above to submit. | Complete the items above to list your profile. |
+| Select the declaration to submit. | Select the declaration to list your profile. |
+| Your Listing | My Listing (design 15) |
+| Mentees can find you and ask. (on a profile not listed yet) | Mentees can find you and ask once your profile is listed. (design 15; a listed one keeps the old line) |
+| Your profile goes live as soon as you submit. Your acceptance is recorded with it. | Your profile goes live as soon as you list it. Your acceptance is recorded with it. (design 15 and SCR §15, beside "List My Profile"; integration, 8 Dec) |
+| Your ICR Profile (the first group heading) | My ICR Profile (the owner's "My"; integration, 8 Dec) |
+| "Not Checked Yet" on a document, amber | "Not Checked Yet", grey (design 15: a plain state, since no ICR review is promised; integration, 8 Dec) |
+
+Kept: the fields' own "Required to submit." lines (the website keeps them). Tests: `test/become_mentor_test.dart`;
+golden `become_mentor_list.png` (the end of the page with a complete draft and the declaration selected,
+`test/golden/find_mentors_search_golden_test.dart`).
+
+## 9 Dec 2026: My Listing sits as design 15
+
+The Accepting New Requests switch starts 2 dp under "My Listing" (`SectionCard(gap: 2)`; every other card keeps 8) and is a dense row (`dense: true`, 64 dp, its words in the middle), so the two lines start about 35 dp apart, as design 15 draws them. They were 44 dp apart on the device and in `become_mentor_list.png`. Test: `test/become_mentor_test.dart` ("the switch sits close under the title, in a dense row"). Golden regenerated (9 Dec): `become_mentor_list.png` (about 34 dp from title to switch; the card is 14 dp shorter, so the page above it, shown scrolled to its end, sits 14 dp lower).
+
+## 9 Dec 2026: after the review and the device re-check
+
+* The sheet that Role and Experience opens (also the Mentor Dashboard's "State your years of experience") is headed **My Role and Experience**. It read "Your Role and Experience"; the member's own things on the mentoring screens say "My", as My ICR Profile, My Listing and My Application on the page behind it do. Test: `test/become_mentor_test.dart` ("review D5…").
+* Left for the owner: when the switch's sentence under My Listing takes two lines ("Your profile is hidden. Existing mentorships are unaffected." always does on a phone; the draft's sentence does at 390 dp and below), the row centres its words, so they start about 28 dp under the title, against about 34 dp for one line. Design 15's own tile (64 dp, its words in the middle) gives about the same 28 dp, so the app follows the design's construction; a fixed inset would hold 35 dp in both states if the owner prefers it.
+* No golden moved.
+
+## 9 Dec 2026: "My" on the rest of the page (owner)
+
+| Was | Now |
+| --- | --- |
+| Unable to Load Your Mentor Profile | Unable to Load My Mentor Profile |
+| Your Commitment as an ICR Mentor (the code of conduct sheet's subtitle; the website's dialog says "Your") | My Commitment as an ICR Mentor |
+| Withdraw Your Mentor Profile? (the withdraw dialog) | Withdraw My Mentor Profile? |
+
+The member's own things say "My" on every mentoring screen (the owner's answer to the review's C5), as My ICR Profile, My Listing, My Application and My Role and Experience already did; this replaces the 13 Nov note that kept the code of conduct's "Your Commitment as an ICR Mentor". Sentences keep their "Your" ("Your profile is live. …"; the renewal callout's first line, kept here as "Your listing is due for renewal", is read as the heading it is since the afternoon: the last section). Tests: `become_mentor_test.dart`. No golden moves: `become_mentor_list.png` draws none of these.
+
+## 9 Dec 2026: My Listing's switch row on fixed insets (owner)
+
+The owner chose the fixed inset left open above: the Accepting New Requests row is no longer a list tile, which centres its words, but the same parts on fixed insets (`MergeSemantics` around an `InkWell` keyed `visibility`, the words 15 dp into the row and 14 dp above its foot, the `Switch.adaptive` beside them in `ExcludeFocus`, one tap target as `SwitchListTile` builds it). Its words now start 35 dp under the title's whether the sentence under them takes one line or two (they were about 34 and 28 dp); with one line the row is design 15's 64 dp, and a second line grows it downward. The row still starts 2 dp under the title (`SectionCard(gap: 2)`). Test: `test/become_mentor_test.dart` ("the switch row's words start 35 dp under the title, whether its sentence takes one line or two (design 15)"), in place of "the switch sits close under the title, in a dense row". Golden regenerated (9 Dec, by the integrator): `become_mentor_list.png`. At its 411 dp the draft's sentence takes one line, so the card keeps its height: "Accepting New Requests" sits 1 dp lower (35 dp under the title's top, from 34) and the sentence 2 dp nearer it, as design 15 draws them. The two-line case is held by the widget test.
+
+## 9 Dec 2026, afternoon: after the review and the device check
+
+* **The renewal callout's first line is a heading: "My Listing Is Due for Renewal".** It is the website's alert title (`yourListingIsDueFor`, "Your listing is due for renewal"), drawn on the website as the alert's heading, so under the app's words rule it is Title Case and says "My" for the member's own listing. The sentence under it is unchanged. Test: `test/become_mentor_test.dart` (the renewal callout), which failed first on the old line.
+* **The Accepting New Requests row is the kit's `SwitchRow`** (`lib/features/mentorship_my/widgets/kit.dart`), the same parts on the same insets as the section above, now shared with the Mentor Dashboard's "Let Members Find Me" (`mentor_desk.md`), so the one control sits alike on both screens. Its key (`visibility`), words and behaviour are unchanged, and `become_mentor_list.png` did not move.
+
+## 11 Dec 2026: the website's 7 Dec redesign, and the pitch page (MENT-1, MENT-2, MENT-3)
+
+The reference is the website on origin/main c6714477. Its 10 Dec change (f86591ce) took "How It Works" and "Check & list" out of the page's head, so neither is built here. Nobody at ICR reviews a profile since 30 Nov 2026: Submit lists it, PENDING only means ICR is holding it, and no sentence on the page promises a review ("taking a look", "ICR is checking").
+
+### The page, top to bottom (the website's order; its right rail falls under everything on a phone)
+
+| # | Part | Keys |
+| --- | --- | --- |
+| 1 | The head: where the profile stands as a dot and a word (Draft, Being Checked, Listed, Paused, Turned Down; a tap says what it means), "View Public Profile" once listed, ICR's note once turned down. The old banner is gone. | `status-line`, `view-public`, `review-note` |
+| 2 | "My Listing Is Due for Renewal", when due (words unchanged) | `renewal` |
+| 3 | The profile's own head (`MentorPersonHero` around the profile's `ProfileHeader`): cover, photo, name, headline, place, years in the profession, Contact Information. No "Joined" (owner question Q3). | `mentor-hero`, the profile's `profile.*` keys |
+| 4 | **Profile Information**, with "Open My Profile" (`/profile`): Experience (with Career Break), Education, Languages, Contact and Links | `group-profile`, `open-my-profile` |
+| 5 | **Mentoring Preferences**: Mentoring Approach (four lines, then "View More"), Areas of Expertise, Featured Certifications, Preferred Mentee Groups, Mentoring Availability, Weekly Hours (the app's), Mentor Training (only when ICR asks for some, with "N of M Complete") | `group-mentoring`, `card-<section>`, `bio-more`, `training-bar` |
+| 6 | Supporting Documents and My Listing, the app's own (My Listing lost "View Public Profile" to the head) | `card-documents`, `card-listing`, `visibility` |
+| 7 | **My Application**: its standing on the title line ("Not Started" with no profile), the steps bar with "2 of 3" (a screen reader says "2 of 3 steps completed"), "Still Needed to List My Profile" or "Still Missing from My Card", the code of conduct ("Accepted · 2026.2" once agreed), Submit | `application`, `application-status`, `steps-bar`, `steps-done`, `conduct-accepted`, `submit` |
+| 8 | "Worried about something in a mentoring relationship? You can raise it with ICR from any pairing, and the other person is never told." The link opens `/mentorship/my`. | `raise-line`, `raise-concern` |
+
+An empty section shows only its "+ Add" on its title line; a filled list section shows + and a pencil, a filled single section only the pencil. The three app-only hints under Submit are gone (owner question Q2); the only hint left is the website's, for a turned-down profile that is ready again. After a submit that does not list the profile at once: "Thank you. Your profile is not listed yet. We will let you know as soon as it is."
+
+### Profile Information is the profile's own
+
+The half is read by the profile's `MyProfileController` and edited in the profile's own sheets, so a change here is a change on `/profile` and the other way round. After each save the page reads the person again for the checklist (`BecomeMentorController.reloadPerson`).
+
+| Control | Sheet | Saved message |
+| --- | --- | --- |
+| Cover, photo | `showCoverSheet`, `showPhotoSheet` | |
+| Edit Intro (also the checklist's role and years line, `FixTarget.intro`) | `showIntroSheet` | "Intro saved." |
+| Experience add and edit (`FixTarget.experience`), Career Break | `showExperienceSheet`, `showCareerBreakSheet` | "Experience saved.", "Career break saved." |
+| A gap in the career history: My Profile's own row (`CareerGapRow`, `account/profile/career_gap_row.dart`, since 18 Dec, Round 1 review X7): "A gap of …", the dates with an em dash, Add a Career Break, Add a Role, and for a gap running up to today Ready for My Next Role (only while acting as a person, as on My Profile) | `showCareerBreakSheet`, `showExperienceSheet`, `showJobPreferencesSheet` | "Career break saved.", "Experience saved.", "Job preferences saved." |
+| Education | `showEducationSheet` | "Education saved." |
+| Languages (`FixTarget.languages`) | `showLanguagesSheet` | "Languages saved." |
+| Contact Information, Contact and Links | `showContactInfoSheet`, `showContactSheet`, `showPhoneSheet` | "Contact information saved." |
+
+A section whose read failed says "Unable to Load Your …" on its own and the rest of the page stays up.
+
+### Words that changed (the website's, Title Case on headings and labels, "My" for the member's own, no dash as punctuation: owner question Q1)
+
+| Was | Now |
+| --- | --- |
+| How You Mentor (section, sheet, label) | Mentoring Approach |
+| Expertise, Certifications on Your Card, Who You Mentor, Availability | Areas of Expertise, Featured Certifications, Preferred Mentee Groups, Mentoring Availability |
+| Conversation Topics, "Enter a topic" | Happy to Talk About, "Type a topic" |
+| Meeting Modes, Preferred Meeting Frequency, Availability Note | How You'll Meet, Preferred Cadence, When You're Free |
+| "Chat / Async" | "Chat" |
+| Early Career: "…under two years of experience" | "…under two years in" |
+| Step "ICR Is Taking a Look" | "Not Listed Yet" |
+| "Describe how you mentor in at least 100 characters (6 so far)." | "Describe your mentoring approach (minimum 100 characters, 6 so far)." |
+| "Add at least one area of expertise. This is how mentees find you." | "Add your areas of expertise to help mentees discover you." |
+| "Choose who you want to mentor." | "Select the types of mentees you’d like to mentor." |
+| "Add at least one language you mentor in." | "Add the languages you mentor in." |
+| "Add at least one role to your career history." | "Add at least one role to your professional experience." |
+| Edit Role and Years, Edit How You Mentor, Edit Expertise, Edit Who You Mentor, Edit Availability, Edit Certifications | Edit Intro, Edit Mentoring Approach, Edit Areas of Expertise, Edit Mentee Groups, Edit Mentoring Availability, Edit Featured Certifications |
+
+On the page the facts read "Main Areas", "Happy to Talk About", "Who You Want to Mentor", "Meeting Format" ("Video Call" when none is chosen), "Session Frequency" and "Preferred Days & Times", as the website's cards do. The sheets' helpers and hints follow the website too (`become_mentor_forms.dart`); `test/become_mentor_redesign_words_test.dart` pins each one, and that none of the dropped sentences is left on the page.
+
+### The pitch page: "Become a Mentor" (`pitch/`)
+
+The website's `/become-a-mentor` (`BecomeMentorLanding`), which the app did not have. One white page under a "Become a Mentor" bar (owner question Q5), its sections split by hairlines, in the website's order:
+
+| Section | Shown | Keys |
+| --- | --- | --- |
+| ICR Mentoring: the headline, the sentence, "Become a Mentor" (the form) and "Browse Mentors" (the directory), "Free for ICR members…" | always | `pitch-hero`, `pitch-cta`, `pitch-browse` |
+| Why This Matters Now: 40%, 68%, 17 weeks, each with "Source: …" | always | `pitch-facts`, `fact-<id>` |
+| The live figures, two by two: Mentors Listed, Cities, Areas of Expertise Covered, Mentorships Completed (digits grouped) | only while someone is listed | `pitch-stats`, `stat-<id>` |
+| Mentors on ICR: the six best-rated, each with photo, name, "★ 4.8 (12)" or the city, the headline, two certifications (green) and two areas as chips; a tap opens the mentor; "View All" opens the directory | only when some are listed | `pitch-mentors`, `pitch-mentor-<id>`, `pitch-view-all` |
+| Why Mentor with ICR: Earn CPD Credit, Sharpen My Own Thinking, Build My Standing, Keep the Profession Going | always | `pitch-reasons`, `reason-<id>` |
+| How It Works: Build My Profile, You Get Listed, A Mentee Reaches Out, then "Become a Mentor" | always | `pitch-steps`, `step-<id>`, `pitch-cta-2` |
+| What ICR Mentors Say | only when there are quotes | `pitch-quotes`, `quote-<id>` |
+| Questions: the sentence, "Contact ICR" (`/contact?topic=MENTORING`), the eight answers opening in place (cost, time, criteria, who, matching, privacy, stopping, certification) | always | `pitch-questions`, `pitch-contact`, `faq-<id>` |
+| Ready When You Are, then "Become a Mentor" | always | `pitch-closing`, `pitch-cta-3` |
+
+All its words are in `pitch/pitch_content.dart`, keyed by the website's ids. Three answers had a " — " on the website: cost and privacy become a new sentence and a comma, and who becomes a colon. The three reads (`MentorPitchRepository`: `stats`, `topMentors`, `testimonials`) run side by side; a read that fails or comes back empty only leaves its section out, so the page never ends in an error. Pulling down reads them again. The app is for members only, so "Become a Mentor" always opens the form, never the sign-up.
+
+### Tests (11 Dec)
+
+* `test/become_mentor_redesign_head_test.dart`, `…_application_test.dart`, `…_words_test.dart` (41 together), `test/become_mentor_redesign_person_test.dart` (22), `test/become_mentor_pitch_test.dart` (22): all new, all failed before the work.
+* `test/become_mentor_test.dart` (74) and `test/become_mentor_rules_test.dart` (38) moved to the new words and layout; the person sheets' old tests went, since the profile's sheets are tested by the profile.
+* `test/live/become_mentor_live_test.dart`: two pinned sentences updated (lines 185 and 190), not run (it needs the local API).
+* Not moved here, for others: `test/golden/find_mentors_search_golden_test.dart:127` still looks for "2 of 3 steps completed" (now spoken, the text reads "2 of 3") and `goldens/become_mentor_list.png` needs drawing again; `test/live/role_staff_mentor_live_test.dart` still looks for the old `banner-<STATUS>` keys and the "taking a look" sentence.
+
+### Wiring (done by the lead, 11 Dec 2026)
+
+* `/become-a-mentor` opens `openBecomeMentorPitch`; `/mentorship/become-a-mentor` (with `?fix=`) stays the form (`app_screens.dart`, `app.dart`'s `_openMentorshipPath`, the workspace page).
+* My Mentoring's "What Is Involved" opens the pitch page in the app instead of the website in a web view, reading through the page's own API; the pitch's Become a Mentor opens the form as Create My Mentor Profile does.
+* The drawer's "Become a Mentor" went to the pitch page (owner question Q4). Since 18 Dec (Round 1 review X2) it opens the form, as every in-app Become a Mentor does on the website (`useBecomeMentorHref`); the pitch page stays for links from outside the app. "My Mentor Profile" stays the form.
+* Contact reads `?topic=MENTORING` as the Mentorship topic (`ContactTopic.fromLink`, the website's `LEGACY_CONTACT_TOPICS`).
+* The three headings the website words "Sharpen your own thinking", "Build your standing" and "Build your profile" read "Sharpen My Own Thinking", "Build My Standing" and "Build My Profile" (the owner's "My" for "Your" rule, held by `mentoring_sides_look_test`).
+
+### After the review (12 Dec 2026, P01-R1 to R4)
+
+* **A screen reader can press every pill.** `MentorPill` is its own semantics node, and when it carries a spoken name ("Add Education") the node carries the tap itself, since replacing the drawn words also dropped the InkWell's tap. Every empty section's "+ Add", Career Break and Supporting Documents' Add were unpressable with TalkBack before.
+* **Back from the website's pages, the page reads itself again.** "Open My Profile", the credentials page (the certifications' "+ Add" with nothing to pick, and the picker's "Manage My Credentials") and a mentor training module all wait for the page they open to close, then read the page again (`_openAndReread`). The open picker follows those reads, so a credential just recorded can be ticked at once.
+* **Meeting Format** reads "Video Call" only before a profile exists (what its first save starts from). A profile saved with no format reads "Not set", as the website's `MentorAvailabilitySection` does, and its sheet opens with nothing chosen.
+* **A section still loading or failed.** As on the website, Experience's "Career Break" shows only once the career breaks are read (and there is room for one); filled, its icon is disabled while they load and gone when the read failed. A sheet that waits for a read says so in a whole sentence ("Your links are still loading. Try again in a moment."); when the read failed it says "… did not load. Try again in a moment." and reads it again.
+* Tests: `test/become_mentor_redesign_review_test.dart` (14, all failed before the fixes but the two that guard what stayed); `test/become_mentor_test.dart`'s "Manage my credentials" test now waits for the read on return.

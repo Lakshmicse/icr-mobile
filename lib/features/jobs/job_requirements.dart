@@ -318,3 +318,220 @@ bool _textMatches(String requirement, List<String> texts) {
   }
   return false;
 }
+
+// --- the job page's education chips ----------------------------------------------------------------------------
+
+/// The specialisations each degree takes, as the website's taxonomy names them (`education.ts`), in its order.
+const _engineeringStreams = <String, String>{
+  'COMPUTERS': 'Computers',
+  'CIVIL': 'Civil',
+  'MECHANICAL': 'Mechanical',
+  'ELECTRICAL': 'Electrical',
+  'ELECTRONICS': 'Electronics / Telecommunication',
+  'CHEMICAL': 'Chemical',
+  'AUTOMOBILE': 'Automobile',
+  'PRODUCTION': 'Production / Industrial',
+  'INSTRUMENTATION': 'Instrumentation',
+  'ENVIRONMENTAL': 'Environmental',
+  'MINING': 'Mining',
+  'METALLURGY': 'Metallurgy',
+  'BIOMEDICAL': 'Biomedical',
+  'TEXTILE': 'Textile',
+  'AGRICULTURE': 'Agriculture',
+  'BIOTECH': 'Bio-Chemistry / Bio-Technology',
+  'CERAMICS': 'Ceramics',
+  'ENERGY': 'Energy',
+  'MARINE': 'Marine',
+  'MINERAL': 'Mineral',
+  'NUCLEAR': 'Nuclear',
+  'PAINT_OIL': 'Paint / Oil',
+  'PETROLEUM': 'Petroleum',
+  'PLASTICS': 'Plastics',
+  'AVIATION': 'Aviation',
+  'OTHER': 'Other Specialization',
+};
+
+const _scienceStreams = <String, String>{
+  'AGRICULTURE': 'Agriculture',
+  'ANTHROPOLOGY': 'Anthropology',
+  'BIOCHEMISTRY': 'Bio-Chemistry',
+  'BIOLOGY': 'Biology',
+  'BOTANY': 'Botany',
+  'CHEMISTRY': 'Chemistry',
+  'COMPUTERS': 'Computers',
+  'DAIRY': 'Dairy Technology',
+  'ELECTRONICS': 'Electronics',
+  'ENVIRONMENTAL': 'Environmental Science',
+  'FOOD': 'Food Technology',
+  'GEOLOGY': 'Geology',
+  'HOME_SCIENCE': 'Home Science',
+  'HOSPITALITY': 'Hospitality / Hotel Management',
+  'MATHS': 'Maths',
+  'MICROBIOLOGY': 'Microbiology',
+  'NURSING': 'Nursing',
+  'PHYSICS': 'Physics',
+  'STATISTICS': 'Statistics',
+  'ZOOLOGY': 'Zoology',
+  'OTHER': 'Other Specialization',
+};
+
+const _artsStreams = <String, String>{
+  'HUMANITIES': 'Arts & Humanities',
+  'COMMUNICATION': 'Communication',
+  'ECONOMICS': 'Economics',
+  'ENGLISH': 'English',
+  'FINE_ARTS': 'Fine Arts',
+  'FRENCH': 'French',
+  'GERMAN': 'German',
+  'HINDI': 'Hindi',
+  'HISTORY': 'History',
+  'JOURNALISM': 'Journalism',
+  'MATHS': 'Maths',
+  'POLITICAL_SCIENCE': 'Political Science',
+  'PSYCHOLOGY': 'Psychology',
+  'SOCIOLOGY': 'Sociology',
+  'STATISTICS': 'Statistics',
+  'VOCATIONAL': 'Vocational Course',
+  'OTHER': 'Other Specialization',
+};
+
+const _diplomaStreams = <String, String>{
+  'ARCHITECTURE': 'Architecture',
+  'AUTOMOBILE': 'Automobile',
+  'CHEMICAL': 'Chemical',
+  'CIVIL': 'Civil',
+  'COMPUTERS': 'Computers',
+  'ELECTRICAL': 'Electrical',
+  'ELECTRONICS': 'Electronics / Telecommunication',
+  'ENGINEERING': 'Engineering',
+  'FASHION': 'Fashion Designing / Other Designing',
+  'HOTEL_MGMT': 'Hotel Management',
+  'MANAGEMENT': 'Management',
+  'MECHANICAL': 'Mechanical',
+  'PHARMACY': 'Pharmacy',
+  'VOCATIONAL': 'Vocational Course',
+  'OTHER': 'Other Specialization',
+};
+
+const _mbaStreams = <String, String>{
+  'FINANCE': 'Finance',
+  'HR': 'HR / Industrial Relations',
+  'MARKETING': 'Marketing',
+  'OPERATIONS': 'Operations',
+  'IT_SYSTEMS': 'IT / Systems',
+  'INTERNATIONAL_BUSINESS': 'International Business',
+  'ADVERTISING': 'Advertising / Mass Communication',
+  'HEALTHCARE': 'Healthcare / Hospital Management',
+  'PROJECT_MGMT': 'Project Management',
+  'SUPPLY_CHAIN': 'Supply Chain / Logistics',
+  'REAL_ESTATE': 'Real Estate',
+  'HOSPITALITY': 'Hospitality Management',
+  'OTHER': 'Other Management',
+};
+
+const _phdStreams = <String, String>{
+  'ENGINEERING': 'Engineering',
+  'COMPUTERS': 'Computers',
+  'SCIENCE': 'Science',
+  'MANAGEMENT': 'Management',
+  'COMMERCE': 'Commerce',
+  'HUMANITIES': 'Arts & Humanities',
+  'ECONOMICS': 'Economics',
+  'LAW': 'Law',
+  'MEDICINE': 'Medicine',
+  'PHARMACY': 'Pharmacy',
+  'EDUCATION': 'Education',
+  'ARCHITECTURE': 'Architecture / Planning',
+  'ENVIRONMENTAL': 'Environmental Science',
+  'BIOTECH': 'Biotechnology',
+  'MATHS': 'Maths / Statistics',
+  'PSYCHOLOGY': 'Psychology',
+  'OTHER': 'Other Specialization',
+};
+
+const _streamsOf = <String, Map<String, String>>{
+  'UG_BTECH': _engineeringStreams,
+  'PG_MTECH': _engineeringStreams,
+  'UG_DIPLOMA': _diplomaStreams,
+  'UG_BSC': _scienceStreams,
+  'PG_MSC': _scienceStreams,
+  'UG_BA': _artsStreams,
+  'PG_MA': _artsStreams,
+  'PG_MBA': _mbaStreams,
+  'DOC_PHD': _phdStreams,
+};
+
+/// "Any degree at this level", and no degree at all, as the website's chips say them.
+const _wholeLevelLabels = <String, String>{
+  'UG_ANY': 'Any Graduate',
+  'PG_ANY': 'Any Postgraduate',
+  'DOC_ANY': 'Any Doctorate',
+};
+
+const _notRequired = 'NOT_REQUIRED';
+
+/// Every degree group in the taxonomy's order: each level's "any" first, then its degrees.
+final List<String> _familyOrder = [
+  for (final level in const ['UG', 'PG', 'DOC']) ...[
+    '${level}_ANY',
+    for (final family in _degreeLabels.keys)
+      if (family.startsWith('${level}_')) family,
+  ],
+];
+
+/// The job page's education chips (`educationSummary` + `educationChipLabel`): one per degree, its specialisations
+/// after a "·" ("B.Tech / B.E. · Civil, Mechanical"), in the taxonomy's order. A level's "any" key drops the degrees
+/// under it, a degree drops its own specialisations, "not required" drops everything, and an unknown key is left out.
+List<String> educationChips(List<String> keys) {
+  if (keys.contains(_notRequired)) return const ['Graduation Not Required'];
+  final parsed = [for (final k in keys) ?_EducationKey.parse(k)];
+  // The degrees named whole (any specialisation) and the levels named as "any".
+  final whole = {
+    for (final k in parsed)
+      if (k.isAny || k.stream == null) k.family,
+  };
+  final streams = <String, Set<String>>{};
+  for (final k in parsed) {
+    if (k.isAny || k.stream == null) continue;
+    if (whole.contains('${k.level}_ANY') || whole.contains(k.family)) continue;
+    if (_streamsOf[k.family]?.containsKey(k.stream) != true) continue;
+    (streams[k.family] ??= {}).add(k.stream!);
+  }
+  final chips = <String>[];
+  for (final family in _familyOrder) {
+    final level = family.split('_').first;
+    final anyAtLevel = whole.contains('${level}_ANY');
+    if (family.endsWith('_ANY')) {
+      if (anyAtLevel) chips.add(_wholeLevelLabels[family]!);
+      continue;
+    }
+    if (anyAtLevel) continue;
+    final label = _degreeLabels[family]!;
+    if (whole.contains(family)) {
+      chips.add(label);
+    } else if (streams[family] != null) {
+      final names = [
+        for (final e in _streamsOf[family]!.entries)
+          if (streams[family]!.contains(e.key)) e.value,
+      ];
+      chips.add('$label · ${names.join(', ')}');
+    }
+  }
+  return chips;
+}
+
+/// The old single education bar (`Job.educationLevel`) as the taxonomy's keys (`educationLevelToKeys`), for a job
+/// the new composer never saved.
+List<String> educationLevelKeys(String? level) => switch (level) {
+  'SECONDARY' || 'HIGHER_SECONDARY' || 'ITI_CERTIFICATE' => const [_notRequired],
+  'DIPLOMA' => const ['UG_DIPLOMA'],
+  'BACHELORS' => const ['UG_ANY'],
+  'MASTERS' || 'PROFESSIONAL' => const ['PG_ANY'],
+  'DOCTORATE' => const ['DOC_ANY'],
+  _ => const [],
+};
+
+/// The education chips a job shows: its degrees, else what its old education bar means.
+List<String> jobEducationChips(Job job) => educationChips(
+  job.educationQualifications.isNotEmpty ? job.educationQualifications : educationLevelKeys(job.educationLevel),
+);

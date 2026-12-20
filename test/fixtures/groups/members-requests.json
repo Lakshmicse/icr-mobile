@@ -1,0 +1,35 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/members?status=REQUESTED&limit=20",
+    "viewer": "branchadmin@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:17:54.541Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmuwohhv7000mmyasu7m55q7p",
+        "profileSlug": "hema-hiringmanager",
+        "firstName": "Hema",
+        "lastName": "HiringManager",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "E2E Test Vendor Co",
+        "role": "MEMBER",
+        "status": "REQUESTED",
+        "note": "I look after two campuses in Whitefield.",
+        "since": "2026-11-22T06:49:47.794Z"
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 20,
+      "total": 1,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

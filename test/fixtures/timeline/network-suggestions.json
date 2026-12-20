@@ -1,0 +1,92 @@
+[
+  {
+    "id": "cmuwohh48000cmyas7c9xsqb9",
+    "profileSlug": "chetan-companyadmin",
+    "firstName": "Chetan",
+    "lastName": "CompanyAdmin",
+    "avatarUrl": null,
+    "headline": null,
+    "company": "E2E Test Vendor Co",
+    "coverImage": null,
+    "nextRole": false,
+    "score": 30,
+    "reason": {
+      "signal": "COMPANY",
+      "name": "E2E Test Vendor Co"
+    },
+    "mutualCount": 0,
+    "mutuals": []
+  },
+  {
+    "id": "cmuwohiby000rmyaswygfl99c",
+    "profileSlug": "farah-founder",
+    "firstName": "Farah",
+    "lastName": "Founder",
+    "avatarUrl": null,
+    "headline": null,
+    "company": "E2E Test Vendor Co",
+    "coverImage": null,
+    "nextRole": false,
+    "score": 30,
+    "reason": {
+      "signal": "COMPANY",
+      "name": "E2E Test Vendor Co"
+    },
+    "mutualCount": 0,
+    "mutuals": []
+  },
+  {
+    "id": "cmuy2p1e9005ymy1k7tlg9ytp",
+    "profileSlug": null,
+    "firstName": "Nisha",
+    "lastName": "Rao",
+    "avatarUrl": null,
+    "headline": null,
+    "company": null,
+    "coverImage": null,
+    "nextRole": false,
+    "score": 30,
+    "reason": {
+      "signal": "COMPANY",
+      "name": "E2E Test Vendor Co"
+    },
+    "mutualCount": 0,
+    "mutuals": []
+  },
+  {
+    "id": "cmuy2r2240087my1ki4puub3m",
+    "profileSlug": null,
+    "firstName": "Lina",
+    "lastName": "Linker51633",
+    "avatarUrl": null,
+    "headline": null,
+    "company": null,
+    "coverImage": null,
+    "nextRole": false,
+    "score": 30,
+    "reason": {
+      "signal": "COMPANY",
+      "name": "E2E Test Vendor Co"
+    },
+    "mutualCount": 0,
+    "mutuals": []
+  },
+  {
+    "id": "cmuy2rt4s00aymy1k9kslkzdh",
+    "profileSlug": null,
+    "firstName": "Sia",
+    "lastName": "Picker",
+    "avatarUrl": null,
+    "headline": "Facility Executive",
+    "company": null,
+    "coverImage": null,
+    "nextRole": false,
+    "score": 20,
+    "reason": {
+      "signal": "COMPANY",
+      "name": "E2E Test Vendor Co"
+    },
+    "mutualCount": 0,
+    "mutuals": []
+  }
+]

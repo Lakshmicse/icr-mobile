@@ -470,7 +470,7 @@ String interviewStatusWord(String s) => switch (s) {
   'RESCHEDULED' => 'Rescheduled',
   'COMPLETED' => 'Completed',
   'CANCELLED' => 'Cancelled',
-  'NO_SHOW' => 'No-Show',
+  'NO_SHOW' => 'No Show',
   _ => s,
 };
 

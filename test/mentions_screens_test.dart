@@ -3,9 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/core/util/links.dart';
-import 'package:icr_mobile/features/feed/feed_controller.dart';
-import 'package:icr_mobile/features/feed/feed_models.dart';
-import 'package:icr_mobile/features/feed/home_screen.dart';
 import 'package:icr_mobile/features/forum/forum_callbacks.dart';
 import 'package:icr_mobile/features/forum/new_thread_screen.dart';
 import 'package:icr_mobile/features/forum/thread_controller.dart';
@@ -15,7 +12,6 @@ import 'package:provider/provider.dart';
 import 'helpers/feed_fixtures.dart';
 import 'helpers/fonts.dart';
 import 'helpers/forum_fakes.dart';
-import 'helpers/offline_feed.dart';
 
 /// The "@" picker and the tagged names, on the three screens that write words (a discussion's reply bar, the Home
 /// feed's reply box, the composer) and the two that show them (the discussion's page, the Home cards), over the real
@@ -236,177 +232,6 @@ void main() {
       await tester.tapOnText(find.textRange.ofSubstring('@Rahul Sharma'));
       expect(opened, [Uri.parse('https://icr.org.in/members/u-rahul')]);
       expect(launched, isEmpty);
-    });
-  });
-
-  group('the Home feed', () {
-    late FeedWorld world;
-    late FakeForum api;
-    late FeedController feed;
-    final members = <String>[];
-    final tags = <String>[];
-
-    Future<void> pumpHome(WidgetTester tester, {FeedWorld? custom, Map<String, Handler> extra = const {}}) async {
-      tester.view.physicalSize = const Size(780, 7600);
-      tester.view.devicePixelRatio = 2;
-      addTearDown(tester.view.reset);
-      members.clear();
-      tags.clear();
-      world = custom ?? FeedWorld();
-      api = FakeForum({...world.routes(), ...mentionable(), ...extra});
-      feed = FeedController(OfflineFeed(repositoryOn(api)));
-      await tester.runAsync(() async {
-        await feed.start();
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-      });
-      addTearDown(feed.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: buildAppTheme(),
-          home: ChangeNotifierProvider.value(
-            value: feed,
-            child: HomeScreen(
-              viewer: const FeedAuthor(id: 'me', name: 'Bharat Buyer'),
-              onAccount: () {},
-              callbacks: ForumCallbacks(onOpenMember: members.add, onOpenTag: tags.add),
-            ),
-          ),
-        ),
-      );
-      await settle(tester);
-    }
-
-    Future<void> tapIn(WidgetTester tester, String postId, String k) async {
-      await tester.tap(find.descendant(of: key(postId), matching: key(k)));
-      await settle(tester);
-    }
-
-    testWidgets('a plain tag on a card does nothing on Home, even when the app could show its discussions', (
-      tester,
-    ) async {
-      // Owner, 3 Nov 2026: a Home tag never opens the Forums tab; only a person's tag ("#@name") opens anything
-      // (their profile — test/home_tags_test.dart).
-      await pumpHome(tester);
-      await tapIn(tester, 'iot', 'tag:#HVAC');
-      await tapIn(tester, 'iot', 'tag:#SmartBMS');
-      expect(tags, isEmpty);
-      expect(members, isEmpty);
-      expect(find.byType(ThreadScreen), findsNothing);
-    });
-
-    testWidgets('a tagged name in a card\'s words opens that member, not the discussion', (tester) async {
-      final w = FeedWorld();
-      w.details['slug-iot'] = {
-        'bodyHtml': '<p>Ping <a href="/members/u-rahul">@Rahul Sharma</a> on the retrofit.</p>',
-        'attachment': null,
-      };
-      await pumpHome(tester, custom: w);
-      expect(
-        find.descendant(of: key('iot'), matching: find.textContaining('Ping @Rahul Sharma', findRichText: true)),
-        findsOneWidget,
-      );
-      await tester.tapOnText(find.textRange.ofSubstring('@Rahul Sharma'));
-      await settle(tester);
-      expect(members, ['u-rahul']);
-      expect(find.byType(ThreadScreen), findsNothing);
-      // The rest of the words still open the discussion.
-      await tester.tapOnText(find.textRange.ofSubstring('on the retrofit.'));
-      await settle(tester);
-      expect(find.byType(ThreadScreen), findsOneWidget);
-    });
-
-    testWidgets('a tagged name in a comment opens that member', (tester) async {
-      final w = FeedWorld();
-      w.replies['slug-iot']![0]['bodyHtml'] = '<p>Spot on, <a href="/members/u-rahul">@Rahul Sharma</a>.</p>';
-      await pumpHome(tester, custom: w);
-      // The comments open in their sheet; a tap on the name leaves it for the member.
-      await tester.tap(key('comments:iot'));
-      await settle(tester);
-      await tester.tapOnText(find.textRange.ofSubstring('@Rahul Sharma'));
-      await settle(tester);
-      expect(members, ['u-rahul']);
-    });
-
-    testWidgets('"@" in a card\'s comment box lists people; a pick is sent as a link to them', (tester) async {
-      await pumpHome(tester);
-      await tester.tap(key('comments:iot'));
-      await settle(tester);
-      await typeInto(tester, 'reply-input', 'Thanks @pri');
-      expect(key('mention-option:u-priya'), findsOneWidget);
-      expect(find.text('Facilities Lead'), findsWidgets);
-      await tester.tap(key('mention-option:u-priya'));
-      await tester.pump();
-      expect(fieldText(tester, 'reply-input'), 'Thanks @Priya Nambiar ');
-      await tester.enterText(key('reply-input'), 'Thanks @Priya Nambiar for this');
-      await tester.pump();
-      await tester.tap(key('reply-send'));
-      await settle(tester);
-      expect(
-        api.bodyOf('POST', '/forum/threads/iot/replies')['bodyHtml'],
-        '<p>Thanks <a href="/members/u-priya">@Priya Nambiar</a> for this</p>',
-      );
-    });
-
-    testWidgets('a comment with no tag is sent exactly as before', (tester) async {
-      await pumpHome(tester);
-      await tester.tap(key('comments:iot'));
-      await settle(tester);
-      await tester.enterText(key('reply-input'), 'Plain words');
-      await tester.pump();
-      await tester.tap(key('reply-send'));
-      await settle(tester);
-      expect(api.bodyOf('POST', '/forum/threads/iot/replies')['bodyHtml'], '<p>Plain words</p>');
-    });
-
-    Map<String, Handler> composing() => {
-      'GET /categories/tree': (_) => [
-        {
-          'id': 'SUSTAINABILITY_ESG',
-          'key': 'SUSTAINABILITY_ESG',
-          'name': 'ESG & Sustainability',
-          'slug': 'esg-sustainability',
-          'active': true,
-          'level': 1,
-          'children': <Object?>[],
-        },
-      ],
-      'GET /forum/me': (_) => {'reputation': 0, 'level': 'NEW', 'requiresApproval': false, 'canModerate': false},
-      'POST /forum/threads': (o) => {
-        ...threadCard('new', title: (o.data as Map)['title'] as String, author: member('me', 'Bharat Buyer')),
-        'slug': 'slug-new',
-        'bodyHtml': (o.data as Map)['bodyHtml'],
-        'moderation': 'PENDING',
-        'canEdit': true,
-      },
-    };
-
-    testWidgets('"Repost" names the discussion it brings to the feed', (tester) async {
-      await pumpHome(tester, extra: composing());
-      await tapIn(tester, 'iot', 'repost:iot');
-      await tester.tap(key('repost-instant'));
-      await settle(tester);
-      final posted = api.bodyOf('POST', '/forum/threads');
-      expect(posted['repostOfId'], 'iot');
-      expect(posted['title'], startsWith('Repost: Implementing IoT sensors'));
-    });
-
-    testWidgets('"Repost with Your Thoughts" sends it too, once the reader posts', (tester) async {
-      await pumpHome(tester, extra: composing());
-      await tapIn(tester, 'iot', 'repost:iot');
-      await tester.tap(key('repost-thoughts'));
-      await settle(tester);
-      expect(find.byType(NewThreadScreen), findsOneWidget);
-      expect(api.to('POST', '/forum/threads'), isEmpty);
-      await tester.tap(key('composer-topic'));
-      await tester.pumpAndSettle();
-      await tester.tap(key('topic-option:SUSTAINABILITY_ESG'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(key('composer-bar-send'));
-      await tester.pumpAndSettle();
-      await tester.tap(key('composer-bar-send'));
-      await settle(tester);
-      expect(api.bodyOf('POST', '/forum/threads')['repostOfId'], 'iot');
     });
   });
 

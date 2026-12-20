@@ -22,6 +22,7 @@ import '../learning_hub/widgets/learn_card.dart';
 import '../learning_study/study_models.dart';
 import 'course_sheet.dart';
 import 'learning_controller.dart';
+import 'learning_models.dart' show Course;
 import 'opened_learning.dart';
 import 'learning_links.dart';
 import 'widgets/course_card.dart';
@@ -40,6 +41,7 @@ class LearningScreen extends StatefulWidget {
     this.title = 'Learning',
     this.routes = const LearningRoutes(),
     this.onOpenDeck,
+    this.onOpenCourse,
   });
 
   /// The arrow at the top left; the shell goes back to Home (the hub pops the route).
@@ -53,6 +55,9 @@ class LearningScreen extends StatefulWidget {
 
   /// A flash-card deck on the My courses shelf: the hub opens its study screen; left out, the Flash Cards door.
   final ValueChanged<StudyTopic>? onOpenDeck;
+
+  /// A course tile: My Courses opens the learner's course page for a confirmed place (P13); left out, the course sheet.
+  final ValueChanged<Course>? onOpenCourse;
 
   @override
   State<LearningScreen> createState() => _LearningScreenState();
@@ -284,7 +289,11 @@ class _LearningScreenState extends State<LearningScreen> {
             left: courses[i],
             right: i + 1 < courses.length ? courses[i + 1] : null,
             showPlace: learning.mineOnly,
-            onOpen: (course) => showCourseSheet(context, course),
+            onOpen: (course) {
+              final open = widget.onOpenCourse;
+              if (open != null) return open(course);
+              showCourseSheet(context, course);
+            },
           ),
         );
       }

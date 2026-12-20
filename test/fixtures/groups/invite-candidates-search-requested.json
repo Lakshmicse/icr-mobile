@@ -1,0 +1,66 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/invite-candidates?search=hema&limit=20",
+    "viewer": "buyer@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:18:09.039Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmuwohhv7000mmyasu7m55q7p",
+        "profileSlug": "hema-hiringmanager",
+        "firstName": "Hema",
+        "lastName": "HiringManager",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "E2E Test Vendor Co",
+        "connected": false,
+        "standing": "REQUESTED"
+      },
+      {
+        "id": "cmuy47y3l0078myw8cvo1nfbo",
+        "profileSlug": null,
+        "firstName": "Hema",
+        "lastName": "Joiner",
+        "avatarUrl": null,
+        "headline": "Facilities Manager",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmv930ap60046mylcjbjmdran",
+        "profileSlug": null,
+        "firstName": "Hema",
+        "lastName": "Joiner",
+        "avatarUrl": null,
+        "headline": "Facilities Manager",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvf7mfm1000gmyas0xaqen7m",
+        "profileSlug": "hema-joiner",
+        "firstName": "Hema",
+        "lastName": "Joiner",
+        "avatarUrl": null,
+        "headline": "Facilities Manager",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 20,
+      "total": 4,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

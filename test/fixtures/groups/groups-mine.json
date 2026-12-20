@@ -1,0 +1,63 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/mine?limit=100",
+    "viewer": "recruiter@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:17:00.551Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmwswohec0001myt0j0l1o8nn",
+        "slug": "facility-heads-check-mwswohea",
+        "name": "Facility Heads Bengaluru",
+        "description": "For people who run facilities across Bengaluru: hard and soft services, vendors, audits and the odd 2 a.m. chiller call.",
+        "logoUrl": null,
+        "coverUrl": null,
+        "visibility": "PRIVATE",
+        "listed": true,
+        "topics": [
+          "hvac",
+          "audits"
+        ],
+        "industries": [
+          "FM_SERVICES"
+        ],
+        "location": "Bengaluru, India",
+        "memberCount": 5,
+        "joinApproval": "ADMIN",
+        "viewerRole": "MEMBER",
+        "viewerStatus": "ACTIVE"
+      },
+      {
+        "id": "cmwuf3m0m004smygkpjcy1pc5",
+        "slug": "pune-site-heads-preview-49f38b",
+        "name": "Pune Site Heads (preview)",
+        "description": "For the people who run facilities across Pune: handovers, vendors, audits and the odd 2 a.m. chiller call.",
+        "logoUrl": null,
+        "coverUrl": null,
+        "visibility": "PUBLIC",
+        "listed": true,
+        "topics": [],
+        "industries": [
+          "FM_SERVICES"
+        ],
+        "location": null,
+        "memberCount": 3,
+        "joinApproval": "ADMIN",
+        "viewerRole": null,
+        "viewerStatus": "REQUESTED"
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 100,
+      "total": 2,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

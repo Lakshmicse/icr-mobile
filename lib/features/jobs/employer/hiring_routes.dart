@@ -47,13 +47,19 @@ class HiringRoutes {
       _push(PostJobScreen(repository: repository, jobId: jobId, links: links, navigation: navigation, clock: clock));
 
   /// An interview's page for its panel (the website's `/manage/interviews/:id`). [onOpened] runs once it is up.
-  Future<void> interview(String interviewId, {void Function(BuildContext context)? onOpened}) => _push(
+  /// [focusScorecard] opens it on the scorecard ("Give Feedback").
+  Future<void> interview(
+    String interviewId, {
+    void Function(BuildContext context)? onOpened,
+    bool focusScorecard = false,
+  }) => _push(
     InterviewBriefScreen(
       repository: repository,
       interviewId: interviewId,
       links: links,
       navigation: navigation,
       onOpened: onOpened,
+      focusScorecard: focusScorecard,
       clock: clock,
     ),
   );

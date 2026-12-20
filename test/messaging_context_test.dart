@@ -90,6 +90,22 @@ void main() {
       expect(plain.avatar, AvatarKind.group);
     });
 
+    test("a course batch's group is a room however few have joined it (the website's rule)", () {
+      const title = 'FM Fundamentals · March 2027';
+      for (final people in const [
+        [me],
+        [me, sarah],
+        [me, sarah, david],
+      ]) {
+        final d = conversationDisplay(participants: people, meId: meId, title: title, kind: ConversationKind.batch);
+        expect((d.name, d.avatar, d.person), (title, AvatarKind.group, null), reason: '${people.length} in it');
+      }
+    });
+
+    test('how many people a room holds: one person, else people (support.ChatHeader.people)', () {
+      expect([0, 1, 2, 12].map(peopleCount), ['0 people', '1 person', '2 people', '12 people']);
+    });
+
     test('a thread with no one else and no company is its title, else "Conversation"', () {
       expect(conversationDisplay(participants: const [me], meId: meId, title: 'Notes to self').name, 'Notes to self');
       expect(conversationDisplay(participants: const [me], meId: meId).name, 'Conversation');

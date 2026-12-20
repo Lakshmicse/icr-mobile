@@ -77,6 +77,53 @@ class SessionUser {
     permissions: [for (final k in (json['permissions'] as List? ?? const [])) '$k'],
     scopedPermissions: [for (final k in (json['scopedPermissions'] as List? ?? const [])) '$k'],
   );
+
+  /// Two reads of the person are the same when every value the app keeps of them is the same: `AuthController.freshen`
+  /// tells the app only of a change. Learning roles and permission keys are sets, so the order the API lists them in
+  /// is no change. A value added to this class belongs here and in [hashCode] too.
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SessionUser &&
+          other.id == id &&
+          other.email == email &&
+          other.firstName == firstName &&
+          other.lastName == lastName &&
+          other.role == role &&
+          other.avatarUrl == avatarUrl &&
+          other.emailVerified == emailVerified &&
+          other.companyId == companyId &&
+          other.mentorStatus == mentorStatus &&
+          other.mentorsSomeone == mentorsSomeone &&
+          other.learningPartner == learningPartner &&
+          _sameKeys(other.learningRoles, learningRoles) &&
+          _sameKeys(other.permissions, permissions) &&
+          _sameKeys(other.scopedPermissions, scopedPermissions);
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    email,
+    firstName,
+    lastName,
+    role,
+    avatarUrl,
+    emailVerified,
+    companyId,
+    mentorStatus,
+    mentorsSomeone,
+    learningPartner,
+    Object.hashAllUnordered(learningRoles.toSet()),
+    Object.hashAllUnordered(permissions.toSet()),
+    Object.hashAllUnordered(scopedPermissions.toSet()),
+  );
+}
+
+/// The same keys, in whatever order.
+bool _sameKeys(List<String> a, List<String> b) {
+  final x = a.toSet();
+  final y = b.toSet();
+  return x.length == y.length && x.containsAll(y);
 }
 
 /// Whether the person may use what a staff permission key opens: the website's `hasPermission`. A Super Admin

@@ -5,8 +5,9 @@ import 'mentor_profile_models.dart';
 abstract class MentorProfileRepository {
   Future<MentorProfile> profile(String mentorId);
 
-  /// Everything the mentor sells: 1:1 sessions, programmes, ongoing plans,
-  /// resources and upcoming group sessions, in that order.
+  /// Everything the mentor sells: programmes, 1:1 sessions, resources and upcoming group sessions, in that order. An
+  /// ongoing (`RECURRING`) plan is no longer offered on the profile, as on the website since 22 Oct 2026: group
+  /// sessions took its place.
   Future<List<MentorOffering>> offerings(MentorProfile mentor);
 
   /// Named testimonials first, then anonymous mentee feedback.
@@ -37,4 +38,15 @@ abstract class MentorProfileRepository {
   Future<CheckoutOutcome> buy(MentorProfile mentor, MentorOffering offering, {String? phone});
 
   Uri link(MentorProfile mentor);
+
+  /// Up to four mentors in the same field (`GET /mentorship/mentors/:id/similar`); empty when there are none or the
+  /// list cannot be read.
+  Future<List<SimilarMentor>> similar(MentorProfile mentor);
+
+  /// Whether the member has saved this mentor (`GET /mentorship/mentors/saved/ids`); false when it cannot be read.
+  Future<bool> isSaved(MentorProfile mentor);
+
+  /// Saves the mentor, or removes the save (`POST` / `DELETE /mentorship/mentors/:id/save`); throws the
+  /// API's refusal.
+  Future<void> setSaved(MentorProfile mentor, bool saved);
 }

@@ -4,6 +4,7 @@ import '../events/events_repository.dart';
 import '../events/event_models.dart';
 import '../feed/feed_models.dart';
 import '../feed/feed_repository.dart';
+import '../groups/data/groups_repository.dart';
 import '../jobs/job_models.dart';
 import '../jobs/jobs_repository.dart';
 import '../learning/learning_models.dart';
@@ -14,7 +15,9 @@ import '../marketplace/marketplace_filters.dart';
 import '../marketplace/marketplace_repository.dart';
 import '../mentorship/mentorship_models.dart';
 import '../mentorship/mentorship_repository.dart';
-import '../messaging/messaging_repository.dart';
+import '../network/connections/connection_models.dart';
+import '../network/connections/connection_words.dart' show groupedCount, mutualCount;
+import '../network/connections/connections_repository.dart';
 import 'search_models.dart';
 
 /// The sources the global search reads, built on the repositories the screens
@@ -26,21 +29,23 @@ import 'search_models.dart';
 /// A source takes the repository, never the API client, so the demo's sample
 /// repositories (or a fake in a test) stand in for the real ones.
 List<SearchSource> repositorySources({
-  required MessagingRepository messaging,
+  required ConnectionsRepository people,
   required JobsRepository jobs,
   required MentorshipRepository mentorship,
   required LearningRepository learning,
   required MarketplaceRepository marketplace,
   required EventsRepository events,
+  required GroupsRepository groups,
   required FeedRepository feed,
   required LibraryRepository library,
 }) => [
-  PeopleSource(messaging),
+  PeopleSource(people),
   JobsSource(jobs),
   MentorsSource(mentorship),
   CoursesSource(learning),
   SuppliersSource(marketplace),
   EventsSource(events),
+  GroupsSource(groups),
   DiscussionsSource(feed),
   DocumentsSource(library),
 ];
@@ -72,31 +77,53 @@ String? _headlineAt(String? headline, String? company) {
   return h.toLowerCase().contains(c.toLowerCase()) ? h : '$h at $c';
 }
 
-/// Members, by name (`GET /messaging/recipients?search=`): the people "New
-/// message" can reach, which is every active member with a public profile.
+/// Members, as My Network's search finds them (`GET /network/people?search=`, NETWORK.md D3): every word in the name,
+/// the headline, the current role or the company; connections first, then the 2nd and 3rd degree, then everyone
+/// else, by name, ten to a page. A row carries the degree ("2nd"), the headline and the connections the two share
+/// ("Asha Rao is a mutual connection"); its payload is the [MnPersonResult], whose relation the row's Connect pill
+/// starts from (`app_search.dart`). Under two characters the repository asks nothing and finds no one.
 class PeopleSource extends SearchSource {
   PeopleSource(this._repo);
 
-  final MessagingRepository _repo;
+  final ConnectionsRepository _repo;
 
   @override
   SearchKind get kind => SearchKind.person;
 
   @override
+  bool get pages => true;
+
+  @override
   Future<SourcePage> search(String query, {int page = 1}) async {
-    final found = await _repo.recipients(query);
+    final found = await _repo.searchPeople(query, page: page);
     return SourcePage([
-      for (final r in found.people)
+      for (final r in found.rows)
         SearchHit(
           kind: SearchKind.person,
           id: r.person.id,
-          title: '${r.person.firstName} ${r.person.lastName}'.trim(),
-          subtitle: _join([r.headline, r.companyName], ' at '),
-          imageUrl: _url(r.person.photo?.url),
-          imageAsset: r.person.photo?.asset,
+          slug: r.person.profileSlug,
+          title: r.person.fullName,
+          subtitle: _text(r.person.line),
+          imageUrl: _url(r.person.avatarUrl),
+          badge: r.relation.degreeShort,
+          detail: searchMutualLine(r.relation),
+          payload: r,
         ),
-    ]);
+    ], hasMore: found.hasNext);
   }
+}
+
+/// The website's line under a people-search result (`PeopleSearch.tsx` `MutualLine`): the first shared connection by
+/// name ("Asha Rao is a mutual connection", "Asha Rao and 2 other mutual connections"), else the count alone; null
+/// when the two share nobody.
+String? searchMutualLine(MemberRelation relation) {
+  final count = relation.mutualCount;
+  if (count <= 0) return null;
+  final first = relation.mutuals.isEmpty ? null : _text(relation.mutuals.first.fullName);
+  if (first == null) return mutualCount(count);
+  final others = count - 1;
+  if (others <= 0) return '$first is a mutual connection';
+  return '$first and ${groupedCount(others)} ${others == 1 ? 'other mutual connection' : 'other mutual connections'}';
 }
 
 /// Jobs on the board (`GET /jobs?search=`), not only the Easy Apply ones the
@@ -155,7 +182,8 @@ class MentorsSource extends SearchSource {
           subtitle: _headlineAt(m.headline ?? m.role, m.companyName),
           imageUrl: _url(m.avatar?.url),
           imageAsset: m.avatar?.asset,
-          verified: m.approved,
+          // No tick for a mentor: mentors list themselves (since 1 Dec 2026); companies and suppliers keep theirs.
+          verified: false,
         ),
     ], hasMore: found.hasMore);
   }
@@ -296,6 +324,47 @@ class EventsSource extends SearchSource {
           imageAsset: e.cover?.asset,
         ),
     ]);
+  }
+}
+
+/// Member groups (`GET /groups?search=&page=&limit=10`, the directory the Groups page's Discover tab reads; GROUPS.md
+/// §2.20): a hit's title is the group's name, its line "Public group · 1,204 members", its picture the logo (asked at
+/// the row's size), its slug the group's address, and its payload the `GroupSummary` the directory read, which the
+/// row's Join pill runs on. The API's order is kept (decision 75).
+class GroupsSource extends SearchSource {
+  GroupsSource(this._repo);
+
+  final GroupsRepository _repo;
+
+  /// A page of the search's own size (the directory pages in 12 for its grid).
+  static const pageSize = 10;
+
+  /// The logo's pixels: the row's 48 dp picture at LinkedIn's reference density (2.625), served at the next width the
+  /// API keeps (`AppConfig.sizedUpload`).
+  static const logoPixels = 126;
+
+  @override
+  SearchKind get kind => SearchKind.group;
+
+  @override
+  bool get pages => true;
+
+  @override
+  Future<SourcePage> search(String query, {int page = 1}) async {
+    final found = await _repo.directory(search: query.trim(), page: page, limit: pageSize);
+    return SourcePage([
+      for (final g in found.items)
+        SearchHit(
+          kind: SearchKind.group,
+          id: g.id,
+          slug: g.slug,
+          title: g.name,
+          subtitle: '${g.kindLine} · ${g.membersLine}',
+          imageUrl: g.logo?.url == null ? null : AppConfig.sizedUpload(g.logo!.url!, logoPixels),
+          imageAsset: g.logo?.asset,
+          payload: g,
+        ),
+    ], hasMore: found.hasNext);
   }
 }
 

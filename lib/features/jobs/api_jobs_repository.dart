@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 
-import 'package:dio/dio.dart' show Options;
+import 'package:dio/dio.dart' show DioMediaType, FormData, MultipartFile, Options;
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/config.dart';
+import 'apply_rules.dart' show resumeFormat, resumeTitleFrom, resumeUploadFailed;
 import 'job_format.dart';
 import 'job_models.dart';
 import 'job_requirements.dart';
@@ -50,6 +51,9 @@ class ApiJobsRepository implements JobsRepository {
 
   Set<String>? _savedIds;
   Set<String>? _appliedIds;
+
+  /// The member's open applications by job id, for the job page's "Applied • Interview" and its link.
+  final Map<String, JobApplicationRef> _applications = {};
   int _openApplications = 0;
 
   /// The saved search of the last overview, for paging its section.
@@ -275,7 +279,7 @@ class ApiJobsRepository implements JobsRepository {
   }
 
   @override
-  Future<void> apply(
+  Future<JobApplicationRef?> apply(
     Job job, {
     String? phone,
     String? coverNote,
@@ -285,8 +289,9 @@ class ApiJobsRepository implements JobsRepository {
     String? linkedinUrl,
     List<String>? diversityIdentities,
     String? gender,
+    String? referredById,
   }) async {
-    await _send(
+    final res = await _send(
       'POST',
       '/jobs/${job.id}/apply',
       applyBody(
@@ -298,10 +303,17 @@ class ApiJobsRepository implements JobsRepository {
         linkedinUrl: linkedinUrl,
         diversityIdentities: diversityIdentities,
         gender: gender,
+        referredById: referredById,
       ),
     );
     (_appliedIds ??= {}).add(job.id);
     _openApplications++;
+    // The API answers the application (`toCandidateApplication`): its id is the page the job's Applied chip opens.
+    final id = res is Map ? res['id'] : null;
+    if (id == null) return null;
+    final made = JobApplicationRef(id.toString(), res['stage'] as String? ?? 'APPLIED');
+    _applications[job.id] = made;
+    return made;
   }
 
   /// The body of `POST /jobs/:id/apply` (`ApplyDto`): blanks left out, text
@@ -315,6 +327,7 @@ class ApiJobsRepository implements JobsRepository {
     String? linkedinUrl,
     List<String>? diversityIdentities,
     String? gender,
+    String? referredById,
   }) => {
     if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
     if (coverNote != null && coverNote.trim().isNotEmpty) 'coverNote': coverNote.trim(),
@@ -324,23 +337,79 @@ class ApiJobsRepository implements JobsRepository {
     if (linkedinUrl != null && linkedinUrl.trim().isNotEmpty) 'linkedinUrl': linkedinUrl.trim(),
     if (diversityIdentities != null && diversityIdentities.isNotEmpty) 'diversityIdentities': diversityIdentities,
     if (gender != null && gender.isNotEmpty) 'gender': gender,
+    if (referredById != null && referredById.trim().isNotEmpty) 'referredById': referredById.trim(),
   };
 
   @override
   Future<List<ResumeChoice>> resumes() async {
     final res = await _send('GET', '/users/me/resumes');
     final rows = (res as List? ?? const []).whereType<Map>().map((r) => Map<String, dynamic>.from(r)).toList();
-    final list = [
-      for (final r in rows)
-        ResumeChoice(
-          id: r['id'].toString(),
-          title: (r['title'] as String?)?.trim().isNotEmpty == true ? r['title'] as String : 'Résumé',
-          isDefault: r['isDefault'] == true,
-          hasFile: (r['fileUrl'] as String?)?.isNotEmpty == true,
-        ),
-    ];
+    final list = [for (final r in rows) _resume(r)];
     list.sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0));
     return list;
+  }
+
+  /// A row of the résumé library: its file's format ("PDF") when it has one.
+  static ResumeChoice _resume(Map<String, dynamic> r) {
+    final file = r['fileUrl'] as String?;
+    final hasFile = file != null && file.isNotEmpty;
+    return ResumeChoice(
+      id: r['id'].toString(),
+      title: (r['title'] as String?)?.trim().isNotEmpty == true ? r['title'] as String : 'Résumé',
+      isDefault: r['isDefault'] == true,
+      hasFile: hasFile,
+      format: hasFile ? resumeFormat(file) : null,
+    );
+  }
+
+  @override
+  Future<ResumeChoice> uploadResume(ResumeFile file) async {
+    String? url;
+    try {
+      final form = FormData.fromMap({
+        'file': MultipartFile.fromBytes(
+          file.bytes,
+          filename: file.name,
+          contentType: DioMediaType.parse(file.contentType),
+        ),
+      });
+      final res = await api.dio.post<Map<String, dynamic>>(
+        '/uploads',
+        data: form,
+        queryParameters: {'purpose': 'resume'},
+      );
+      url = res.data?['url'] as String?;
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+    if (url == null || url.isEmpty) throw ApiError(resumeUploadFailed);
+    final row = await _send('POST', '/users/me/resumes', {'title': resumeTitleFrom(file.name), 'fileUrl': url});
+    if (row is! Map) throw ApiError(resumeUploadFailed);
+    return _resume(Map<String, dynamic>.from(row));
+  }
+
+  @override
+  Future<ApplicantFacts> applicantFacts() async {
+    final res = await _send('GET', '/users/me/profile');
+    final profile = res is Map ? Map<String, dynamic>.from(res) : const <String, dynamic>{};
+    final user = profile['user'] is Map ? Map<String, dynamic>.from(profile['user'] as Map) : const <String, dynamic>{};
+    final resume = profile['resume'] is Map
+        ? Map<String, dynamic>.from(profile['resume'] as Map)
+        : const <String, dynamic>{};
+    return ApplicantFacts(
+      identities: _strings(user['diversityIdentities']),
+      gender: user['gender'] as String?,
+      desiredSalaryMin: _num(resume['desiredSalaryMin']),
+    );
+  }
+
+  @override
+  Future<List<Job>> similar(Job job) async {
+    await _flags();
+    final res = await _send('GET', '/jobs/${job.id}/similar');
+    final rows = (res as List? ?? const []).whereType<Map>().map((r) => Map<String, dynamic>.from(r));
+    // The website's page shows four of the API's six.
+    return rows.map(_job).where((j) => j.id != job.id).take(4).toList();
   }
 
   @override
@@ -458,6 +527,17 @@ class ApiJobsRepository implements JobsRepository {
       genderPreference: json['genderPreference'] as String? ?? 'ANY',
       diversityCategories: _strings(json['diversityCategories']),
       diversityOnly: json['diversityOnly'] == true,
+      shift: json['shift'] as String?,
+      seniority: json['seniority'] as String?,
+      benefits: _strings(json['benefits']),
+      preferredIndustries: _strings(json['preferredIndustries']),
+      disabilityTypes: _strings(json['disabilityTypes']),
+      diversityPerks: _strings(json['diversityPerks']),
+      relocationRequired: json['relocationRequired'] == true,
+      relocationAssistance: json['relocationAssistance'] == true,
+      educationLevel: json['educationLevel'] as String?,
+      applicationId: _applications[json['id']]?.id,
+      applicationStage: _applications[json['id']]?.stage,
       // The API gives these to the job's own team only; a candidate's read has neither.
       applicants: ((json['_count'] as Map<String, dynamic>?)?['applications'] as num?)?.toInt(),
       views: (json['viewCount'] as num?)?.toInt(),
@@ -480,10 +560,15 @@ class ApiJobsRepository implements JobsRepository {
     final job = json['job'] as Map<String, dynamic>? ?? const {};
     final company = job['company'] as Map<String, dynamic>? ?? const {};
     final id = (job['id'] ?? json['jobId']).toString();
+    // The newest offer comes first, as My Applications reads it (`CareerApplication.latestOffer`).
+    final offers = json['offers'];
+    final newest = offers is List && offers.isNotEmpty && offers.first is Map ? offers.first as Map : null;
     return JobApplication(
       id: json['id'] as String,
       stage: json['stage'] as String? ?? 'APPLIED',
       appliedAt: _date(json['createdAt']),
+      viewedAt: _date(json['viewedAt']),
+      offerStatus: newest?['status'] as String?,
       job: Job(
         id: id,
         title: job['title'] as String? ?? 'A job on ICR',
@@ -510,6 +595,8 @@ class ApiJobsRepository implements JobsRepository {
     description: json['description'] as String?,
     website: json['website'] as String?,
     openJobs: (json['openJobs'] as num?)?.toInt(),
+    rating: _num(json['ratingAvg']),
+    ratingCount: (json['ratingCount'] as num?)?.toInt(),
   );
 
   /// `GET /companies/:id`: what the job's own company block leaves out. The
@@ -537,6 +624,8 @@ class ApiJobsRepository implements JobsRepository {
       openJobs: base.openJobs,
       cover: gallery.isEmpty ? null : _picture(gallery.first),
       legalName: json['legalName'] as String?,
+      rating: base.rating,
+      ratingCount: base.ratingCount,
     );
   }
 
@@ -583,7 +672,14 @@ class ApiJobsRepository implements JobsRepository {
       final res = await api.dio.get<dynamic>('/applications/mine');
       final rows = (res.data as List? ?? const []).cast<Map<String, dynamic>>();
       final open = rows.where((a) => a['stage'] != 'WITHDRAWN').toList();
-      _appliedIds = open.map((a) => (a['jobId'] ?? (a['job'] as Map<String, dynamic>?)?['id']).toString()).toSet();
+      String jobIdOf(Map<String, dynamic> a) => (a['jobId'] ?? (a['job'] as Map<String, dynamic>?)?['id']).toString();
+      _appliedIds = open.map(jobIdOf).toSet();
+      _applications
+        ..clear()
+        ..addAll({
+          for (final a in open)
+            if (a['id'] != null) jobIdOf(a): JobApplicationRef(a['id'].toString(), a['stage'] as String? ?? 'APPLIED'),
+        });
       _openApplications = open.length;
     } catch (_) {
       _appliedIds ??= {};

@@ -1,0 +1,100 @@
+{
+  "_request": {
+    "method": "POST",
+    "path": "/api/v1/groups/pune-site-heads-preview-49f38b/join",
+    "viewer": "companyadmin@icr.test",
+    "status": 200,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §6.1 (row 7), §6.3"
+  },
+  "body": {
+    "outcome": "REQUESTED",
+    "group": {
+      "id": "cmwuf3m0m004smygkpjcy1pc5",
+      "slug": "pune-site-heads-preview-49f38b",
+      "name": "Pune Site Heads (preview)",
+      "description": "For the people who run facilities across Pune: handovers, vendors, audits and the odd 2 a.m. chiller call.",
+      "logoUrl": null,
+      "coverUrl": null,
+      "visibility": "PUBLIC",
+      "listed": true,
+      "topics": [],
+      "industries": [
+        "FM_SERVICES"
+      ],
+      "location": null,
+      "memberCount": 3,
+      "joinApproval": "ADMIN",
+      "viewerRole": null,
+      "viewerStatus": "REQUESTED",
+      "rules": "Be kind. No selling in posts. Share what you would want to read.",
+      "postApproval": false,
+      "memberInvites": true,
+      "createdAt": "2026-11-24T08:13:12.869Z",
+      "owner": {
+        "id": "cmuwohhms000imyasn604jbhh",
+        "profileSlug": "pooja-professional",
+        "firstName": "Pooja",
+        "lastName": "Professional",
+        "avatarUrl": "/uploads/design-persona-me.jpg",
+        "headline": "",
+        "company": null
+      },
+      "admins": [
+        {
+          "id": "cmuwohhms000imyasn604jbhh",
+          "profileSlug": "pooja-professional",
+          "firstName": "Pooja",
+          "lastName": "Professional",
+          "avatarUrl": "/uploads/design-persona-me.jpg",
+          "headline": "",
+          "company": null,
+          "role": "OWNER",
+          "status": "ACTIVE",
+          "note": null,
+          "since": "2026-11-24T08:13:12.869Z"
+        },
+        {
+          "id": "cmuwohhe7000gmyasu76joi1p",
+          "profileSlug": "vivek-vendor",
+          "firstName": "Vivek",
+          "lastName": "Vendor",
+          "avatarUrl": null,
+          "headline": "Hard services and vendor management across mixed-use portfolios",
+          "company": "E2E Test Vendor Co",
+          "role": "OWNER",
+          "status": "ACTIVE",
+          "note": null,
+          "since": "2026-11-24T08:13:13.098Z"
+        }
+      ],
+      "viewer": {
+        "role": null,
+        "status": "REQUESTED",
+        "canReadPosts": true,
+        "canPost": false,
+        "canSeeMembers": false,
+        "canInvite": false,
+        "canManage": false,
+        "canAdminister": false,
+        "postsHeld": false,
+        "postNotices": false
+      },
+      "waiting": null,
+      "connections": {
+        "count": 0,
+        "people": []
+      },
+      "joinRules": null,
+      "welcomeNote": null,
+      "activity": {
+        "earned": false,
+        "posts": 3,
+        "contributors": 3,
+        "days": 30,
+        "targetPosts": 5,
+        "targetContributors": 3
+      }
+    }
+  }
+}

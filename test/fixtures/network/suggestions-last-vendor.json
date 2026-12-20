@@ -1,0 +1,380 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/network/suggestions?limit=24&page=14",
+    "viewer": "vendor",
+    "viewerId": "cmuwohhe7000gmyasu76joi1p",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:33Z",
+    "ms": 99,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "113",
+      "X-RateLimit-Reset": "39",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"1d98-Svg6lICWB6tG5dD6pG0wnhg7dcg\""
+    },
+    "state": "Page 14, the last: 21 people, shorter than the limit, so the list has ended (333 people in all)",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": [
+    {
+      "id": "seeded-p65",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P65",
+      "avatarUrl": null,
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p66",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P66",
+      "avatarUrl": "/uploads/member-p66-avatar.jpg",
+      "headline": "Product Manager @ Amazon",
+      "company": null,
+      "coverImage": "/uploads/member-p66-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p67",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P67",
+      "avatarUrl": "/uploads/member-p67-avatar.jpg",
+      "headline": "Associate Partner, Occupier Services @ Knight Frank",
+      "company": null,
+      "coverImage": "/uploads/member-p67-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p68",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P68",
+      "avatarUrl": "/uploads/member-p68-avatar.jpg",
+      "headline": "Senior Director, Account Management @ CBRE",
+      "company": null,
+      "coverImage": "/uploads/member-p68-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p69",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P69",
+      "avatarUrl": "/uploads/member-p69-avatar.jpg",
+      "headline": "Senior Manager, Smart Buildings @ Microsoft",
+      "company": null,
+      "coverImage": "/uploads/member-p69-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p70",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P70",
+      "avatarUrl": null,
+      "headline": "Programme Director",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p71",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P71",
+      "avatarUrl": "/uploads/member-p71-avatar.jpg",
+      "headline": "Director, Smart Building Solutions @ CBRE",
+      "company": null,
+      "coverImage": "/uploads/member-p71-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p72",
+      "profileSlug": "member-p72",
+      "firstName": "Member",
+      "lastName": "P72",
+      "avatarUrl": "/uploads/member-p72-avatar.jpg",
+      "headline": "Head of Energy Services @ Schneider Electric",
+      "company": null,
+      "coverImage": "/uploads/member-p72-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p73",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P73",
+      "avatarUrl": "/uploads/member-p73-avatar.jpg",
+      "headline": "Regional Head, Site Operations @ Amazon",
+      "company": null,
+      "coverImage": "/uploads/member-p73-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p74",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P74",
+      "avatarUrl": "/uploads/member-p74-avatar.jpg",
+      "headline": "Director, Real Estate Advisory @ Deloitte",
+      "company": null,
+      "coverImage": "/uploads/member-p74-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p75",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P75",
+      "avatarUrl": "/uploads/member-p75-avatar.jpg",
+      "headline": "VP Facility Ops @ Infosys",
+      "company": null,
+      "coverImage": "/uploads/member-p75-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p76",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P76",
+      "avatarUrl": "/uploads/member-p76-avatar.jpg",
+      "headline": "Director, Project & Development Services @ JLL",
+      "company": null,
+      "coverImage": "/uploads/member-p76-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p77",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P77",
+      "avatarUrl": "/uploads/member-p77-avatar.jpg",
+      "headline": "Principal Program Manager, Facilities @ Microsoft",
+      "company": null,
+      "coverImage": "/uploads/member-p77-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p78",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P78",
+      "avatarUrl": "/uploads/member-p78-avatar.jpg",
+      "headline": "Workplace Experience Lead @ Amazon",
+      "company": null,
+      "coverImage": "/uploads/member-p78-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p79",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P79",
+      "avatarUrl": "/uploads/member-p79-avatar.jpg",
+      "headline": "Senior Manager, Real Estate @ TCS",
+      "company": null,
+      "coverImage": "/uploads/member-p79-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p80",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P80",
+      "avatarUrl": "/uploads/member-p80-avatar.jpg",
+      "headline": "Head of Workplace Advisory @ CBRE",
+      "company": null,
+      "coverImage": "/uploads/member-p80-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p81",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P81",
+      "avatarUrl": "/uploads/member-p81-avatar.jpg",
+      "headline": "Head of Innovation @ Microsoft",
+      "company": null,
+      "coverImage": "/uploads/member-p81-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p82",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P82",
+      "avatarUrl": "/uploads/member-p82-avatar.jpg",
+      "headline": "VP, Facilities & Operations @ Tata Realty",
+      "company": null,
+      "coverImage": "/uploads/member-p82-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p83",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P83",
+      "avatarUrl": "/uploads/member-p83-avatar.jpg",
+      "headline": "Regional Operations Director @ Sodexo",
+      "company": null,
+      "coverImage": "/uploads/member-p83-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p84",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P84",
+      "avatarUrl": "/uploads/member-p84-avatar.jpg",
+      "headline": "Head of Energy & Sustainability Services @ JLL",
+      "company": null,
+      "coverImage": "/uploads/member-p84-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p85",
+      "profileSlug": "member-p85",
+      "firstName": "Member",
+      "lastName": "P85",
+      "avatarUrl": "/uploads/member-p85-avatar.jpg",
+      "headline": "Senior Manager, Facilities Engineering @ Amazon",
+      "company": null,
+      "coverImage": "/uploads/member-p85-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    }
+  ]
+}

@@ -86,6 +86,8 @@ class BlurredSheetRoute<T> extends ModalBottomSheetRoute<T> {
 /// Opens a detail sheet that leaves [topInset] of the page visible above it:
 /// a white panel with the top corners rounded, a 1 dp top edge, the handle,
 /// [body] scrolling under it and [bottomBar] pinned at the foot.
+///
+/// [ownMessages]: what the sheet says is drawn on the sheet, above [bottomBar] (see [DetailSheetFrame.ownMessages]).
 Future<T?> showDetailSheet<T>(
   BuildContext context, {
   required WidgetBuilder body,
@@ -94,6 +96,7 @@ Future<T?> showDetailSheet<T>(
   double handleTop = 13,
   double handleHeight = 38,
   String? place,
+  bool ownMessages = false,
 }) {
   return Navigator.of(context).push(
     BlurredSheetRoute<T>(
@@ -108,6 +111,7 @@ Future<T?> showDetailSheet<T>(
           handleHeight: handleHeight,
           body: body(context),
           bottomBar: bottomBar?.call(context),
+          ownMessages: ownMessages,
         ),
       ),
     ),
@@ -122,6 +126,7 @@ class DetailSheetFrame extends StatelessWidget {
     this.topInset = 72,
     this.handleTop = 13,
     this.handleHeight = 38,
+    this.ownMessages = false,
   });
 
   final Widget body;
@@ -129,6 +134,13 @@ class DetailSheetFrame extends StatelessWidget {
   final double topInset;
   final double handleTop;
   final double handleHeight;
+
+  /// The sheet keeps its own messenger: a message shown from inside it (`showMessage`) floats on the sheet, above
+  /// [bottomBar], where the member is looking. Without one it goes to the page's messenger and is drawn on the page
+  /// under the sheet and its scrim, unseen (B5, 11 Dec 2026). Off by default, as every other sheet is built: a sheet
+  /// that says something as it closes needs the page's messenger, which outlives it. The top rule, the handle, the
+  /// body and the bar are laid out exactly as without it.
+  final bool ownMessages;
 
   @override
   Widget build(BuildContext context) {
@@ -144,8 +156,21 @@ class DetailSheetFrame extends StatelessWidget {
             children: [
               const ColoredBox(color: AppColors.slate200, child: SizedBox(height: 1)),
               SheetHandle(top: handleTop - 1, height: handleHeight - 1),
-              Expanded(child: body),
-              ?bottomBar,
+              if (ownMessages)
+                Expanded(
+                  child: ScaffoldMessenger(
+                    child: Scaffold(
+                      backgroundColor: Colors.white,
+                      resizeToAvoidBottomInset: false,
+                      body: body,
+                      bottomNavigationBar: bottomBar,
+                    ),
+                  ),
+                )
+              else ...[
+                Expanded(child: body),
+                ?bottomBar,
+              ],
             ],
           ),
         ),

@@ -6,11 +6,13 @@
 /// What cannot be undone through the API, and what the tests do about it:
 ///  - A posting made here is DELETED at the end of its test (and a run that died leaves one titled
 ///    "MOBILE-LIVE employer …", which `tool/seed/career.ts` sweeps).
-///  - An application only moves forward (APPLIED, review, interview, offer, hired), except that "not selected" can
-///    come back to review. The tests that move one use the HIRING SANDBOX job's ten applicants and end each in a
-///    state the next run can start from (a move ends back in review); the offer test ends with the application
-///    hired, so it takes one of six spare applicants and SKIPS when all are spent. Interview rounds and notes
-///    stay (a cancelled round, a note marked "MOBILE-LIVE"). `tool/seed/career.ts` puts all of it back.
+///  - An application only moves forward (applied, screening, interview, offer, hired), and a rejection is final:
+///    nothing leads out of Rejected (the website's ALLOWED_APPLICATION_TRANSITIONS since 11 Nov 2026). The tests
+///    that move one use the HIRING SANDBOX job's applicants: the move test rejects `box-leela` and the controller
+///    test then finds it rejected, so both check what they can from there and `tool/seed/career.ts` puts it back
+///    in Applied; the offer test ends with the application hired, so it takes one of six spare applicants and SKIPS
+///    when all are spent. Interview rounds and notes stay (a cancelled round, a note marked "MOBILE-LIVE").
+///    `tool/seed/career.ts` puts all of it back.
 ///  - An offer cannot be withdrawn through the API (`UpdateOfferDto` has no status): see docs/backend-requests/jobs.md.
 ///
 /// Needs the seeds of `tool/seed` (`learning-jobs.ts`, then `career.ts`).
@@ -29,6 +31,7 @@ import 'package:icr_mobile/features/jobs/employer/employer_jobs_controller.dart'
 import 'package:icr_mobile/features/jobs/employer/employer_jobs_screen.dart';
 import 'package:icr_mobile/features/jobs/employer/hiring_models.dart';
 import 'package:icr_mobile/features/jobs/employer/job_rules.dart';
+import 'package:icr_mobile/features/jobs/employer/pipeline/pipeline_models.dart';
 import 'package:icr_mobile/features/jobs/employer/post_job_controller.dart';
 import 'package:icr_mobile/features/jobs/employer/post_job_screen.dart';
 import 'package:icr_mobile/features/jobs/jobs_controller.dart';
@@ -101,9 +104,15 @@ Future<void> settleSave(WidgetTester tester) async {
   await settleLive(tester);
 }
 
+/// The application [applicationId] as the pipeline lists it, read a page at a time (the list is paged since the
+/// website's pipeline rework).
 Future<Applicant> applicantOf(ApiHiringRepository repo, String jobId, String applicationId, {String? stage}) async {
-  final page = await repo.applicants(jobId);
-  return page.applicants.firstWhere((a) => a.id == applicationId);
+  for (var page = 1; ; page++) {
+    final got = await repo.applicants(jobId, stage: stage, page: page);
+    final found = got.applicants.where((a) => a.id == applicationId).firstOrNull;
+    if (found != null) return found;
+    if (!got.hasMore) throw StateError('$applicationId is not on the pipeline of $jobId');
+  }
 }
 
 void main() {
@@ -222,11 +231,8 @@ void main() {
       expect(pipeline.pipeline.count('APPLIED'), greaterThanOrEqualTo(1));
       expect(pipeline.pipeline.total, greaterThanOrEqualTo(9));
       expect(pipeline.screeningQuestions, 2);
-      final page = await repo.applicants(pipelineJob);
-      expect(
-        pipeline.pipeline.total,
-        page.stageCounts.entries.where((e) => e.key != 'WITHDRAWN').fold<int>(0, (n, e) => n + e.value),
-      );
+      final summary = await repo.pipelineSummary(pipelineJob);
+      expect(pipeline.pipeline.total, summary.total);
     });
 
     liveTest('the overview counts what is open and what needs a look', () async {
@@ -724,7 +730,15 @@ void main() {
       final repo = await hiringAs(meera);
       final all = await repo.applicants(pipelineJob);
       expect(all.applicants, hasLength(9));
-      expect(all.stageCounts, {'APPLIED': 3, 'SCREENING': 2, 'INTERVIEW': 2, 'OFFER': 1, 'REJECTED': 1});
+      expect((all.total, all.page, all.hasMore), (9, 1, false));
+      final summary = await repo.pipelineSummary(pipelineJob);
+      expect(
+        {
+          for (final MapEntry(:key, :value) in summary.stageCounts.entries)
+            if (value > 0) key: value,
+        },
+        {'APPLIED': 3, 'SCREENING': 2, 'INTERVIEW': 2, 'OFFER': 1, 'REJECTED': 1},
+      );
       expect(
         all.applicants.map((a) => a.name),
         containsAll(['Aarav Khanna', 'Sanjana Pillai', 'Ishita Bose', 'Harsh Vora']),
@@ -827,13 +841,18 @@ void main() {
     });
 
     liveTest(
-      'an application moves on, is rejected with a note, comes back; a move the API refuses is put back',
+      'an application moves on and is rejected with a reason and a message, which is final; a refused move is put back',
       () async {
         final repo = await hiringAs(meera);
         final id = app('box-leela');
         var a = await applicantOf(repo, sandboxJob, id);
+        if (a.stage == 'REJECTED') {
+          markTestSkipped(
+            'box-leela was rejected by an earlier run: run tool/seed/career.ts to put it back in Applied',
+          );
+          return;
+        }
         if (a.stage == 'APPLIED') await repo.moveStage(id, 'SCREENING');
-        if (a.stage == 'REJECTED') await repo.moveStage(id, 'SCREENING');
         a = await applicantOf(repo, sandboxJob, id);
         expect(a.stage, 'SCREENING');
 
@@ -846,20 +865,28 @@ void main() {
         );
         expect((await applicantOf(repo, sandboxJob, id)).stage, 'SCREENING');
 
-        // Rejected with a reason: the trail keeps the note and who wrote it.
-        final note = 'MOBILE-LIVE not a fit ${DateTime.now().millisecondsSinceEpoch}';
-        await repo.moveStage(id, 'REJECTED', note: note);
-        expect((await applicantOf(repo, sandboxJob, id)).stage, 'REJECTED');
+        // Rejected with a reason and the message: the row keeps the reason, the trail who did it.
+        await repo.moveStage(
+          id,
+          'REJECTED',
+          rejectionReason: RejectionReason.experience.api,
+          message: rejectionMessageFor('Facilities Coordinator (hiring sandbox)'),
+        );
+        final rejected = await applicantOf(repo, sandboxJob, id);
+        expect(rejected.stage, 'REJECTED');
+        expect(rejected.rejectionReason, 'EXPERIENCE');
         final trail = (await repo.applicant(id)).events;
         final rejection = trail.firstWhere((e) => e.type == 'STAGE_CHANGE' && e.toStage == 'REJECTED');
         expect(rejection.fromStage, 'SCREENING');
-        expect(rejection.note, note);
         expect(rejection.actor, 'Meera Iyer');
 
-        // And back into review.
-        await repo.moveStage(id, 'SCREENING');
-        expect((await applicantOf(repo, sandboxJob, id)).stage, 'SCREENING');
-        expect((await repo.applicants(sandboxJob)).stageCounts['SCREENING'], greaterThanOrEqualTo(1));
+        // A rejection is final: the move back is refused and nothing changes.
+        await expectLater(
+          repo.moveStage(id, 'SCREENING'),
+          throwsA(isA<ApiError>().having((e) => e.statusCode, 'status', 400)),
+        );
+        expect((await applicantOf(repo, sandboxJob, id)).stage, 'REJECTED');
+        expect((await repo.pipelineSummary(sandboxJob)).count('REJECTED'), greaterThanOrEqualTo(1));
       },
     );
 
@@ -872,25 +899,33 @@ void main() {
       );
       addTearDown(controller.dispose);
       await controller.start();
-      final leela = controller.applicants.singleWhere((a) => a.id == app('box-leela'));
-      expect(leela.stage, anyOf('APPLIED', 'SCREENING', 'REJECTED'));
-      if (leela.stage != 'SCREENING') {
-        expect(await controller.move(leela, 'SCREENING'), isNull);
+      Applicant leela() => controller.applicants.singleWhere((a) => a.id == app('box-leela'));
+      while (controller.hasMore && !controller.applicants.any((a) => a.id == app('box-leela'))) {
+        await controller.loadMore();
       }
-      final inReview = controller.applicants.singleWhere((a) => a.id == app('box-leela'));
-      expect(inReview.stage, 'SCREENING');
+      expect(leela().stage, anyOf('APPLIED', 'SCREENING', 'REJECTED'));
 
-      final refusal = await controller.move(inReview, 'HIRED');
+      if (leela().stage == 'REJECTED') {
+        // Rejected by the move test before it: a move out of Rejected is refused by the API and put back here.
+        final refusal = await controller.move(leela(), 'SCREENING');
+        expect(refusal, isNotNull);
+        expect(leela().stage, 'REJECTED', reason: 'put back');
+        return;
+      }
+      if (leela().stage != 'SCREENING') {
+        expect(await controller.move(leela(), 'SCREENING'), isNull);
+      }
+      expect(leela().stage, 'SCREENING');
+
+      final refusal = await controller.move(leela(), 'HIRED');
       expect(refusal, isNotNull);
-      expect(controller.applicants.singleWhere((a) => a.id == app('box-leela')).stage, 'SCREENING', reason: 'put back');
+      expect(leela().stage, 'SCREENING', reason: 'put back');
 
       final countBefore = controller.count('REJECTED');
-      expect(await controller.move(inReview, 'REJECTED', note: 'MOBILE-LIVE controller'), isNull);
+      expect(await controller.reject(leela(), const RejectDecision(RejectionReason.other)), isNull);
       expect(controller.count('REJECTED'), countBefore + 1);
-      expect((await applicantOf(repo, sandboxJob, app('box-leela'))).stage, 'REJECTED');
-      final rejected = controller.applicants.singleWhere((a) => a.id == app('box-leela'));
-      expect(await controller.move(rejected, 'SCREENING'), isNull);
-      expect((await applicantOf(repo, sandboxJob, app('box-leela'))).stage, 'SCREENING');
+      final rejected = await applicantOf(repo, sandboxJob, app('box-leela'));
+      expect((rejected.stage, rejected.rejectionReason), ('REJECTED', 'OTHER'));
     });
 
     liveTest('a rating and a note are kept, shown on the trail, and refused when out of range', () async {
@@ -1211,7 +1246,7 @@ void main() {
         await settleLive(tester);
         expect(find.text('All 9'), findsOneWidget);
         expect(find.text('Applied 3'), findsOneWidget);
-        expect(find.text('In Review 2'), findsOneWidget);
+        expect(find.text('Screening 2'), findsOneWidget);
         expect(find.text('Interview 2'), findsOneWidget);
         expect(find.text('Offer 1'), findsOneWidget);
         for (final name in [

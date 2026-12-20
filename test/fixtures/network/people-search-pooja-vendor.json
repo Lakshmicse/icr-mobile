@@ -1,0 +1,77 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/network/people?search=pooja",
+    "viewer": "vendor",
+    "viewerId": "cmuwohhe7000gmyasu76joi1p",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:38Z",
+    "ms": 75,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "115",
+      "X-RateLimit-Reset": "60",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"3e4-DGBzUeEECHuKysbXpkWKb1s6QIY\""
+    },
+    "state": "Pooja is 2nd degree: degree 2, mutualCount 1 and the first shared connection pictured",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmuwohhms000imyasn604jbhh",
+        "profileSlug": "pooja-professional",
+        "firstName": "Pooja",
+        "lastName": "Professional",
+        "avatarUrl": "/uploads/design-persona-me.jpg",
+        "headline": null,
+        "company": null,
+        "coverImage": "/uploads/1f374a7c2fda594eea30f134.jpg",
+        "nextRole": false,
+        "state": "NONE",
+        "degree": 2,
+        "mutualCount": 1,
+        "mutuals": [
+          {
+            "id": "cmupai6id01ehmyzc9q8b4d7c",
+            "profileSlug": "bharat-buyer",
+            "firstName": "Bharat",
+            "lastName": "Buyer",
+            "avatarUrl": "/uploads/066be03694f7de86d61ce48a.jpg",
+            "headline": "Lead Operations Manager at TechCorp",
+            "company": "TechCorp",
+            "coverImage": "/uploads/design-home-cover_town.jpg",
+            "nextRole": false
+          }
+        ],
+        "invitationId": null
+      },
+      {
+        "id": "seeded-p100",
+        "profileSlug": "member-p100",
+        "firstName": "Member",
+        "lastName": "P100",
+        "avatarUrl": null,
+        "headline": null,
+        "company": null,
+        "coverImage": null,
+        "nextRole": false,
+        "state": "NONE",
+        "degree": null,
+        "mutualCount": 0,
+        "mutuals": [],
+        "invitationId": null
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 20,
+      "total": 2,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

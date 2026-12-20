@@ -65,6 +65,7 @@ class SpyJobsRepository extends DemoJobsRepository {
           String? linkedinUrl,
           List<String>? diversityIdentities,
           String? gender,
+          String? referredById,
         })
       >[];
   final messages = <String?>[];
@@ -90,6 +91,25 @@ class SpyJobsRepository extends DemoJobsRepository {
   ApiError? setSavedError;
   ApiError? applyError;
   ApiError? messageError;
+
+  /// What the apply form reads from the profile; null is the demo's (nothing on file).
+  ApplicantFacts? factsAnswer;
+
+  /// When set, the profile cannot be read.
+  ApiError? factsError;
+
+  /// The jobs under "Similar Jobs"; none unless a test gives some, so the sheet's other finders stay unique.
+  List<Job>? similarAnswer;
+
+  /// The member's résumés, in place of the demo's two.
+  List<ResumeChoice>? resumesAnswer;
+
+  /// The files uploaded as résumés, and the refusal an upload meets when set.
+  final uploads = <ResumeFile>[];
+  ApiError? uploadError;
+
+  /// What an application answers, in place of the demo's.
+  JobApplicationRef? applyAnswer;
 
   bool phoneOnFile = true;
   String? conversationId = 'conv-1';
@@ -157,7 +177,7 @@ class SpyJobsRepository extends DemoJobsRepository {
   Future<bool> hasPhone() async => phoneOnFile;
 
   @override
-  Future<void> apply(
+  Future<JobApplicationRef?> apply(
     Job job, {
     String? phone,
     String? coverNote,
@@ -167,6 +187,7 @@ class SpyJobsRepository extends DemoJobsRepository {
     String? linkedinUrl,
     List<String>? diversityIdentities,
     String? gender,
+    String? referredById,
   }) async {
     applications.add((
       jobId: job.id,
@@ -178,10 +199,11 @@ class SpyJobsRepository extends DemoJobsRepository {
       linkedinUrl: linkedinUrl,
       diversityIdentities: diversityIdentities,
       gender: gender,
+      referredById: referredById,
     ));
     final error = applyError;
     if (error != null) throw error;
-    await super.apply(
+    final made = await super.apply(
       job,
       phone: phone,
       coverNote: coverNote,
@@ -191,7 +213,37 @@ class SpyJobsRepository extends DemoJobsRepository {
       linkedinUrl: linkedinUrl,
       diversityIdentities: diversityIdentities,
       gender: gender,
+      referredById: referredById,
     );
+    return applyAnswer ?? made;
+  }
+
+  @override
+  Future<ApplicantFacts> applicantFacts() async {
+    calls.add('applicantFacts');
+    final error = factsError;
+    if (error != null) throw error;
+    return factsAnswer ?? await super.applicantFacts();
+  }
+
+  @override
+  Future<List<Job>> similar(Job job) async {
+    calls.add('similar');
+    return similarAnswer ?? const [];
+  }
+
+  @override
+  Future<List<ResumeChoice>> resumes() async => resumesAnswer ?? await super.resumes();
+
+  @override
+  Future<ResumeChoice> uploadResume(ResumeFile file) async {
+    uploads.add(file);
+    final error = uploadError;
+    if (error != null) throw error;
+    final row = await super.uploadResume(file);
+    final given = resumesAnswer;
+    if (given != null) resumesAnswer = [row, ...given];
+    return row;
   }
 
   @override

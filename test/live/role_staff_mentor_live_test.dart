@@ -24,9 +24,10 @@ import 'package:icr_mobile/features/become_mentor/become_mentor_screen.dart';
 import 'package:icr_mobile/features/mentor_desk/mentor_desk_controller.dart';
 import 'package:icr_mobile/features/mentor_desk/mentor_desk_models.dart';
 import 'package:icr_mobile/features/mentor_desk/mentor_desk_repository.dart';
-import 'package:icr_mobile/features/mentor_desk/mentor_desk_screen.dart';
 import 'package:icr_mobile/features/mentor_desk/offerings/offerings_controller.dart';
 import 'package:icr_mobile/features/mentor_desk/offerings/offerings_repository.dart';
+import 'package:icr_mobile/features/mentorship_my/hub/hub_model.dart';
+import 'package:icr_mobile/features/mentorship_my/hub/my_mentoring_page.dart';
 import 'package:icr_mobile/features/mentorship_my/mentoring_models.dart';
 import 'package:icr_mobile/features/mentorship_my/pairing_screen.dart';
 import 'package:icr_mobile/features/messaging/conversation_screen.dart';
@@ -34,6 +35,7 @@ import 'package:icr_mobile/features/mentorship_my/mentoring_repository.dart';
 import 'package:icr_mobile/features/mentorship_my/widgets/blocks.dart';
 
 import '../helpers/fonts.dart';
+import '../helpers/my_mentoring_hub.dart';
 import 'become_mentor_live_test.dart' as bm show cleanPerson, cleanProfile, completePerson, kiran;
 import 'live.dart';
 import 'role_staff_mentor_support.dart';
@@ -144,7 +146,7 @@ void main() {
         final rohanAsk = (await tester.runAsync(() => askSrikanth(rohan, rohanWords)))!;
         try {
           expect((await tester.runAsync(deskFigures))!.pending, before.pending + 2);
-          await pumpAs(tester, srikanth, (c) => const MentorDeskScreen());
+          await pumpAs(tester, srikanth, (c) => const MyMentoringPage());
           await settle(tester);
           expect(find.text('To Answer'), findsOneWidget);
           await tester.tap(find.text('Requests').first);
@@ -185,8 +187,8 @@ void main() {
           await tester.tap(inCard(rohanWords, find.text('Accept')));
           await settle(tester);
           expect(find.text('Accept Rohan'), findsOneWidget);
-          await tester.ensureVisible(find.text('Fortnightly'));
-          await tester.tap(find.text('Fortnightly'));
+          await tester.ensureVisible(find.text('Every Two Weeks'));
+          await tester.tap(find.text('Every Two Weeks'));
           await tester.enterText(
             find.byKey(const ValueKey('accept-note')),
             'Welcome. Bring your current org chart to our first call.',
@@ -505,8 +507,8 @@ void main() {
           expect((await tester.runAsync(inDirectory))!, isFalse, reason: 'a paused mentor is out of the directory');
           print('[pause] 3 out of directory');
 
-          // The desk stays open (existing mentees are served) and says so, and cannot list him again.
-          await pumpAs(tester, srikanth, (c) => const MentorDeskScreen());
+          // My Mentoring stays his (existing mentees are served) and says so, and cannot list him again.
+          await pumpAs(tester, srikanth, (c) => const MyMentoringPage());
           await settle(tester);
           await retryWhileFailed(tester, what: 'the paused desk');
           print('[pause] 4 desk drawn');
@@ -530,7 +532,10 @@ void main() {
           // The application page says the same, in the mentor's own place for it.
           await pumpAs(tester, srikanth, (c) => const BecomeMentorScreen());
           await settle(tester);
-          expect(find.byKey(const ValueKey('banner-PAUSED')), findsOneWidget);
+          expect(
+            find.descendant(of: find.byKey(const ValueKey('status-line')), matching: find.text('Paused')),
+            findsOneWidget,
+          );
           expect(find.textContaining('hidden from the directory'), findsOneWidget);
           expect(find.text('List My Profile'), findsNothing, reason: 'there is nothing to submit');
         } finally {
@@ -541,7 +546,10 @@ void main() {
         expect((await tester.runAsync(inDirectory))!, isTrue, reason: 'un-paused, he is listed again');
         await pumpAs(tester, srikanth, (c) => const BecomeMentorScreen());
         await settle(tester);
-        expect(find.byKey(const ValueKey('banner-APPROVED')), findsOneWidget);
+        expect(
+          find.descendant(of: find.byKey(const ValueKey('status-line')), matching: find.text('Listed')),
+          findsOneWidget,
+        );
         expect(find.text('View Public Profile'), findsOneWidget);
         await finishLive(tester);
       },
@@ -569,10 +577,14 @@ void main() {
           await pumpAs(tester, bm.kiran, (c) => const BecomeMentorScreen());
           await settle(tester);
           expect(find.text('Not Started'), findsOneWidget);
-          expect(find.byKey(const ValueKey('banner-DRAFT')), findsOneWidget);
-          await pumpAs(tester, bm.kiran, (c) => const MentorDeskScreen());
+          expect(
+            find.descendant(of: find.byKey(const ValueKey('status-line')), matching: find.text('Draft')),
+            findsOneWidget,
+          );
+          // A mentor's tab a link names answers the website's "not listed" (My Mentoring since 10 Dec 2026).
+          await pumpAs(tester, bm.kiran, (c) => const MyMentoringPage(place: HubPlace(tab: HubTab.services)));
           await settle(tester);
-          expect(find.text('You Are Not a Mentor Yet'), findsOneWidget);
+          expect(find.text('You\'re Not Listed as a Mentor Yet'), findsOneWidget);
 
           // A complete application goes in (the sheets' own calls), and is listed at once: nobody at ICR reviews
           // it (since 30 Nov 2026; needs an API with the `mentor_auto_listing` migration).
@@ -595,11 +607,18 @@ void main() {
           final profileId = (await tester.runAsync(() async => (await repo.mine())!.id))!;
           await pumpAs(tester, bm.kiran, (c) => const BecomeMentorScreen());
           await settle(tester);
-          expect(find.byKey(const ValueKey('banner-APPROVED')), findsOneWidget);
+          expect(
+            find.descendant(of: find.byKey(const ValueKey('status-line')), matching: find.text('Listed')),
+            findsOneWidget,
+          );
           expect(find.text('List My Profile'), findsNothing, reason: 'it is already listed');
-          await pumpAs(tester, bm.kiran, (c) => const MentorDeskScreen());
+          await pumpAs(tester, bm.kiran, (c) => const MyMentoringPage());
           await settle(tester);
-          expect(find.text('Active Mentees'), findsOneWidget, reason: 'the desk opens with the listing');
+          expect(
+            find.text('Open to New Mentees'),
+            findsOneWidget,
+            reason: 'My Mentoring is a mentor\'s with the listing',
+          );
 
           // ICR takes the listing down with a note; the page and the desk show the note word for word.
           await tester.runAsync(
@@ -607,13 +626,16 @@ void main() {
           );
           await pumpAs(tester, bm.kiran, (c) => const BecomeMentorScreen());
           await settle(tester);
-          expect(find.byKey(const ValueKey('banner-REJECTED')), findsOneWidget);
+          expect(
+            find.descendant(of: find.byKey(const ValueKey('status-line')), matching: find.text('Turned Down')),
+            findsOneWidget,
+          );
           expect(find.textContaining(note), findsOneWidget, reason: 'the reviewer\'s words, verbatim');
           expect(find.text('Submit Again'), findsOneWidget);
-          await pumpAs(tester, bm.kiran, (c) => const MentorDeskScreen());
+          await pumpAs(tester, bm.kiran, (c) => const MyMentoringPage());
           await settle(tester);
-          expect(find.text('Your Profile Was Turned Down'), findsOneWidget);
-          expect(find.textContaining(note), findsOneWidget);
+          expect(hubTabsOf(tester), isNot(contains(HubTab.services)), reason: 'a turned-down profile runs nothing');
+          expect(find.text('Open to New Mentees'), findsNothing);
 
           // Submitted again from the page, it is held for ICR this time (a turned-down profile is the one ICR
           // looks at again), and the desk says so; ICR lists it and the desk opens.
@@ -621,12 +643,25 @@ void main() {
           await settle(tester);
           await bringIntoView(tester, find.text('Submit Again'));
           await tester.tap(find.text('Submit Again'));
-          await settle(tester, ready: () => find.byKey(const ValueKey('banner-PENDING')).evaluate().isNotEmpty);
-          expect(find.byKey(const ValueKey('banner-PENDING')), findsOneWidget);
-          expect(find.textContaining('The ICR team is taking a look at your profile'), findsOneWidget);
-          await pumpAs(tester, bm.kiran, (c) => const MentorDeskScreen());
+          await settle(
+            tester,
+            ready: () => find
+                .descendant(of: find.byKey(const ValueKey('status-line')), matching: find.text('Being Checked'))
+                .evaluate()
+                .isNotEmpty,
+          );
+          expect(
+            find.descendant(of: find.byKey(const ValueKey('status-line')), matching: find.text('Being Checked')),
+            findsOneWidget,
+          );
+          expect(find.textContaining('taking a look'), findsNothing);
+          await pumpAs(tester, bm.kiran, (c) => const MyMentoringPage());
           await settle(tester);
-          expect(find.text('ICR Is Taking a Look'), findsOneWidget);
+          expect(
+            hubTabsOf(tester),
+            isNot(contains(HubTab.services)),
+            reason: 'a profile held for ICR runs nothing yet',
+          );
 
           final approval = await tester.runAsync(() async {
             try {
@@ -641,11 +676,14 @@ void main() {
           if (approval == 'approved') {
             await pumpAs(tester, bm.kiran, (c) => const BecomeMentorScreen());
             await settle(tester);
-            expect(find.byKey(const ValueKey('banner-APPROVED')), findsOneWidget);
-            await pumpAs(tester, bm.kiran, (c) => const MentorDeskScreen());
+            expect(
+              find.descendant(of: find.byKey(const ValueKey('status-line')), matching: find.text('Listed')),
+              findsOneWidget,
+            );
+            await pumpAs(tester, bm.kiran, (c) => const MyMentoringPage());
             await settle(tester);
-            expect(find.text('Active Mentees'), findsOneWidget, reason: 'the desk is open to an approved mentor');
-            expect(find.text('You Are Not a Mentor Yet'), findsNothing);
+            expect(find.text('Open to New Mentees'), findsOneWidget, reason: 'My Mentoring is an approved mentor\'s');
+            expect(hubTabsOf(tester), contains(HubTab.services));
           }
           await finishLive(tester);
         } finally {
@@ -693,7 +731,7 @@ void main() {
           await retryWhileFailed(tester, what: 'the mentor page');
           expect(thrown(tester), isNull);
           expectNoRawErrors(tester, 'the mentor page');
-          expect(find.text('Your Mentee'), findsOneWidget);
+          expect(find.text('My Mentee'), findsOneWidget);
           expect(find.text('Rohan Das'), findsWidgets);
           expect(find.textContaining('Action needed: respond to a time'), findsOneWidget);
           for (final words in ['Approve', 'Offer Another Time', 'Decline', 'Book a Session', 'Add Goal', goal]) {
@@ -723,7 +761,7 @@ void main() {
           await retryWhileFailed(tester, what: 'the mentee page');
           expect(thrown(tester), isNull);
           expectNoRawErrors(tester, 'the mentee page');
-          expect(find.text('Your Mentor'), findsOneWidget);
+          expect(find.text('My Mentor'), findsOneWidget);
           expect(find.text('Srikanth Sriramagiri'), findsWidgets);
           expect(find.text('Mentor Profile'), findsOneWidget);
           for (final words in ['Request a Time', 'Add Goal', goal, 'Draft my org chart']) {
@@ -761,49 +799,62 @@ void main() {
     );
   });
 
-  group('the desk screen, with every tab opened', () {
+  group('My Mentoring, with every mentor\'s tab opened', () {
     testWidgets(
-      'Overview, Requests, Mentees, Calendar, Work, Offerings, Hours, Earnings, Reviews and Settings each draw their real content',
+      'Overview, Mentor Engagements, Offerings, Calendar, Earnings and Settings (Availability, Reviews) each draw their real content',
       tags: const ['live'],
       timeout: const Timeout(Duration(minutes: 4)),
       (tester) async {
         if (!await liveScreenReady(tester)) return;
-        await pumpAs(tester, srikanth, (c) => const MentorDeskScreen());
+        await pumpAs(tester, srikanth, (c) => const MyMentoringPage());
         await settle(tester);
-        await retryWhileFailed(tester, what: 'the desk');
+        await retryWhileFailed(tester, what: 'My Mentoring');
         expect(thrown(tester), isNull);
-        expectNoRawErrors(tester, 'the desk');
+        expectNoRawErrors(tester, 'My Mentoring');
 
-        // The strip names every tab; Overview is open.
-        for (final tab in DeskTab.values) {
-          expect(find.text(tab.label), findsWidgets, reason: 'the strip shows ${tab.label}');
-        }
-        expect(find.text('Listed in the Directory'), findsOneWidget);
+        // The row holds a listed mentor's tabs; Overview is open (the Mentor Dashboard's, until 10 Dec's is swapped in).
+        expect(
+          hubTabsOf(tester),
+          containsAllInOrder([
+            HubTab.active,
+            HubTab.work,
+            HubTab.services,
+            HubTab.calendar,
+            HubTab.sales,
+            HubTab.settings,
+          ]),
+        );
+        expect(openHubTabOf(tester), HubTab.active);
+        expect(find.text('Open to New Mentees'), findsOneWidget);
         expect(find.text('Active Mentees'), findsOneWidget);
-        expect(find.text('Completed'), findsWidgets, reason: 'the tile that replaced Places open (no mentee limit)');
-        expect(find.byKey(const ValueKey('completeness')), findsOneWidget);
 
-        final probes = <DeskTab, List<String>>{
-          DeskTab.requests: ['ANSWERED LATELY'],
-          DeskTab.mentees: ['MENTORING NOW (2)', 'Yash Agarwal', 'Pooja Rathod', 'FINISHED'],
-          DeskTab.calendar: ['October 2026', 'Group Session', 'Paid Call'],
-          DeskTab.work: ['No Paid Work at Present'],
-          DeskTab.offerings: ['Storefront', 'Personal Interview & GD Preparation', 'Add a 1:1 Session'],
-          DeskTab.hours: ['Monday', 'Save Hours', 'Add a Window'],
-          DeskTab.earnings: ['No Earnings Yet', 'Awaiting Payout', 'Paid Out'],
-          DeskTab.reviews: ['FROM YOUR MENTEES', 'Anonymous mentee', 'Rating'],
-          DeskTab.settings: ['Meeting Modes', 'Your Time Zone', 'Your Standing Meeting Link'],
+        final probes = <HubTab, List<String>>{
+          HubTab.services: ['Storefront', 'Personal Interview & GD Preparation', 'Add a 1:1 Session'],
+          HubTab.sales: ['Statement', 'No Earnings Yet', 'Awaiting Settlement', 'Settled to You'],
+          HubTab.settings: ['Meeting Modes', 'My Time Zone', 'My Standing Meeting Link'],
         };
         for (final entry in probes.entries) {
-          final tab = find.text(entry.key.label);
-          await tester.ensureVisible(tab.first);
-          await tester.tap(tab.first);
+          await openHubTab(tester, entry.key);
           await settle(tester);
           await retryWhileFailed(tester, what: entry.key.label);
           expect(thrown(tester), isNull, reason: '${entry.key.label} threw');
           expectNoRawErrors(tester, entry.key.label);
           for (final words in entry.value) {
             expect(find.textContaining(words), findsWidgets, reason: '${entry.key.label} shows "$words"');
+          }
+        }
+        // Settings' Availability and Reviews (the Dashboard's, as pills, until the Settings tab of 10 Dec is swapped in).
+        final sections = <String, List<String>>{
+          'Availability': ['Monday', 'Save Hours', 'Add Hours'],
+          'Reviews': ['FROM MY MENTEES', 'Anonymous mentee', 'Rating'],
+        };
+        for (final entry in sections.entries) {
+          await tester.tap(find.text(entry.key).last);
+          await settle(tester);
+          await retryWhileFailed(tester, what: entry.key);
+          expect(thrown(tester), isNull, reason: '${entry.key} threw');
+          for (final words in entry.value) {
+            expect(find.textContaining(words), findsWidgets, reason: '${entry.key} shows "$words"');
           }
         }
         await finishLive(tester);

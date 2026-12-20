@@ -72,6 +72,47 @@ abstract class AccountRepository {
   /// `DELETE /credentials/me/:id`; the code also taken off a mentor profile, if any.
   Future<String?> deleteCredential(String id);
 
+  // --- the person's own cards: the résumé library, analytics, AI insights, mentors, Master Data -----------------
+  // A person's routes (`PERSON_ROLES`): the API refuses them to ICR's staff with a 403.
+
+  /// `GET /users/me/resumes`: every résumé in the library, the default first, then the latest changed.
+  Future<List<ResumeSummary>> libraryResumes();
+
+  /// `POST /users/me/resumes`: a new résumé from an uploaded file. The API refuses a sixth with its own sentence.
+  Future<ResumeSummary> addLibraryResume(String title, String fileUrl);
+
+  /// `PATCH /users/me/resumes/:id`: a new title, and a new file when [fileUrl] is given.
+  Future<ResumeSummary> saveLibraryResume(String id, {required String title, String? fileUrl});
+
+  /// `POST /users/me/resumes/:id/default`: the one talent search shows and the profile reads.
+  Future<ResumeSummary> makeDefaultResume(String id);
+
+  /// `DELETE /users/me/resumes/:id`. The default and one an application carries are refused.
+  Future<void> deleteLibraryResume(String id);
+
+  /// The bytes of one of the person's own private uploads (`GET /uploads/<file>` with the session). The sample
+  /// member has no files and throws [UnsupportedError].
+  Future<List<int>> fileBytes(String url);
+
+  /// `GET /users/me/profile-performance`: profile views and search appearances.
+  Future<ProfileStats> profilePerformance();
+
+  /// Whether the plan includes AI résumé insights (`GET /applications/quota`, `capabilities.aiInsights`).
+  Future<bool> resumeInsightsAllowed();
+
+  /// `GET /users/me/resume/insights`: the AI score and the tips (Career Pro; a 403 without it).
+  Future<ResumeTips> resumeInsights();
+
+  /// Up to three mentors for the profile: the ones matched to the person when their plan includes it
+  /// (`GET /mentorship/mentees/me/access` → `capabilities.mentorshipSmartMatch`, then
+  /// `GET /mentorship/mentors/recommended`), else, or when that is empty or refused, the directory's first
+  /// (`GET /mentorship/mentors?limit=3`).
+  Future<List<ProfileMentor>> profileMentors();
+
+  /// `GET /masters`: the industries and job functions Master Data offers, the seed lists standing in for one that
+  /// is empty or cannot be read.
+  Future<PreferenceMasters> masters();
+
   // --- other members -----------------------------------------------------------------------------------------
 
   /// `GET /members/:id` (the id or the profile slug). A hidden profile is a 404.

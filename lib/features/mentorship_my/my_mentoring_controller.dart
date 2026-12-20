@@ -1,11 +1,18 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/api/api_error.dart';
+import '../mentorship/mentor_saves.dart';
 import 'loader.dart';
 import 'mentoring_models.dart';
 import 'mentoring_repository.dart';
 import 'purchases_controller.dart';
 import 'mentoring_clock.dart';
+
+/// Which side of mentoring a page shows, as the website splits My mentoring: "Mentor Engagements" is the mentor's
+/// side (the people they mentor and who asks them to), "Mentoring Sessions" the mentee's (their mentors, what they
+/// asked for and bought). Owner, 16 Nov 2026, on Mentor Engagements → Requests: "are they my mentors or mentee ...
+/// down search should not be search mentors".
+enum MentoringSide { mentor, mentee }
 
 /// The tabs of "My mentoring", in the order the website lists them.
 enum MyTab {
@@ -55,7 +62,11 @@ class MyMentoringController extends ChangeNotifier {
     concerns = Loader(repository.concerns, _notify);
     focusOptions = Loader(repository.focusOptions, _notify);
     book = PurchasesBook(repository, _notify);
+    _stopHearing = MentorSaves.instance.listen(_heard);
   }
+
+  /// Stops following saves made on other screens ([MentorSaves]).
+  late final VoidCallback _stopHearing;
 
   final MentoringRepository repository;
 
@@ -217,14 +228,29 @@ class MyMentoringController extends ChangeNotifier {
     await intent.load();
   });
 
+  /// Takes [m] off the saved mentors, and tells the other screens, so their hearts empty too ([MentorSaves]).
   Future<String?> unsave(SavedMentor m) => _act(() async {
     await repository.unsaveMentor(m.mentorProfileId);
+    _drop(m.mentorProfileId);
+    MentorSaves.instance.announce(m.mentorProfileId, saved: false);
+  });
+
+  void _drop(String mentorProfileId) {
     saved.data = [
       for (final s in saved.data ?? const <SavedMentor>[])
-        if (s.mentorProfileId != m.mentorProfileId) s,
+        if (s.mentorProfileId != mentorProfileId) s,
     ];
     _notify();
-  });
+  }
+
+  /// A save made on another screen (a card's heart, a mentor's page): a mentor whose save was taken back leaves the
+  /// list at once, and a newly saved one is read in, once the list has been read.
+  void _heard(String mentorProfileId, bool isSaved) {
+    if (_disposed || !saved.loaded) return;
+    final listed = (saved.data ?? const <SavedMentor>[]).any((s) => s.mentorProfileId == mentorProfileId);
+    if (!isSaved && listed) _drop(mentorProfileId);
+    if (isSaved && !listed) saved.load();
+  }
 
   Future<String?> _act(Future<void> Function() action) async {
     try {
@@ -242,6 +268,7 @@ class MyMentoringController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _stopHearing();
     super.dispose();
   }
 

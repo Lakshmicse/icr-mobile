@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/api/api_error.dart';
 import 'package:icr_mobile/features/marketplace/quote_controller.dart';
+import 'package:icr_mobile/features/marketplace/quote_models.dart';
 import 'package:icr_mobile/features/rfq/demo_rfq_repository.dart';
 import 'package:icr_mobile/features/rfq/my_rfqs_screen.dart';
 import 'package:icr_mobile/features/rfq/post_rfq_controller.dart';
@@ -27,6 +28,7 @@ import 'package:icr_mobile/features/rfq/rfq_models.dart';
 import 'helpers/fonts.dart';
 import 'marketplace_fakes.dart';
 import 'rfq_fakes.dart';
+import 'work_email_fakes.dart';
 
 Poster _member(String role, {String? companyId = DemoRfqRepository.companyId, String? company = 'Acme Facilities'}) =>
     Poster(
@@ -263,28 +265,50 @@ void main() {
     SpyMarketplaceRepository refusing({required String? company}) =>
         _QuoteRepo(company)..failing['requestQuote'] = ApiError('Insufficient role permissions', statusCode: 403);
 
-    test('is told who can send it, and is not offered a new company', () async {
+    test('is told who can send it, in place of the form, and the API is not asked', () async {
+      final repo = refusing(company: 'co-mine');
+      final c = QuoteController(
+        repository: repo,
+        supplier: fakeSupplier('v1'),
+        workEmail: FakeWorkEmailRepository(companyRecruiter),
+      );
+      addTearDown(c.dispose);
+      await c.load();
+      expect(c.viewer, QuoteViewer.ineligible);
+      expect(await c.submit(), isFalse);
+      expect(c.error, quoteIneligibleNote);
+      expect(repo.calls, isNot(contains('requestQuote')));
+    });
+
+    test('a 403 the API words as a role reads the same note, never "Insufficient role permissions"', () async {
       final c = QuoteController(
         repository: refusing(company: 'co-mine'),
         supplier: fakeSupplier('v1'),
+        workEmail: FakeWorkEmailRepository(),
       );
       addTearDown(c.dispose);
       await c.load();
       expect(await c.submit(), isFalse);
-      expect(c.error, contains("Ask your company's admin"));
+      expect(c.error, quoteIneligibleNote);
       expect(c.error, isNot(contains('Insufficient')));
-      expect(c.error, isNot(contains('Create a company page')));
-      expect(c.needsCompany, isFalse, reason: 'founding another company is not the way for someone who has one');
     });
 
-    test('a source that cannot tell, or a person with no company, is told to found one, with the button', () async {
-      final c = QuoteController(repository: refusing(company: null), supplier: fakeSupplier('v1'));
+    test('a person with no company names the company and proves a work email, never told to found one', () async {
+      final repo = refusing(company: null);
+      final c = QuoteController(
+        repository: repo,
+        supplier: fakeSupplier('v1'),
+        workEmail: FakeWorkEmailRepository(personalSender),
+      );
       addTearDown(c.dispose);
       await c.load();
+      expect(c.viewer, QuoteViewer.buyer);
+      expect(c.needsWorkEmail, isTrue);
       expect(await c.submit(), isFalse);
-      expect(c.error, contains('Only a company can ask suppliers for quotes'));
-      expect(c.error, contains('Create a company page on ICR first'));
-      expect(c.needsCompany, isTrue);
+      expect(c.companyProblem, 'Enter your company or organisation name');
+      expect(c.emailProblem, 'Confirm your business email with the code we send to it');
+      expect(c.error, isNull);
+      expect(repo.calls, isNot(contains('requestQuote')));
     });
   });
 
@@ -293,7 +317,8 @@ void main() {
       final supplier = fakeSupplier('v1'); // its company is `co-v1` in the fakes
       final repo = _QuoteRepo(supplier.companyId)
         ..failing['requestQuote'] = ApiError('No valid companies to invite.', statusCode: 400);
-      final c = QuoteController(repository: repo, supplier: supplier);
+      // A buyer's name and number are filled in, so the request reaches the API.
+      final c = QuoteController(repository: repo, supplier: supplier, workEmail: FakeWorkEmailRepository());
       addTearDown(c.dispose);
       await c.load();
       expect(await c.submit(), isFalse);
@@ -304,7 +329,7 @@ void main() {
     test('the same sentence for someone else listing is shown as the API says it', () async {
       final repo = _QuoteRepo('co-mine')
         ..failing['requestQuote'] = ApiError('No valid companies to invite.', statusCode: 400);
-      final c = QuoteController(repository: repo, supplier: fakeSupplier('v1'));
+      final c = QuoteController(repository: repo, supplier: fakeSupplier('v1'), workEmail: FakeWorkEmailRepository());
       addTearDown(c.dispose);
       await c.load();
       expect(await c.submit(), isFalse);

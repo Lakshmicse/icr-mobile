@@ -126,10 +126,10 @@ Future<void> finishPayment(BuildContext context, MentorshipLinks links, PaymentO
   if (gateway != null) {
     final paid = await checkout.runCheckout(context, gateway, title: 'Payment');
     say(switch (paid) {
-      checkout.PaymentOutcome.success => 'Payment received. You will find it under My Mentoring.',
+      checkout.PaymentOutcome.success => 'Payment received. You will find it under My Mentoring Sessions.',
       checkout.PaymentOutcome.failure => 'The payment failed. Nothing was charged.',
       checkout.PaymentOutcome.cancelled =>
-        'The payment was not completed. If you paid, it will appear under My Mentoring within a minute.',
+        'The payment was not completed. If you paid, it will appear under My Mentoring Sessions within a minute.',
     });
     return;
   }
@@ -305,7 +305,7 @@ class _PayFormState extends State<_PayForm> {
     final at = p.booking?.scheduledAt ?? req?.scheduledAt;
     final confirmed = p.status == PurchaseStatus.confirmed;
     return MentoringForm(
-      title: confirmed ? 'Pay for Your Session' : 'Pay to Confirm',
+      title: confirmed ? 'Pay for My Session' : 'Pay to Confirm',
       subtitle: p.mentor == null ? null : 'With ${p.mentor!.name}',
       submitLabel: quote.chargedPaisa == 0
           ? (confirmed ? 'Pay with a Session Credit' : 'Book with a Session Credit')
@@ -401,7 +401,7 @@ class _PayTermFormState extends State<_PayTermForm> {
       ),
     );
     return MentoringForm(
-      title: t.programme ? 'Pay for Your Programme' : 'Pay for Your Plan',
+      title: t.programme ? 'Pay for My Programme' : 'Pay for My Plan',
       subtitle: '${t.title}${t.counterpart == null ? '' : ' with ${t.counterpart!.name}'}',
       submitLabel: t.totalPaisa == 0 ? 'Start' : 'Pay ${inr(t.totalPaisa)}',
       busy: _busy,
@@ -474,7 +474,8 @@ Future<bool> showReportIssueSheet(BuildContext context, PurchasesBook book, Serv
   // No name here (owner, 7 Nov 2026: "where is this text coming that Rashmmi will look into issue?").
   subtitle: 'ICR reviews your report and asks the mentor to respond.',
   label: 'What Went Wrong',
-  hint: 'The file would not open',
+  // An example only where it fits: a file is what a resource sells. The website's report gives none.
+  hint: p.type == ServiceType.resource ? 'The file would not open' : '',
   submitLabel: 'Send Report',
   minLength: minReportNote,
   maxLength: 2000,

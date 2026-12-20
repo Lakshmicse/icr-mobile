@@ -86,7 +86,7 @@ enum RfqVisibility {
 enum BidStatus {
   pending('PENDING', 'New'),
   shortlisted('SHORTLISTED', 'Shortlisted'),
-  rejected('REJECTED', 'Declined'),
+  rejected('REJECTED', 'Not Shortlisted'),
   awarded('AWARDED', 'Awarded');
 
   const BidStatus(this.wire, this.label);
@@ -661,7 +661,10 @@ enum MyView {
   draft('DRAFT', 'Drafts'),
   awarded('AWARDED', 'Awarded'),
   ended('ENDED', 'Ended'),
-  attention('ATTENTION', 'Waiting on You'),
+
+  /// Live requirements with responses to review: the website's "Pending Responses" tile. Until 11 Dec 2026 it read
+  /// "Waiting on You", the website's old name, and the action card above the rows shared it (B11).
+  attention('ATTENTION', 'Pending Responses'),
   closing('CLOSING', 'Closing Soon');
 
   const MyView(this.wire, this.label);

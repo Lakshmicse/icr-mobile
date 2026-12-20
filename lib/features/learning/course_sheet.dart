@@ -14,12 +14,20 @@ import '../library/library_models.dart' show DocumentBytes, PreviewKind;
 import '../library/pdf_engine.dart';
 import '../library/preview_runner.dart';
 import '../library/widgets/document_viewer_screen.dart';
+import '../learning_hub/hub_models.dart' show Institute;
+import '../learning_hub/learning_doors.dart' show pushLearningPage;
+import '../learning_hub/partner_screen.dart';
+import 'course_faq.dart';
+import 'course_framework.dart';
 import 'course_sheet_controller.dart';
+import 'enrol/enrol_flow.dart';
+import 'enrol/price_breakdown.dart';
 import 'learning_controller.dart';
 import 'learning_format.dart';
 import 'learning_models.dart';
 import 'learning_styles.dart';
 import 'widgets/course_bottom_bar.dart';
+import 'widgets/course_more_sections.dart';
 import 'widgets/course_picture.dart';
 import 'widgets/cover_pill.dart';
 import 'widgets/brochure_sheet.dart';
@@ -27,19 +35,31 @@ import 'widgets/course_sections.dart';
 import 'widgets/enquiry_sheet.dart';
 import 'widgets/place_status.dart';
 import 'widgets/run_tile.dart';
-import 'course_checkout.dart';
 
 /// The website's page for [course] (`/learning/professional-development/<code>`), which the app opens as this sheet.
 String courseSitePath(Course course) => '/learning/professional-development/${course.code}';
 
-/// Opens a course over the list, as the Course page design.
+/// Opens a course over the list, as the Course page design. The list's courses go with it, for the cart's and the
+/// foot's suggestions.
 Future<void> showCourseSheet(BuildContext context, Course course) async {
   final learning = context.read<LearningController>();
-  final controller = CourseSheetController(repository: learning.repository, seed: course, onChanged: learning.update)
-    ..load();
+  final controller = CourseSheetController(
+    repository: learning.repository,
+    seed: course,
+    onChanged: learning.update,
+    catalogue: learning.courses,
+  )..load();
+  await _presentCourseSheet(context, controller);
+}
+
+/// The sheet for [controller]'s course, over whatever is open (a list, or another course's sheet); the controller is
+/// disposed once it closes.
+Future<void> _presentCourseSheet(BuildContext context, CourseSheetController controller) async {
   await showDetailSheet<void>(
     context,
-    place: courseSitePath(course),
+    place: courseSitePath(controller.course),
+    // What the sheet says about a place is drawn on the sheet, not on the page under it (B5).
+    ownMessages: true,
     body: (_) => ChangeNotifierProvider.value(value: controller, child: const CourseSheetBody()),
     bottomBar: (_) => ChangeNotifierProvider.value(value: controller, child: const CourseSheetBar()),
   );
@@ -57,6 +77,7 @@ class CourseSheetBody extends StatelessWidget {
     final overview = course.description ?? course.summary;
     final contact = course.contact;
     final about = course.aboutCertificate;
+    final related = controller.related(RelatedCoursesRail.limit);
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -129,6 +150,25 @@ class CourseSheetBody extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
+          // Over the button, as the website's panel: why nothing can be joined, or what a place costs.
+          if (!course.enrolled && controller.closed) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 15.5),
+              child: Callout(
+                key: ValueKey('enrolment-closed'),
+                text:
+                    'Enrolment is closed and no batch is open. Register your interest and we will tell you when the '
+                    'next one opens.',
+              ),
+            ),
+            const SizedBox(height: 10),
+          ] else if (!course.enrolled && (controller.covered || controller.shownPrice.listPaisa > 0)) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 15.5),
+              child: CoursePriceLine(controller: controller),
+            ),
+            const SizedBox(height: 9),
+          ],
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 15.5),
             // A place the member holds replaces the button with what it is and "Withdraw", as the website's panel does.
@@ -143,6 +183,17 @@ class CourseSheetBody extends StatelessWidget {
                     onPressed: () => addToCart(context, controller),
                   ),
           ),
+          if (!course.enrolled && !controller.closed && controller.full && controller.waitlistOn) ...[
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 15.5),
+              child: Text(
+                'This batch is full. Joining the waitlist holds your place in order.',
+                key: const ValueKey('full-caption'),
+                style: LearningText.caption,
+              ),
+            ),
+          ],
           // Only a course with a brochure offers it, as the website's course page shows its prospectus link only
           // then (owner, 2 Nov 2026: a greyed button on the 35 courses without one read as a form that would not
           // open).
@@ -167,14 +218,34 @@ class CourseSheetBody extends StatelessWidget {
             const SizedBox(height: 24.3),
             const SectionRule(),
           ],
+          if (course.provider != null) ...[
+            _accreditedBy(context, course.provider!, course.certificateBadges),
+            const SizedBox(height: _sectionGap),
+            const SectionRule(),
+          ],
           if (course.modules.isNotEmpty) ...[
             CourseOutline(modules: course.modules),
             const SizedBox(height: 9.3),
             const SectionRule(),
           ],
+          if (WhatItCovers.shows(course)) ...[
+            WhatItCovers(course: course),
+            const SizedBox(height: _sectionGap),
+            const SectionRule(),
+          ],
           if (course.audience.isNotEmpty) ...[
             WhoShouldAttend(audience: course.audience),
             const SizedBox(height: 8.2),
+            const SectionRule(),
+          ],
+          if (course.prerequisites.isNotEmpty) ...[
+            CoursePrerequisites(items: course.prerequisites),
+            const SizedBox(height: 4),
+            const SectionRule(),
+          ],
+          if (formatsOf(course).isNotEmpty) ...[
+            HowItIsTaught(formats: formatsOf(course)),
+            const SizedBox(height: 6),
             const SectionRule(),
           ],
           if (contact != null) ...[
@@ -190,47 +261,99 @@ class CourseSheetBody extends StatelessWidget {
             const SizedBox(height: 8.6),
             const SectionRule(indent: 10),
           ],
-          if (about != null) AboutCertificate(badges: course.certificateBadges, text: about),
-          if (controller.reviews.isNotEmpty)
+          if (about != null) ...[
+            AboutCertificate(badges: course.certificateBadges, text: about),
+            const SizedBox(height: _sectionGap),
+            const SectionRule(),
+          ],
+          WhatYouGet(lines: whatYouGet(course)),
+          const SizedBox(height: 5),
+          const SectionRule(),
+          if (related.isNotEmpty) ...[
+            RelatedCoursesRail(courses: related, onOpen: (c) => openRelatedCourse(context, controller, c)),
+            const SizedBox(height: _sectionGap),
+            const SectionRule(),
+          ],
+          CourseFaqSection(faqs: courseFaqs(course)),
+          const SizedBox(height: _sectionGap),
+          if (controller.reviews.isNotEmpty) ...[
+            const SectionRule(),
             Testimonials(
               reviews: controller.reviews,
               total: controller.reviewTotal,
               expanded: controller.allReviews,
               onToggle: controller.toggleAllReviews,
             ),
+          ],
           const SizedBox(height: 24),
         ],
       ],
     );
   }
 
-  /// What a place the member holds is, in a sentence.
+  /// What a place the member holds is, in a sentence. A requested place on a partner's course is confirmed by the
+  /// institute, as the website says.
   static String placeMessage(Course course) => switch (course.enrolment?.status) {
     EnrolmentStatus.confirmed => 'Your place on ${course.title} is confirmed.',
     EnrolmentStatus.waitlisted => 'You are on the waitlist for ${course.title}.',
     EnrolmentStatus.completed => 'You have completed ${course.title}.',
+    _ when course.provider != null => 'Place requested. ${course.provider!.name} will confirm it.',
     _ => 'Place requested. ICR will confirm it by email.',
   };
 
-  /// "Add to cart": a free place (or a waitlist place) is taken here; a paid one is bought and paid for in the app's
-  /// own payment view (`buyCoursePlace`); a place already held says so.
-  static Future<void> addToCart(BuildContext context, CourseSheetController controller) async {
-    if (controller.course.enrolled) {
-      showMessage(context, placeMessage(controller.course));
-      return;
-    }
-    if (!controller.canAct) return;
-    if (controller.paidPlace) {
-      final message = await buyCoursePlace(context, controller.course, run: controller.selectedRun);
-      if (!context.mounted) return;
-      await controller.load();
-      if (context.mounted && message.isNotEmpty) showMessage(context, message);
-      return;
-    }
-    final message = await controller.enrol();
-    if (!context.mounted) return;
-    showMessage(context, message ?? placeMessage(controller.course));
+  /// The big button and the bar's, answered as the website's enrolment panel answers them (`startEnrolment`): the
+  /// cart and then the enrol sheet, where a place is requested or bought; a full run's waitlist straight in the enrol
+  /// sheet; a closed course's interest on the contact page. A place already held says so.
+  static Future<void> addToCart(BuildContext context, CourseSheetController controller) =>
+      startEnrolment(context, controller);
+
+  /// A suggested course (the foot's Related Courses, the cart's Frequently Bought Together), opened over this one on
+  /// the same source, telling the same list, with the same catalogue.
+  static Future<void> openRelatedCourse(BuildContext context, CourseSheetController controller, Course course) {
+    final next = CourseSheetController(
+      repository: controller.repository,
+      seed: course,
+      onChanged: controller.onChanged,
+      sales: controller.sales,
+      catalogue: controller.catalogue,
+    )..load();
+    return _presentCourseSheet(context, next);
   }
+
+  /// Opens the awarding body's page in the app (its courses); a test swaps it.
+  static Future<void> Function(BuildContext context, Institute institute) openInstitute = _openInstitute;
+
+  static Future<void> _openInstitute(BuildContext context, Institute institute) =>
+      pushLearningPage<void>(context, (route, back) => PartnerScreen(institute: institute, onBack: back));
+
+  /// The bottom gap of a section added on 11 Dec 2026, before its rule.
+  static const _sectionGap = 12.0;
+
+  static Widget _accreditedBy(BuildContext context, CourseProvider provider, List<FeedPicture> badges) {
+    final website = provider.website?.trim();
+    return AccreditedBy(
+      provider: provider,
+      // The institute's logo as About the Certificate shows it (`certificateBadges` is that logo).
+      logo: badges.isEmpty ? null : badges.first,
+      onVisit: website == null || website.isEmpty ? null : () => openExternal(context, websiteUri(website)),
+      onViewCourses: provider.slug == null
+          ? null
+          : () => openInstitute(
+              context,
+              Institute(
+                id: provider.id,
+                name: provider.name,
+                slug: provider.slug,
+                logo: provider.logo,
+                website: provider.website,
+                verified: provider.verified,
+              ),
+            ),
+    );
+  }
+
+  /// An institute's website as typed ("skystar.in") made an address the phone can open.
+  static Uri websiteUri(String website) => Uri.parse(website.contains('://') ? website : 'https://$website');
 
   /// The phone's PDF renderer and the background runner the brochure viewer uses; a test swaps them.
   static PdfEngine Function() brochurePdf = PlatformPdfEngine.new;
@@ -327,7 +450,8 @@ class CourseSheetBar extends StatelessWidget {
       enabled: controller.canAct && !course.enrolled,
       held: course.enrolled,
       onAction: () => CourseSheetBody.addToCart(context, controller),
-      onBrochure: () => CourseSheetBody.openBrochure(context, controller),
+      // Only a course with a brochure has the glyph, as only it has the body's DOWNLOAD BROCHURE.
+      onBrochure: course.brochureUrl == null ? null : () => CourseSheetBody.openBrochure(context, controller),
     );
   }
 }
@@ -553,7 +677,7 @@ class _NoRuns extends StatelessWidget {
     final parts = [
       if (starts != null) 'Next cohort starts ${runDates(starts, null)}' else 'Dates on enquiry',
       ?course.durationLabel,
-      ?course.deliveryMode,
+      ?deliveryModeText(course.deliveryMode),
     ];
     return Row(
       children: [

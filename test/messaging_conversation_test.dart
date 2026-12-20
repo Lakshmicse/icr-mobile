@@ -795,6 +795,211 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Pin to Top'), findsOneWidget, reason: 'still not pinned');
     });
+
+    group('a room: how many are in it, and who', () {
+      const dev = ChatPerson(id: 'dev', firstName: 'Dev', lastName: 'Rao');
+
+      FakeMessagingRepository room({
+        List<ChatPerson> people = const [me, sarah, david],
+        ConversationKind kind = ConversationKind.groupSession,
+        String title = 'Group session · BMS Clinic',
+        List<ThreadParty> parties = const [],
+        String? hostId,
+        ContextCompany? company,
+      }) => FakeMessagingRepository(
+        rows: [convo('room', people: people, kind: kind, title: title, parties: parties)],
+        threads: {
+          'room': [msg('r1', 'room', me, 'Welcome, everyone.', ago: 30)],
+        },
+        contexts: {
+          'room': ConversationContext(
+            kind: kind,
+            company: company,
+            groupSession: kind == ConversationKind.groupSession
+                ? ContextGroupSession(id: 'g1', title: 'BMS Clinic', hostId: hostId)
+                : null,
+          ),
+        },
+      );
+
+      Finder rowsOfSheet() =>
+          find.descendant(of: find.byKey(const ValueKey('members-list')), matching: find.byType(ListTile));
+
+      testWidgets('one person is "1 person", and a batch\'s group of two is still a room that says what it is', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          repository: room(people: const [me]),
+          id: 'room',
+        );
+        expect(text('Group Session · 1 person'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox());
+        await pump(
+          tester,
+          repository: room(
+            people: const [me, sarah],
+            kind: ConversationKind.batch,
+            title: 'FM Fundamentals · March 2027',
+          ),
+          id: 'room',
+        );
+        expect(text('Batch Group · 2 people'), findsOneWidget);
+        expect(text('Sarah Jenkins'), findsNothing, reason: 'named for the batch, not for the one other person');
+        await tester.tap(find.byKey(const ValueKey('thread-menu')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('thread-menu-block')), findsNothing, reason: 'a course group is not a 1:1');
+        expect(find.byKey(const ValueKey('thread-menu-members')), findsOneWidget);
+      });
+
+      testWidgets("tapping a room's header lists who is in it: you, the host, then by name; a person opens", (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          repository: room(people: const [sarah, david, me, dev], hostId: 'david'),
+          id: 'room',
+        );
+        await tester.tap(find.byKey(const ValueKey('thread-header')));
+        await tester.pumpAndSettle();
+        expect(find.text('Members (4)'), findsOneWidget);
+        expect(tester.widgetList<ListTile>(rowsOfSheet()).map((t) => (t.key! as ValueKey<String>).value), [
+          'member-me',
+          'member-david',
+          'member-dev',
+          'member-sarah',
+        ]);
+        Finder line(String row, String words) =>
+            find.descendant(of: find.byKey(ValueKey('member-$row')), matching: find.text(words));
+        expect(line('me', 'You'), findsOneWidget);
+        expect(line('david', 'Host'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('member-me')));
+        await tester.pumpAndSettle();
+        expect(routed, isEmpty, reason: "the reader's own row is not a link");
+        expect(find.text('Members (4)'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('member-sarah')));
+        await tester.pumpAndSettle();
+        expect(routed, ['member {userId: sarah}']);
+        expect(find.text('Members (4)'), findsNothing, reason: 'the sheet closes as the profile opens');
+      });
+
+      testWidgets('View Members in the menu opens the same list; a company taking part opens its page', (tester) async {
+        const acme = ThreadParty(companyId: 'co-acme', name: 'Acme FM', topic: 'SALES');
+        await pump(
+          tester,
+          repository: room(parties: const [acme]),
+          id: 'room',
+        );
+        await tester.tap(find.byKey(const ValueKey('thread-menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('View Members'));
+        await tester.pumpAndSettle();
+        expect(find.text('Members (3)'), findsOneWidget, reason: 'people, as the header counts them');
+        expect(find.text('Companies'), findsOneWidget);
+        expect(find.text('Company · Sales & Quotes'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('member-company-co-acme')));
+        await tester.pumpAndSettle();
+        expect(routed, ['company.page {companyId: co-acme}']);
+      });
+
+      testWidgets('a one-to-one has no View Members: its header opens the person', (tester) async {
+        await pump(tester);
+        await tester.tap(find.byKey(const ValueKey('thread-menu')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('thread-menu-members')), findsNothing);
+      });
+
+      // The API's full context leaves a batch out of `personal` (conversation-context.service.ts:343), so a batch
+      // group whose other people all share one company carries that company (B10, 11 Dec 2026). The room still reads
+      // as the batch: no industry and city in place of the count, no tick beside its name.
+      const client = ContextCompany(
+        id: 'co-client',
+        name: 'Acme Facilities',
+        industry: 'Facility Management',
+        city: 'Mumbai',
+        verified: true,
+      );
+      FakeMessagingRepository batchOf(List<ChatPerson> people) =>
+          room(people: people, kind: ConversationKind.batch, title: 'FM Fundamentals · March 2027', company: client);
+      Finder inHeader(Finder f) => find.descendant(of: find.byKey(const ValueKey('thread-header')), matching: f);
+
+      testWidgets("a batch's group of two never reads as the company its others share: no line, no tick, no Block", (
+        tester,
+      ) async {
+        await pump(tester, repository: batchOf(const [me, sarah]), id: 'room');
+        expect(inHeader(find.text('FM Fundamentals · March 2027')), findsOneWidget);
+        expect(text('Batch Group · 2 people'), findsOneWidget);
+        expect(text('Facility Management • Mumbai'), findsNothing, reason: "the company's facts are not the room's");
+        expect(inHeader(find.byIcon(Icons.verified)), findsNothing, reason: "the company's tick is not the room's");
+        expect(inHeader(find.byKey(const ValueKey('verified-badge'))), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('thread-menu')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('thread-menu-block')), findsNothing, reason: 'a course group is not a 1:1');
+        expect(find.byKey(const ValueKey('thread-menu-members')), findsOneWidget);
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('thread-header')));
+        await tester.pumpAndSettle();
+        expect(find.text('Members (2)'), findsOneWidget);
+        expect(tester.widgetList<ListTile>(rowsOfSheet()).map((t) => (t.key! as ValueKey<String>).value), [
+          'member-me',
+          'member-sarah',
+        ]);
+        expect(routed, isEmpty, reason: 'the header opens who is in it, not the company');
+      });
+
+      testWidgets('the same batch group of three still says how many are in it', (tester) async {
+        await pump(tester, repository: batchOf(const [me, sarah, david]), id: 'room');
+        expect(text('Batch Group · 3 people'), findsOneWidget);
+        expect(text('Facility Management • Mumbai'), findsNothing);
+        expect(inHeader(find.byIcon(Icons.verified)), findsNothing);
+      });
+
+      // Android 15 and later draw the app behind the navigation bar (the app targets SDK 36), and a modal sheet's
+      // `useSafeArea` keeps only the top and the sides clear: the sheet keeps its own rows above the bar.
+      testWidgets("Members keeps every row above the phone's navigation bar, the last one too", (tester) async {
+        tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+        tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+        addTearDown(tester.view.reset);
+        const clear = 844 - 48.0;
+        Future<void> openMembers() async {
+          await tester.tap(find.byKey(const ValueKey('thread-header')));
+          await tester.pumpAndSettle();
+        }
+
+        // The tester's own case: a batch's group of one, where "You" is the only row.
+        await pump(
+          tester,
+          repository: room(people: const [me], kind: ConversationKind.batch, title: 'FM Fundamentals · March 2027'),
+          id: 'room',
+        );
+        await openMembers();
+        expect(find.text('Members (1)'), findsOneWidget);
+        expect(tester.getRect(find.byKey(const ValueKey('member-me'))).bottom, lessThanOrEqualTo(clear));
+
+        // A room too long for the sheet, scrolled to its end.
+        await tester.pumpWidget(const SizedBox());
+        final many = [
+          me,
+          for (var i = 1; i <= 14; i++) ChatPerson(id: 'p$i', firstName: 'Member', lastName: '$i'.padLeft(2, '0')),
+        ];
+        await pump(
+          tester,
+          repository: room(people: many),
+          id: 'room',
+        );
+        await openMembers();
+        expect(find.text('Members (15)'), findsOneWidget);
+        await tester.drag(find.byKey(const ValueKey('members-list')), const Offset(0, -3000));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(find.byKey(const ValueKey('member-p14'))).bottom, lessThanOrEqualTo(clear));
+      });
+    });
   });
 
   group('a company inbox thread (Done, Spam, assign)', () {

@@ -1,0 +1,17 @@
+{
+  "_request": {
+    "method": "POST",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/invitations",
+    "viewer": "buyer@icr.test",
+    "status": 409,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §6.6 (rule 3), §10.1"
+  },
+  "body": {
+    "code": "GROUP.INVITE_LIMIT",
+    "statusCode": 409,
+    "message": "You have sent 100 invitations for this group today. You can send more tomorrow.",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/invitations",
+    "timestamp": "2026-12-03T06:00:00.000Z"
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/invitations",
+    "viewer": "companyadmin@icr.test",
+    "status": 200,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §2.5, §3.3"
+  },
+  "body": [
+    {
+      "group": {
+        "id": "cmwswohec0001myt0j0l1o8nn",
+        "slug": "facility-heads-check-mwswohea",
+        "name": "Facility Heads Bengaluru",
+        "description": "For people who run facilities across Bengaluru: hard and soft services, vendors, audits and the odd 2 a.m. chiller call.",
+        "logoUrl": null,
+        "coverUrl": null,
+        "visibility": "PRIVATE",
+        "listed": true,
+        "topics": [
+          "hvac",
+          "audits"
+        ],
+        "industries": [
+          "FM_SERVICES"
+        ],
+        "location": "Bengaluru, India",
+        "memberCount": 5,
+        "joinApproval": "ADMIN",
+        "viewerRole": null,
+        "viewerStatus": "INVITED"
+      },
+      "invitedBy": {
+        "id": "cmuwohh9p000emyasx14j5xth",
+        "profileSlug": "bina-branchadmin",
+        "firstName": "Bina",
+        "lastName": "BranchAdmin",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "E2E Test Vendor Co"
+      },
+      "invitedAt": "2026-12-02T11:20:00.000Z",
+      "needsApproval": false
+    },
+    {
+      "group": {
+        "id": "cmwuf3m0m004smygkpjcy1pc5",
+        "slug": "pune-site-heads-preview-49f38b",
+        "name": "Pune Site Heads (preview)",
+        "description": "For the people who run facilities across Pune: handovers, vendors, audits and the odd 2 a.m. chiller call.",
+        "logoUrl": null,
+        "coverUrl": null,
+        "visibility": "PUBLIC",
+        "listed": true,
+        "topics": [],
+        "industries": [
+          "FM_SERVICES"
+        ],
+        "location": null,
+        "memberCount": 3,
+        "joinApproval": "ADMIN",
+        "viewerRole": null,
+        "viewerStatus": "INVITED"
+      },
+      "invitedBy": {
+        "id": "cmuwohhij000hmyas5lcsccm4",
+        "profileSlug": "bhavna-buyer",
+        "firstName": "Bhavna",
+        "lastName": "Buyer",
+        "avatarUrl": null,
+        "headline": null,
+        "company": null
+      },
+      "invitedAt": "2026-11-30T09:05:00.000Z",
+      "needsApproval": true
+    }
+  ]
+}

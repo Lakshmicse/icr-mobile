@@ -83,6 +83,8 @@ Fixed then: the live test wrote a salary report and an interview experience to G
 
 ## The company page (`CompanyInsightsScreen`)
 
+**Changed on 11 Dec 2026.** `CompanyInsightsScreen` now opens the single company page described in `docs/screens/company_page.md`. Its tabs are Overview, Services, Products, Jobs, People and Reviews. Salaries and Interviews are gone, as on the website, and their old links open Overview. Anyone may review a company except its own active admins, so its employees may review it too (MART-13). The rest of this section describes the page as it was before that date.
+
 Opened from the job sheet (company name, logo, + Follow, faces, "Reviews, salaries and interviews"), from any career row, or by id.
 
 - Header: logo tile, name, "kind • size • city", the rating (average, stars, count) once there are approved reviews, and "See the company page" (`onOpenCompany`). Read from `GET /companies/:id` when the opener knew only the id.
@@ -145,13 +147,8 @@ One scrolling form (all cards built, so the checklist can always jump to the one
 
 ## Applicants (`ApplicantsScreen`) and one application (`ApplicantDetailScreen`)
 
-**The pipeline** (`GET /jobs/:id/applications`): the job and "9 applicants • 2 not viewed"; stage tabs with counts (All, Applied, In review, Interview, Offer, Hired, Not selected); **sort** (most recent, best match, most qualified); **rating filter** (3, 4, 5 stars and up); **Qualified** (met every must-have question and not archived automatically for missing one). A row: photo or initials, name, headline, company and years, the stage, the match, "2 of 3 met", the unviewed dot (a new application nobody on the team has opened), the stars (tap to rate; a refusal takes them back), the next interview or the offer's state, and a menu with **only the moves the API allows from that stage** (`ALLOWED_APPLICATION_TRANSITIONS`): review, interview, offer, hired, reject. A move shows at once and is put back with the API's sentence if refused; **Reject** asks for a reason first and sends it with the move.
-
-**The application** (`GET /applications/:id` and `/events`; opening it is the team's "viewed" receipt): who applied (headline, company, place, years, skills, when and how, expected pay, notice), email / résumé / LinkedIn / profile links, the cover note, an AI summary when there is one, the **screening answers marked against your bar** (met, below your bar, misses a must-have, not graded), the **interviews** (when, mode, panel, notes, scorecards; **Reschedule**, **Cancel** (asks first), and for a round whose time has passed **Mark done** / **No-show**), the **offer** (amount, joining and reply-by dates, the candidate's note), your **notes and rating**, and the **activity** trail. **Next step** buttons: the move forward (filled) and the others, **Schedule interview**, **Make an offer**, **Message** (the thread with the applicant, in the app), **Reject**.
-
-- *Schedule / Reschedule* (`InterviewSheet`; also "Schedule interview" in a pipeline row's ⋮ menu, as the website's row menu, at every stage the website allows — Applied, In review, Interview and Offer, `schedulableStages`): round name, date, time, 30 / 45 / 60 / 90 minutes, video (link) / in person (address, map link) / phone, notes for the panel, and the panel from `GET /team/members` (the booker is ticked); the sheet checks what the API checks (a future time, a panel, an address for an in-person round, https links) and keeps the API's refusal under the button with everything typed.
-- *Make an offer* (`OfferSheet`): salary, per year / month / hour, job title, joining date, reply-by date, note; **Save draft** or **Send offer** (sending moves the application to Offer). A draft offer has **Send** and **Edit** on its card; a sent offer can be changed but not sent twice. One live offer at a time.
-- *Hired* is final: the API allows no move out of it.
+Moved to `docs/screens/hiring.md` on 11 Dec 2026: the list (counts from the pipeline's summary, paging, empty states, the reject sheet) and the application page.
+The pipeline's stages are Applied, Screening, Interview, Offer, Hired and Rejected, and a rejection, like a hire, is final.
 
 ## Proved by
 
@@ -169,7 +166,7 @@ One scrolling form (all cards built, so the checklist can always jump to the one
 | The rules: JOB_LIMITS, `jobPublishBlockers` (every blocker), description <-> HTML, `JobDraft` (save rules, wire body), screening rules, interview and offer rules, the stage moves, the models | U `test/jobs_employer_rules_test.dart`; L `jobs_employer_live_test.dart` ("what the checklist names, the API refuses in the same words", "what a save may not hold") |
 | Post a job / Edit job: every field, suggestions, cities and seats, skills, pay, apply, deadline, checklist, save, publish, the gate, review, leaving, questions | W `test/jobs_post_test.dart`; L the composer and publishing groups |
 | Jobs you posted: figures, attention, tabs, search, sort, mine, paging, row states, the menu (pause, resume, close, reopen, duplicate, delete), refusals, non-hirers | W `test/jobs_employer_list_test.dart`; L the lifecycle, copy and list tests |
-| Applicants and the application: stages, sort, filters, moves, reject with a reason, rating, links, answers, notes, interviews (book, move, cancel, done, no-show), offers (draft, edit, send, hired), message | W `test/jobs_applicants_test.dart`; L the pipeline group and "the screens over the API" |
+| Applicants and the application: stages, sort, filters, moves, reject with a reason, rating, links, answers, notes, interviews (book, move, cancel, done, no-show), offers (draft, edit, send, hired), message | W `test/jobs_applicants_test.dart`, `test/pipeline_*_test.dart`; L the pipeline group and "the screens over the API" (all in `docs/screens/hiring.md` → Proved by) |
 
 ## What the API does not give
 
@@ -190,7 +187,7 @@ Run after `learning-jobs.ts`. Idempotent; `--remove` takes it all out and puts b
 | Bharat | The designed board is untouched ("My jobs 3", the Bengaluru alert, "2 new"): his second application moves to INTERVIEW (a round done, one to come), one application is withdrawn, two older saved searches, an invitation, bookmarks, one hidden job. |
 | Insights | Approved reviews, salaries (two roles with 5+ reports) and interview experiences on Global Infra and on Northwind; an empty *Insights Sandbox Co* the live tests write to. |
 
-**What the employer live tests cannot undo through the API, and what they do about it**: a posting is deleted at the end of its test; an application only moves forward (except *not selected*, which can come back to review), so the move test ends back in review; an interview round can be cancelled, not deleted; an offer cannot be withdrawn, so the offer test ends with the applicant hired and takes one of six spare applicants, **skipping with a message when all six are spent**: run `career.ts` again to reset them. Notes are marked "MOBILE-LIVE".
+**What the employer live tests cannot undo through the API, and what they do about it**: a posting is deleted at the end of its test; an application only moves forward and a rejection is final, so the move test leaves its sandbox applicant rejected (and skips, saying so, when an earlier run already did); an interview round can be cancelled, not deleted; an offer cannot be withdrawn, so the offer test ends with the applicant hired and takes one of six spare applicants, **skipping with a message when all six are spent**: run `career.ts` again to reset them. Notes are marked "MOBILE-LIVE".
 
 ## Slices
 

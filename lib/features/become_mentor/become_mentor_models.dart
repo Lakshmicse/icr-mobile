@@ -5,6 +5,7 @@
 library;
 
 import '../mentorship_my/mentoring_clock.dart';
+import '../mentorship_my/mentoring_models.dart' show meetingModes;
 
 DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;
 int _int(Object? v, [int fallback = 0]) => (v as num?)?.toInt() ?? fallback;
@@ -38,7 +39,7 @@ enum MentorStatus {
 
 /// `MentorAudience`: who a mentor is happy to hear from.
 enum MentorAudience {
-  earlyCareer('EARLY_CAREER', 'Early Career', 'Studying, or under two years of experience'),
+  earlyCareer('EARLY_CAREER', 'Early Career', 'Studying, or under two years in'),
   workingProfessional('WORKING_PROFESSIONAL', 'Working Professional', 'Established in an FM or CRE role'),
   careerSwitcher('CAREER_SWITCHER', 'Career Switcher', 'Coming from another discipline or sector'),
   peopleLeader('PEOPLE_LEADER', 'People Leader', 'Already leading a team or a portfolio'),
@@ -60,13 +61,8 @@ const mentorCadences = <String, String>{
   'ADHOC': 'As Needed',
 };
 
-/// `MentorshipMode`.
-const mentorModes = <String, String>{
-  'VIDEO': 'Video Call',
-  'PHONE': 'Phone',
-  'IN_PERSON': 'In Person',
-  'CHAT': 'Chat / Async',
-};
+/// `MentorshipMode`: the app's one map of the ways a mentor meets (`meetingModes`).
+const mentorModes = meetingModes;
 
 /// The 24 competency domains every ICR certification is mapped to: the labels a mentor's
 /// "areas of expertise" are stored as (the directory filters on them).
