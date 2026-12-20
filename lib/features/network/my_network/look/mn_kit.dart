@@ -48,12 +48,14 @@ abstract final class MnLook {
   static const bandHeight = 21 * _px;
   static const band = LiLook.groupGap;
 
-  /// A section's title row ("People you may know based on your recent activity"): 120 px (45.71 dp), the 18 sp words'
-  /// box (56 px, 21.33 dp) 32 px (12.19 dp) down; a wrapped title steps 22.5 dp a line (not captured: 1.25 em).
+  /// A section's title row ("People you may know based on your recent activity"): LinkedIn's is 120 px (45.71 dp), its
+  /// 18 sp words' box (56 px, 21.33 dp) 32 px (12.19 dp) down. The app's title is 16 sp (owner, 20 Dec 2026: "Reduce
+  /// Font Size" on "Manage my network", "Invites received" and "People you may know from …"), so its box is 16/18 of
+  /// LinkedIn's (18.96 dp) with the same 12.19 dp above and below; a wrapped title steps 20 dp a line (1.25 em).
   static const sectionRow = 120 * _px;
   static const sectionTextTop = 32 * _px;
-  static const sectionTitleLine = 56 * _px;
-  static const sectionTitlePitch = 22.5;
+  static const sectionTitleLine = 56 * _px * 16 / 18;
+  static const sectionTitlePitch = 20.0;
 
   /// The 16 dp arrow at a title row's end (n11: its box at x 383.2-399.2 dp, 12.19 dp from the edge, centred on the
   /// words' line).
@@ -237,8 +239,9 @@ abstract final class MnLook {
 /// The kit's type roles beyond `LiType`'s, made the same way: Roboto in Android's line box, `inherit: false`, the
 /// 14 sp roles tracked in as `LiType`'s are.
 abstract final class MnType {
-  /// A section's title on the landing and above a list: 18 sp, 600, #1A1A1A.
-  static final sectionTitle = _role('sectionTitle', 18, FontWeight.w600, LiLook.text);
+  /// A section's title on the landing and above a list: 16 sp, 600, #1A1A1A (LinkedIn's is 18 sp; the owner asked for
+  /// smaller on 20 Dec 2026).
+  static final sectionTitle = _role('sectionTitle', 16, FontWeight.w600, LiLook.text);
 
   /// A card's or a row's headline: 14 sp, 400, #666666.
   static final headline = _role('headline', 14, FontWeight.w400, LiLook.secondary);
@@ -1482,8 +1485,8 @@ class MnBand extends StatelessWidget {
   );
 }
 
-/// A section's title over its cards or rows (n11: "People you may know based on your recent activity"): 18 sp 600
-/// #1A1A1A, 12.19 dp from the top in a 45.71 dp row, two lines at most, [left] in from the start ([MnLook.side] on the
+/// A section's title over its cards or rows (n11: "People you may know based on your recent activity"): 16 sp 600
+/// #1A1A1A ([MnType.sectionTitle]), 12.19 dp from the top and the bottom of its row, two lines at most, [left] in from the start ([MnLook.side] on the
 /// landing, [MnLook.listSide] over a list) and as far from the end. With [onTap] it is a button and ends in LinkedIn's
 /// 16 dp arrow (n11's "Invitations" row); [trailing] replaces the arrow.
 class MnSectionHeader extends StatelessWidget {

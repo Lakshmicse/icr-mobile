@@ -20,10 +20,10 @@
 //   128 dp. n19's "Focused 0" chip is not drawn: ICR has no such filter (D6).
 // * Empty (`MnEmptyState`, measured on n20): the picture 117 px under the tabs, "No sent invitations" 24 sp 600.
 // * Under "No new invitations" (n19): the title's baseline at 1018 px, then 68 px down a band of 21 px (8 dp) of
-//   #F4F2EE (`LiLook.window`) from 1086 px; then "Suggestions for you": 18 sp (Roboto Medium 419 px against 421 px of
-//   ink; the kit's `MnType.sectionTitle`, 600), #1A1A1A, at x 16.4 dp (43 px), its baseline 85 px under the band's foot
-//   (1107 px; its flat letters end on 1191 px), in a block 120 px tall (the first row's photo at 1259 px, 12.4 dp under
-//   the row's top).
+//   #F4F2EE (`LiLook.window`) from 1086 px; then "Suggestions for you": LinkedIn's 18 sp (Roboto Medium 419 px against
+//   421 px of ink), drawn at the kit's `MnType.sectionTitle` (16 sp 600 since 20 Dec 2026, the owner's), #1A1A1A, at
+//   x 16.4 dp (43 px), its baseline 85 px under the band's foot (1107 px; its flat letters end on 1191 px), in a block
+//   120 px tall (the first row's photo at 1259 px, 12.4 dp under the row's top).
 // * Rows (`MnPersonRow`, the kit's numbers): photo 72 dp at x 16, words at x 100.2 dp, a row every 96.8 dp; n19's
 //   suggestion rows have no hairline between them; the invitations keep the website's hairlines. Connect 75.4 x 32 dp
 //   at x 320 dp ("Invite <name> to connect").
@@ -489,8 +489,8 @@ class _AfterEmptyTitle extends StatelessWidget {
   }
 }
 
-/// "Suggestions for you" over the rows (n19): 18 sp 600 #1A1A1A, 16 dp in, its baseline 85 px under the band, in a
-/// block 120 px tall (it grows with the reader's text size).
+/// "Suggestions for you" over the rows (n19): 16 sp 600 #1A1A1A (LinkedIn's 18 sp; owner, 20 Dec 2026), 16 dp in,
+/// its baseline 85 px under the band, in a block 120 px tall (it grows with the reader's text size).
 class _SuggestionsTitle extends StatelessWidget {
   const _SuggestionsTitle();
 
@@ -501,7 +501,8 @@ class _SuggestionsTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     final style = MnType.sectionTitle;
-    final baseline = _baseline * scaler.scale(18) / 18;
+    final size = style.fontSize ?? 16;
+    final baseline = _baseline * scaler.scale(size) / size;
     final below = math.max(0.0, _block - _baseline - _descentOf(style, scaler));
     return Padding(
       key: const Key('invitations.suggestions'),

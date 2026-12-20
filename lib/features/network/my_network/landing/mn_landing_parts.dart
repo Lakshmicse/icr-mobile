@@ -57,7 +57,7 @@ const mnSignInBody = 'Your invitations, connections and people you may know are 
 /// |---|---|---|
 /// | Band between two blocks | 21 px (8 dp) of #E9E5DF ([MnLook.bandHeight]) | n11 y 896-916, n12 y 168-188, 1620-1640 |
 /// | Band under "Invites received" | 42 px (16 dp) of #E9E5DF: the block's band and the next block's, stacked | n11 y 1037-1078 |
-/// | "Invites received" row | 120 px (45.71 dp), the kit's section row ([MnSectionHeader]) | n11 y 917-1036 |
+/// | "Invites received" row | 120 px (45.71 dp); the app's 43.34 dp at 16 sp (owner, 20 Dec 2026), the kit's section row ([MnSectionHeader]) | n11 y 917-1036 |
 /// | Title row to first card | 0: the row ends where the cards' edge starts | n11 y 1079-1198, n12 y 1641-1760 |
 /// | Under a grid's last row | 48 dp holding LinkedIn's 32 dp "Show all" (not built here, owner 3 Dec 2026); the app leaves [gridFoot] | n12 y 1494-1619 |
 /// | Top bar | slides away going down (content right under the status bar), back going up | n12-n17 |

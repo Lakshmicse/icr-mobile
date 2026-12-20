@@ -510,26 +510,29 @@ void main() {
   });
 
   group('titles, rows of places, tabs and the list header', () {
-    testWidgets('a section title is 45.71 dp; with a tap it is a button ending in the arrow', (tester) async {
-      final handle = tester.ensureSemantics();
-      var opened = 0;
-      await pump(
-        tester,
-        Column(
-          children: [
-            const MnSectionHeader(key: Key('plain'), title: 'People you may know'),
-            MnSectionHeader(key: Key('open'), title: 'Invitations (3)', onTap: () => opened++),
-          ],
-        ),
-      );
-      expect(tester.getSize(find.byKey(const Key('plain'))).height, moreOrLessEquals(45.71, epsilon: 0.01));
-      expect(find.descendant(of: find.byKey(const Key('plain')), matching: find.byType(LiIcon)), findsNothing);
-      final arrow = tester.getRect(find.descendant(of: find.byKey(const Key('open')), matching: find.byType(LiIcon)));
-      expect(liPhoneSize.width - arrow.right, moreOrLessEquals(MnLook.side, epsilon: 0.01));
-      await tester.tap(find.bySemanticsLabel('Invitations (3)'));
-      expect(opened, 1);
-      handle.dispose();
-    });
+    testWidgets(
+      'a section title is 43.34 dp (16 sp since 20 Dec 2026); with a tap it is a button ending in the arrow',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        var opened = 0;
+        await pump(
+          tester,
+          Column(
+            children: [
+              const MnSectionHeader(key: Key('plain'), title: 'People you may know'),
+              MnSectionHeader(key: Key('open'), title: 'Invitations (3)', onTap: () => opened++),
+            ],
+          ),
+        );
+        expect(tester.getSize(find.byKey(const Key('plain'))).height, moreOrLessEquals(43.34, epsilon: 0.01));
+        expect(find.descendant(of: find.byKey(const Key('plain')), matching: find.byType(LiIcon)), findsNothing);
+        final arrow = tester.getRect(find.descendant(of: find.byKey(const Key('open')), matching: find.byType(LiIcon)));
+        expect(liPhoneSize.width - arrow.right, moreOrLessEquals(MnLook.side, epsilon: 0.01));
+        await tester.tap(find.bySemanticsLabel('Invitations (3)'));
+        expect(opened, 1);
+        handle.dispose();
+      },
+    );
 
     testWidgets('a row of places: 48 dp, its count grouped, said with its label', (tester) async {
       final handle = tester.ensureSemantics();

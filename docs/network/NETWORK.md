@@ -511,7 +511,7 @@ The landing's own lengths, beside the kit's (`MnLandingLook` in `mn_landing_part
 |---|---|---|
 | Band between two blocks | 21 px (8 dp) of #E9E5DF (`MnLook.bandHeight`) | n11 y 896-916, n12 y 168-188, 1620-1640 |
 | Band under "Invites received" | 42 px (16 dp): the block's band and the next block's, stacked | n11 y 1037-1078 |
-| "Invites received" row | 120 px (45.71 dp), the kit's section row | n11 y 917-1036 |
+| "Invites received" row | 120 px (45.71 dp); the app's 43.34 dp at 16 sp (owner, 20 Dec 2026), the kit's section row | n11 y 917-1036 |
 | Title row to first card | 0: the row ends where the cards' edge starts | n11 y 1079-1198, n12 y 1641-1760 |
 | Under a grid's last row | LinkedIn's 48 dp holds its "Show all", not built (owner, 3 Dec); the app leaves 12 dp (`gridFoot`) | n12 y 1494-1619 |
 | Top bar | slides away going down, back going up, snapping when the finger lifts | n12-n17 |
@@ -1017,7 +1017,7 @@ const MnAcceptedRow({Key? key, required String name, required String sentence, S
 /// The warm band between blocks: 8 dp of #E9E5DF on the landing (LiLook.window on the Invitation manager).
 const MnBand({Key? key, double height = MnLook.bandHeight, Color color = MnLook.band});
 
-/// A section's title (18 sp 600, two lines at most) in a 45.71 dp row, [left] in from each side (MnLook.side on the
+/// A section's title (16 sp 600, two lines at most) in a 43.34 dp row, [left] in from each side (MnLook.side on the
 /// landing, MnLook.listSide over a list). With [onTap] a button ending in the 16 dp arrow ("Invitations (2)");
 /// [trailing] replaces the arrow.
 const MnSectionHeader({Key? key, required String title, Widget? trailing, VoidCallback? onTap,
@@ -1075,7 +1075,7 @@ At 2.625 px per dp; "px" is a capture pixel. Where a length was laid on whole pi
 | Piece | LinkedIn's numbers | Capture |
 |---|---|---|
 | Landing | side margin 32 px (12.19 dp); band 21 px (8 dp) of #E9E5DF | n11-n17 |
-| Section title row | 120 px (45.71 dp); words 18 sp 600 #1A1A1A, their 56 px box 32 px down; arrow 16 dp, 12.19 dp from the end | n11 |
+| Section title row | 120 px (45.71 dp); words 18 sp 600 #1A1A1A, their 56 px box 32 px down; arrow 16 dp, 12.19 dp from the end. The app draws the words at 16 sp (owner, 20 Dec 2026: "Reduce Font Size"), so its row is 43.34 dp and a wrapped title steps 20 dp | n11 |
 | Card | two across, 21 px (8 dp) apart and between rows; corners 7.5 dp; 3 px edge, 9 % black | n11-n17 |
 | Card cover and photo | cover 167 px (63.62 dp); photo 96 dp, 32 px from the top, no ring | n12 |
 | Card words | inset 32 px; name 16 sp 600, 49 px then 53 px a line; headline 14 sp #666666, 43 px then 46 px; reason 12 sp #666666, 37 px | n13 dumps |
