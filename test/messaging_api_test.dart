@@ -538,7 +538,13 @@ void main() {
         },
         'GET /messaging/conversations/g/context': (_) => {
           ...base('GROUP_SESSION'),
-          'groupSession': {'id': 'G1', 'title': 'BMS Clinic', 'nextAt': '2026-10-30T13:00:00.000Z'},
+          'groupSession': {
+            'id': 'G1',
+            'title': 'BMS Clinic',
+            'nextAt': '2026-10-30T13:00:00.000Z',
+            'host': person('u-host', 'Asha', 'Rao'),
+            'isHost': false,
+          },
         },
         'GET /messaging/conversations/k/context': (_) => {
           ...base('CONSULTATION'),
@@ -550,9 +556,30 @@ void main() {
       expect((m.mentee, m.sessionsCount, m.nextSessionAt), (true, 3, DateTime.utc(2026, 10, 27, 5, 30)));
       expect(m.topics, ['IGBC']);
       final g = (await repo.context('g'))!.groupSession!;
-      expect((g.title, g.nextAt), ('BMS Clinic', DateTime.utc(2026, 10, 30, 13)));
+      expect((g.title, g.nextAt, g.hostId), ('BMS Clinic', DateTime.utc(2026, 10, 30, 13), 'u-host'));
       final k = (await repo.context('k'))!.consultation!;
       expect((k.buyer, k.oneOnOne), (true, false), reason: 'QUERY is a written consultation, not a booked call');
+    });
+
+    test("a course batch's group is its own kind, in the list and in its context", () async {
+      expect(conversationKindFromApi('BATCH'), ConversationKind.batch);
+      final adapter = TableAdapter({
+        'GET /messaging/conversations/b1/context': (_) => {
+          'kind': 'BATCH',
+          'perspective': 'OTHER',
+          'counterpart': {'person': null, 'company': null},
+          'batch': {
+            'id': 'B1',
+            'title': 'March 2027',
+            'code': 'DFM-0327',
+            'courseTitle': 'FM Fundamentals',
+            'courseCode': 'DFM',
+          },
+          'events': <dynamic>[],
+        },
+      });
+      final c = (await repoOf(adapter).context('b1'))!;
+      expect((c.kind, c.kind.label), (ConversationKind.batch, 'Batch Group'));
     });
 
     test('a kind this app does not know is no context', () async {

@@ -1,0 +1,1024 @@
+{
+  "about": "Live samples for docs/groups/api_contract.md. GET only (plus POST /auth/login per persona); no token stored. Dev rows: unauthenticated GET probes, status and error code only (dev holds real members data, so no dev body is kept).",
+  "local": {
+    "base": "http://localhost:3001/api/v1",
+    "code": "portal feat/linkedin-pass 2b3bfdc0 (groups/forum identical to origin/main 6b2efa93)",
+    "healthUptimeSecondsAt104500IST": 232385
+  },
+  "personas": {
+    "branchadmin@icr.test": {
+      "id": "cmuwohh9p000emyasx14j5xth",
+      "name": "Bina BranchAdmin",
+      "facility-heads-check-mwswohea": "OWNER"
+    },
+    "vendor@icr.test": {
+      "id": "cmuwohhe7000gmyasu76joi1p",
+      "name": "Vivek Vendor",
+      "facility-heads-check-mwswohea": "MANAGER",
+      "pune-site-heads-preview-49f38b": "OWNER"
+    },
+    "buyer@icr.test": {
+      "id": "cmuwohhij000hmyas5lcsccm4",
+      "name": "Bhavna Buyer",
+      "facility-heads-check-mwswohea": "MEMBER",
+      "pune-site-heads-preview-49f38b": "MEMBER"
+    },
+    "recruiter@icr.test": {
+      "id": "cmuwohhr2000kmyasfd7mdiss",
+      "name": "Rahul Recruiter",
+      "facility-heads-check-mwswohea": "MEMBER",
+      "pune-site-heads-preview-49f38b": "REQUESTED"
+    },
+    "professional@icr.test": {
+      "id": "cmuwohhms000imyasn604jbhh",
+      "name": "Pooja Professional",
+      "facility-heads-check-mwswohea": "MEMBER",
+      "pune-site-heads-preview-49f38b": "OWNER"
+    },
+    "hiringmanager@icr.test": {
+      "id": "cmuwohhv7000mmyasu7m55q7p",
+      "name": "Hema HiringManager",
+      "facility-heads-check-mwswohea": "REQUESTED"
+    },
+    "companyadmin@icr.test": {
+      "id": "cmuwohh48000cmyas7c9xsqb9",
+      "name": "Chetan CompanyAdmin",
+      "groups": "none"
+    },
+    "superadmin@icr.test": {
+      "id": "cmuwohgyr000amyasksjoih2t",
+      "name": "Sana Admin",
+      "role": "SUPER_ADMIN (staff)",
+      "groups": "none"
+    },
+    "guest@icr.test": {
+      "id": "cmuwohhza000nmyasab0ncr2o",
+      "name": "Gita Guest",
+      "groups": "none"
+    }
+  },
+  "loginResponseKeys": [
+    "accessToken",
+    "refreshToken",
+    "user"
+  ],
+  "rateLimitHeaders": {
+    "x-ratelimit-limit": "120",
+    "x-ratelimit-remaining": "119 on the first call of each route handler"
+  },
+  "captures": [
+    {
+      "file": "analytics-30-unknown-tz.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/analytics?days=30&tz=Mars%2FPhobos",
+      "viewer": "branchadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:11.047Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "analytics-90-london.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/analytics?days=90&tz=Europe%2FLondon",
+      "viewer": "branchadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:10.398Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "analytics-days7-400.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/analytics?days=7",
+      "viewer": "branchadmin@icr.test",
+      "status": 400,
+      "capturedAt": "2026-12-03T05:18:10.669Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "analytics-member-403.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/analytics",
+      "viewer": "buyer@icr.test",
+      "status": 403,
+      "capturedAt": "2026-12-03T05:18:11.445Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "analytics-outsider-403.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/analytics",
+      "viewer": "companyadmin@icr.test",
+      "status": 403,
+      "capturedAt": "2026-12-03T05:18:11.787Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "analytics.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/analytics?days=15&tz=Asia%2FKolkata",
+      "viewer": "branchadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:10.126Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "forum-groups-mine-none.json",
+      "method": "GET",
+      "path": "/api/v1/forum/groups/mine",
+      "viewer": "companyadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:31.509Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "forum-groups-mine.json",
+      "method": "GET",
+      "path": "/api/v1/forum/groups/mine",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:31.243Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "forum-threads-group-private-outsider.json",
+      "method": "GET",
+      "path": "/api/v1/forum/threads?groupSlug=facility-heads-check-mwswohea&sort=newest&page=1&limit=10",
+      "viewer": "companyadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:30.370Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "forum-threads-group-public-owner.json",
+      "method": "GET",
+      "path": "/api/v1/forum/threads?groupSlug=pune-site-heads-preview-49f38b&sort=newest&page=1&limit=10",
+      "viewer": "vendor@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:29.650Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "forum-threads-group-public-signedout.json",
+      "method": "GET",
+      "path": "/api/v1/forum/threads?groupSlug=pune-site-heads-preview-49f38b&sort=newest&page=1&limit=10",
+      "viewer": "anon",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:29.966Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "forum-threads-group-search.json",
+      "method": "GET",
+      "path": "/api/v1/forum/threads?groupSlug=pune-site-heads-preview-49f38b&sort=newest&search=chiller&page=1&limit=10",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:30.988Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "forum-threads-group-top.json",
+      "method": "GET",
+      "path": "/api/v1/forum/threads?groupSlug=pune-site-heads-preview-49f38b&sort=top&page=1&limit=10",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:30.686Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "forum-threads-group.json",
+      "method": "GET",
+      "path": "/api/v1/forum/threads?groupSlug=facility-heads-check-mwswohea&sort=newest&page=1&limit=10",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:29.305Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "glance-member.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/glance",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:22.396Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "glance-outsider-private.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/glance",
+      "viewer": "companyadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:22.056Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "glance-signedout-401.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/glance",
+      "viewer": "anon",
+      "status": 401,
+      "capturedAt": "2026-12-03T05:17:22.696Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "group-manager-private.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea",
+      "viewer": "vendor@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:16.605Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "group-member-private-postsheld.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:17.194Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "group-member-public.json",
+      "method": "GET",
+      "path": "/api/v1/groups/pune-site-heads-preview-49f38b",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:20.010Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "group-not-found-404.json",
+      "method": "GET",
+      "path": "/api/v1/groups/no-such-group-000000",
+      "viewer": "companyadmin@icr.test",
+      "status": 404,
+      "capturedAt": "2026-12-03T05:17:21.647Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "group-outsider-private.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea",
+      "viewer": "companyadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:18.044Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "group-outsider-public.json",
+      "method": "GET",
+      "path": "/api/v1/groups/pune-site-heads-preview-49f38b",
+      "viewer": "companyadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:20.745Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "group-owner-private.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea",
+      "viewer": "branchadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:16.316Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "group-owner-public.json",
+      "method": "GET",
+      "path": "/api/v1/groups/pune-site-heads-preview-49f38b",
+      "viewer": "vendor@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:19.660Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "group-requested-private.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea",
+      "viewer": "hiringmanager@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:17.651Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "group-requested-public.json",
+      "method": "GET",
+      "path": "/api/v1/groups/pune-site-heads-preview-49f38b",
+      "viewer": "recruiter@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:20.355Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "group-signedout-private.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea",
+      "viewer": "anon",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:18.608Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "group-signedout-public.json",
+      "method": "GET",
+      "path": "/api/v1/groups/pune-site-heads-preview-49f38b",
+      "viewer": "anon",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:21.171Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "group-staff-private.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea",
+      "viewer": "superadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:19.316Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "groups-directory-member.json",
+      "method": "GET",
+      "path": "/api/v1/groups?page=1&limit=12",
+      "viewer": "recruiter@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:16:59.214Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "groups-directory-search-two-words.json",
+      "method": "GET",
+      "path": "/api/v1/groups?search=pune%20chiller&limit=12",
+      "viewer": "companyadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:16:59.903Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "groups-directory-search.json",
+      "method": "GET",
+      "path": "/api/v1/groups?search=chiller&limit=12",
+      "viewer": "companyadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:16:59.644Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "groups-directory-signedout.json",
+      "method": "GET",
+      "path": "/api/v1/groups",
+      "viewer": "anon",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:16:58.847Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "groups-directory-topic.json",
+      "method": "GET",
+      "path": "/api/v1/groups?topic=hvac",
+      "viewer": "companyadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:00.303Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "groups-mine-empty.json",
+      "method": "GET",
+      "path": "/api/v1/groups/mine?limit=100",
+      "viewer": "companyadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:01.237Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "groups-mine-owner-manager.json",
+      "method": "GET",
+      "path": "/api/v1/groups/mine?limit=100",
+      "viewer": "vendor@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:00.984Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "groups-mine-signedout-401.json",
+      "method": "GET",
+      "path": "/api/v1/groups/mine",
+      "viewer": "anon",
+      "status": 401,
+      "capturedAt": "2026-12-03T05:17:02.565Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "groups-mine.json",
+      "method": "GET",
+      "path": "/api/v1/groups/mine?limit=100",
+      "viewer": "recruiter@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:00.551Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "held-posts-member-403.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/held-posts",
+      "viewer": "buyer@icr.test",
+      "status": 403,
+      "capturedAt": "2026-12-03T05:18:12.521Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "held-posts.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/held-posts?limit=50",
+      "viewer": "branchadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:12.162Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "invitations.json",
+      "method": "GET",
+      "path": "/api/v1/groups/invitations",
+      "viewer": "recruiter@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:01.526Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "invite-candidates-facets.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/invite-candidates/facets",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:09.290Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "invite-candidates-outsider-403.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/invite-candidates",
+      "viewer": "companyadmin@icr.test",
+      "status": 403,
+      "capturedAt": "2026-12-03T05:18:09.534Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "invite-candidates-page2.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/invite-candidates?page=2&limit=20",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:08.779Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "invite-candidates-search-requested.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/invite-candidates?search=hema&limit=20",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:09.039Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "invite-candidates-staff.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/invite-candidates?limit=5",
+      "viewer": "superadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:09.784Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "invite-candidates.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/invite-candidates?page=1&limit=20",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:18:08.448Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-admins.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members?status=ACTIVE&admins=true&limit=20",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:52.420Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-blocked.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members?status=BLOCKED&limit=20",
+      "viewer": "branchadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:55.162Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-facets-admins.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members/facets?admins=true",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:54.240Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-facets-requests.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members/facets?status=REQUESTED",
+      "viewer": "branchadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:55.471Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-facets.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members/facets",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:53.948Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-filter-company-repeated.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members?status=ACTIVE&company=Acme%20FM&company=E2E%20Test%20Vendor%20Co&limit=20",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:53.159Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-filter-location.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members?status=ACTIVE&location=Bengaluru&limit=20",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:52.752Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-invited.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members?status=INVITED&limit=20",
+      "viewer": "branchadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:54.859Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-outsider-403.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members",
+      "viewer": "companyadmin@icr.test",
+      "status": 403,
+      "capturedAt": "2026-12-03T05:17:55.847Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-outsider-public-403.json",
+      "method": "GET",
+      "path": "/api/v1/groups/pune-site-heads-preview-49f38b/members",
+      "viewer": "companyadmin@icr.test",
+      "status": 403,
+      "capturedAt": "2026-12-03T05:17:56.222Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-requests-member-403.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members?status=REQUESTED",
+      "viewer": "buyer@icr.test",
+      "status": 403,
+      "capturedAt": "2026-12-03T05:17:56.492Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-requests-staff.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members?status=REQUESTED",
+      "viewer": "superadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:56.778Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-requests.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members?status=REQUESTED&limit=20",
+      "viewer": "branchadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:54.541Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members-search.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members?status=ACTIVE&search=vi&limit=20",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:53.645Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "members.json",
+      "method": "GET",
+      "path": "/api/v1/groups/facility-heads-check-mwswohea/members?status=ACTIVE&page=1&limit=20",
+      "viewer": "buyer@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:52.126Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "suggestions-guest.json",
+      "method": "GET",
+      "path": "/api/v1/groups/suggestions?limit=12",
+      "viewer": "guest@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:02.362Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "suggestions-signedout-401.json",
+      "method": "GET",
+      "path": "/api/v1/groups/suggestions",
+      "viewer": "anon",
+      "status": 401,
+      "capturedAt": "2026-12-03T05:17:02.796Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    },
+    {
+      "file": "suggestions.json",
+      "method": "GET",
+      "path": "/api/v1/groups/suggestions?limit=6",
+      "viewer": "companyadmin@icr.test",
+      "status": 200,
+      "capturedAt": "2026-12-03T05:17:01.965Z",
+      "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+    }
+  ],
+  "dev": {
+    "base": "https://dev.icr.org.in/api/v1",
+    "at": "2026-12-03T05:21:34.606Z",
+    "healthUptimeSeconds": 73043,
+    "swaggerIdenticalToLocal": true,
+    "rows": [
+      {
+        "method": "GET",
+        "route": "/groups",
+        "probe": "GET /groups",
+        "status": 200,
+        "code": null,
+        "message": null,
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/groups/mine",
+        "probe": "GET /groups/mine",
+        "status": 401,
+        "code": null,
+        "message": "Unauthorized",
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/groups/invitations",
+        "probe": "GET /groups/invitations",
+        "status": 401,
+        "code": null,
+        "message": "Unauthorized",
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/groups/suggestions",
+        "probe": "GET /groups/suggestions",
+        "status": 401,
+        "code": null,
+        "message": "Unauthorized",
+        "inSwagger": true
+      },
+      {
+        "method": "POST",
+        "route": "/groups",
+        "probe": "GET /groups",
+        "status": 200,
+        "code": null,
+        "message": null,
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/groups/{slug}",
+        "probe": "GET /groups/facilities-professionals-india-ee4907",
+        "status": 200,
+        "code": null,
+        "message": null,
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/groups/{slug}",
+        "probe": "GET /groups/no-such-group-000000",
+        "status": 404,
+        "code": "GROUP.NOT_FOUND",
+        "message": "Group not found",
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/groups/{slug}/glance",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/glance",
+        "status": 401,
+        "code": null,
+        "message": "Unauthorized",
+        "inSwagger": true
+      },
+      {
+        "method": "PATCH",
+        "route": "/groups/{slug}",
+        "probe": "GET /groups/facilities-professionals-india-ee4907",
+        "status": 200,
+        "code": null,
+        "message": null,
+        "inSwagger": true
+      },
+      {
+        "method": "PUT",
+        "route": "/groups/{slug}/join-rules",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/join-rules",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/join-rules",
+        "inSwagger": true
+      },
+      {
+        "method": "DELETE",
+        "route": "/groups/{slug}",
+        "probe": "GET /groups/facilities-professionals-india-ee4907",
+        "status": 200,
+        "code": null,
+        "message": null,
+        "inSwagger": true
+      },
+      {
+        "method": "POST",
+        "route": "/groups/{slug}/join",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/join",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/join",
+        "inSwagger": true
+      },
+      {
+        "method": "PUT",
+        "route": "/groups/{slug}/notifications",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/notifications",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/notifications",
+        "inSwagger": true
+      },
+      {
+        "method": "POST",
+        "route": "/groups/{slug}/leave",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/leave",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/leave",
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/groups/{slug}/members",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/members",
+        "status": 401,
+        "code": null,
+        "message": "Unauthorized",
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/groups/{slug}/members/facets",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/members/facets",
+        "status": 401,
+        "code": null,
+        "message": "Unauthorized",
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/groups/{slug}/analytics",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/analytics",
+        "status": 401,
+        "code": null,
+        "message": "Unauthorized",
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/groups/{slug}/invite-candidates",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/invite-candidates",
+        "status": 401,
+        "code": null,
+        "message": "Unauthorized",
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/groups/{slug}/invite-candidates/facets",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/invite-candidates/facets",
+        "status": 401,
+        "code": null,
+        "message": "Unauthorized",
+        "inSwagger": true
+      },
+      {
+        "method": "POST",
+        "route": "/groups/{slug}/invitations",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/invitations",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/invitations",
+        "inSwagger": true
+      },
+      {
+        "method": "POST",
+        "route": "/groups/{slug}/requests/{userId}/approve",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/requests/cmuwohhe7000gmyasu76joi1p/approve",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/requests/cmuwohhe7000gmyasu76joi1p/approve",
+        "inSwagger": true
+      },
+      {
+        "method": "POST",
+        "route": "/groups/{slug}/requests/{userId}/decline",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/requests/cmuwohhe7000gmyasu76joi1p/decline",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/requests/cmuwohhe7000gmyasu76joi1p/decline",
+        "inSwagger": true
+      },
+      {
+        "method": "DELETE",
+        "route": "/groups/{slug}/members/{userId}",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/members/cmuwohhe7000gmyasu76joi1p",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/members/cmuwohhe7000gmyasu76joi1p",
+        "inSwagger": true
+      },
+      {
+        "method": "POST",
+        "route": "/groups/{slug}/members/{userId}/unblock",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/members/cmuwohhe7000gmyasu76joi1p/unblock",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/members/cmuwohhe7000gmyasu76joi1p/unblock",
+        "inSwagger": true
+      },
+      {
+        "method": "PATCH",
+        "route": "/groups/{slug}/members/{userId}/role",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/members/cmuwohhe7000gmyasu76joi1p/role",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/members/cmuwohhe7000gmyasu76joi1p/role",
+        "inSwagger": true
+      },
+      {
+        "method": "POST",
+        "route": "/groups/{slug}/posts/{threadId}/pin",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/posts/cmwuf3mbl0056mygkjn6s5mvd/pin",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/posts/cmwuf3mbl0056mygkjn6s5mvd/pin",
+        "inSwagger": true
+      },
+      {
+        "method": "DELETE",
+        "route": "/groups/{slug}/posts/{threadId}/pin",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/posts/cmwuf3mbl0056mygkjn6s5mvd/pin",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/posts/cmwuf3mbl0056mygkjn6s5mvd/pin",
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/groups/{slug}/held-posts",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/held-posts",
+        "status": 401,
+        "code": null,
+        "message": "Unauthorized",
+        "inSwagger": true
+      },
+      {
+        "method": "POST",
+        "route": "/groups/{slug}/held-posts/{threadId}/release",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/held-posts/cmwuf3mbl0056mygkjn6s5mvd/release",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/held-posts/cmwuf3mbl0056mygkjn6s5mvd/release",
+        "inSwagger": true
+      },
+      {
+        "method": "POST",
+        "route": "/groups/{slug}/held-posts/{threadId}/reject",
+        "probe": "GET /groups/facilities-professionals-india-ee4907/held-posts/cmwuf3mbl0056mygkjn6s5mvd/reject",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/groups/facilities-professionals-india-ee4907/held-posts/cmwuf3mbl0056mygkjn6s5mvd/reject",
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/forum/threads",
+        "probe": "GET /forum/threads?groupSlug=facilities-professionals-india-ee4907&sort=newest&limit=1",
+        "status": 200,
+        "code": null,
+        "message": null,
+        "inSwagger": true
+      },
+      {
+        "method": "POST",
+        "route": "/forum/threads",
+        "probe": "GET /forum/threads",
+        "status": 200,
+        "code": null,
+        "message": null,
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/forum/groups/mine",
+        "probe": "GET /forum/groups/mine",
+        "status": 401,
+        "code": null,
+        "message": "Unauthorized",
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/forum/threads/{slug}",
+        "probe": "GET /forum/threads/no-such-thread-000000",
+        "status": 404,
+        "code": null,
+        "message": "Discussion not found",
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/forum/threads/{slug}/replies",
+        "probe": "GET /forum/threads/no-such-thread-000000/replies",
+        "status": 404,
+        "code": null,
+        "message": "Discussion not found",
+        "inSwagger": true
+      },
+      {
+        "method": "DELETE",
+        "route": "/forum/threads/{id}",
+        "probe": "GET /forum/threads/cmwuf3mbl0056mygkjn6s5mvd",
+        "status": 404,
+        "code": null,
+        "message": "Discussion not found",
+        "inSwagger": true
+      },
+      {
+        "method": "POST",
+        "route": "/forum/reports",
+        "probe": "GET /forum/reports",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/forum/reports",
+        "inSwagger": true
+      },
+      {
+        "method": "POST",
+        "route": "/uploads",
+        "probe": "GET /uploads",
+        "status": 404,
+        "code": null,
+        "message": "Cannot GET /api/v1/uploads",
+        "inSwagger": true
+      },
+      {
+        "method": "GET",
+        "route": "/notifications",
+        "probe": "GET /notifications",
+        "status": 401,
+        "code": null,
+        "message": "Unauthorized",
+        "inSwagger": true
+      }
+    ]
+  }
+}

@@ -46,9 +46,6 @@ class MentorshipColors {
   static const track = Color(0xFFE2E3E5);
   static const panelBorder = Color(0xFFF0F0F0);
 
-  /// The green pill of the free diagnostic call.
-  static const pillGreenInk = Color(0xFF015C33);
-
   /// The "View More" links: the design's slate grey, a shade less blue than the
   /// Jobs screen's.
   static const viewMore = AppColors.slate600;
@@ -71,6 +68,9 @@ class MentorshipColors {
     'ink': [Color(0xFF0B4F6C), Color(0xFFE2582B)],
   };
   static const coverFallback = [Color(0xFF13426D), Color(0xFF1D63A3)];
+
+  /// The website's NAVY (`#0F2A4A`): the ribbon's words.
+  static const navy = Color(0xFF0F2A4A);
 }
 
 /// Type for the Mentorship screens, sized from the designs by measured width.
@@ -113,6 +113,29 @@ class MentorshipText {
     lineHeight: 13,
   ).copyWith(fontSize: 10.5, height: 1.25);
 
+  /// The card's standing line, a half point under the role line as the website sets it (12 px under 12.5), so it does
+  /// not stand out over the role (held under the app's scale like the role); and the ribbon's words (the website's
+  /// 9.5 px at weight 800, held under the app's scale so the word fits its 16 dp pill).
+  static final standing = AppText.plexSans(
+    12,
+    FontWeight.w500,
+    AppColors.onSurfaceVariant,
+    lineHeight: 16,
+  ).copyWith(fontSize: 11, height: 1.3);
+  static final standingRating = AppText.plexSans(
+    12,
+    FontWeight.w700,
+    AppColors.onSurface,
+    lineHeight: 16,
+  ).copyWith(fontSize: 11, height: 1.3);
+  static final ribbon = AppText.plexSans(
+    9,
+    FontWeight.w800,
+    MentorshipColors.navy,
+    lineHeight: 12,
+    spacing: 0.4,
+  ).copyWith(fontSize: 9, height: 1.2);
+
   /// The card's Message button.
   static final message = AppText.workSans(12.5, FontWeight.w600, AppColors.primary, lineHeight: 16);
 
@@ -135,13 +158,17 @@ class MentorshipText {
   static final cohortMeta = AppText.plexSans(11.9, FontWeight.w500, AppColors.onSurfaceVariant, lineHeight: 16);
   static final cohortInitials = AppText.plexSans(6.5, FontWeight.w700, Colors.white, lineHeight: 9);
 
-  // Session cards.
+  // Featured Sessions: the kicker pill, the title, the when and host lines and the button.
   static final pill = AppText.plexSans(11, FontWeight.w700, AppColors.onSurface, lineHeight: 14);
-  static final pillFeatured = AppText.plexSans(11, FontWeight.w700, MentorshipColors.pillGreenInk, lineHeight: 14);
-  static final serviceTitle = AppText.workSans(16, FontWeight.w700, AppColors.onSurface, lineHeight: 20);
-  static final serviceBody = AppText.plexSans(13.4, FontWeight.w400, AppColors.inkMuted, lineHeight: 15);
-  static final serviceButton = AppText.plexSans(13.4, FontWeight.w600, Colors.white, lineHeight: 16);
-  static final serviceButtonOutlined = AppText.plexSans(13.4, FontWeight.w600, AppColors.onSurface, lineHeight: 16);
+  static final sessionTitle = AppText.workSans(16, FontWeight.w700, AppColors.onSurface, lineHeight: 20);
+  static final sessionWhen = AppText.plexSans(12, FontWeight.w600, AppColors.primary, lineHeight: 16, spacing: 0.3);
+  static final sessionHost = AppText.plexSans(12.5, FontWeight.w500, AppColors.onSurfaceVariant, lineHeight: 16);
+  static final sessionButton = AppText.plexSans(13.4, FontWeight.w600, Colors.white, lineHeight: 16);
+  static final sessionButtonOutlined = AppText.plexSans(13.4, FontWeight.w600, AppColors.onSurface, lineHeight: 16);
+
+  // The numbers line: a figure over its words.
+  static final figure = AppText.workSans(20, FontWeight.w700, MentorshipColors.navy, lineHeight: 24);
+  static final figureWords = AppText.plexSans(11.5, FontWeight.w500, AppColors.onSurfaceVariant, lineHeight: 15);
 
   // Find Mentors' foot.
   static final showing = AppText.plexSans(12.6, FontWeight.w600, AppColors.onSurfaceVariant, lineHeight: 16);
@@ -149,6 +176,9 @@ class MentorshipText {
 
   // Sheets and notices.
   static final formTitle = AppText.workSans(14, FontWeight.w700, AppColors.slate900, lineHeight: 20);
+
+  /// A list's heading inside a sheet ("Cities With Mentors"), as the mentoring screens' section titles.
+  static final sheetSection = AppText.workSans(13, FontWeight.w700, AppColors.onSurface, lineHeight: 18);
   static final formLabel = AppText.plexSans(11, FontWeight.w600, AppColors.onSurface, lineHeight: 16);
   static final option = AppText.plexSans(14, FontWeight.w400, AppColors.onSurface, lineHeight: 20);
 }

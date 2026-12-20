@@ -5,6 +5,9 @@ import '../../core/api/api_error.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/util/links.dart' show showMessage;
 import '../../core/widgets/buttons.dart';
+import '../work_email/work_email_field.dart';
+import '../work_email/work_email_repository.dart';
+import '../work_email/work_email_scope.dart';
 import 'post_rfq_controller.dart';
 import 'rfq_checklist.dart';
 import 'rfq_format.dart';
@@ -40,6 +43,7 @@ class PostRfqScreen extends StatefulWidget {
     this.onPosted,
     this.onCreateCompany,
     this.onSwitchCompany,
+    this.workEmail,
   });
 
   final String? editRfqId;
@@ -63,6 +67,9 @@ class PostRfqScreen extends StatefulWidget {
   /// Makes the account act for one of its companies, from "Posting for" (the account screens' switch). Without it
   /// "Posting for" offers only the names an enquiry may carry.
   final Future<void> Function(String companyId)? onSwitchCompany;
+
+  /// The work email on file and its proof, for someone acting for no company; by default the app's.
+  final WorkEmailRepository? workEmail;
 
   @override
   State<PostRfqScreen> createState() => _PostRfqScreenState();
@@ -106,6 +113,7 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
       editingId: widget.editRfqId,
       copyFromId: widget.copyFromRfqId,
       initialKind: widget.initialKind,
+      workEmail: widget.workEmail ?? workEmailRepositoryOf(context),
     );
     _c.start().then((_) {
       if (!mounted) return;
@@ -131,6 +139,7 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
         !_c.editing &&
         (d.title.isNotEmpty ||
             d.text.trim().isNotEmpty ||
+            hasDetails(d.details) ||
             d.places.isNotEmpty ||
             d.category.isNotEmpty ||
             d.facilityType.isNotEmpty ||
@@ -158,9 +167,10 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
   // ---- Moving around the form --------------------------------------------------------------------------
 
   static String _sectionOf(String field) => switch (field) {
-    'companyName' || 'contactName' || 'contactPhone' => 'details',
+    'companyName' || 'contactName' || 'contactPhone' || 'email' => 'details',
     'facilityType' || 'locations' => 'location',
     'category' => 'service',
+    'details' => 'describe',
     'invited' => 'audience',
     'minYears' || 'minAnnualTurnover' || 'minLast3YrTurnover' => 'criteria',
     'preQualEndDate' || 'dueDate' => 'timeline',
@@ -173,8 +183,21 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
       await WidgetsBinding.instance.endOfFrame;
     }
     if (!mounted) return;
-    final target = _anchors[section]?.currentContext;
-    if (target == null) return;
+    var target = _anchors[section]?.currentContext;
+    if (target == null && _scroll.hasClients) {
+      // The list builds only what is near the screen, so a section far from it has no context yet: walk down from the
+      // top a screen at a time until it is built (a refused work email, say, sends the reader back to Buyer Details).
+      final position = _scroll.position;
+      var offset = 0.0;
+      while (target == null && mounted) {
+        position.jumpTo(offset.clamp(0.0, position.maxScrollExtent));
+        await WidgetsBinding.instance.endOfFrame;
+        target = _anchors[section]?.currentContext;
+        if (offset >= position.maxScrollExtent) break;
+        offset += position.viewportDimension;
+      }
+    }
+    if (!mounted || target == null) return;
     // The anchor's own context, read after the frame: it is not this State's.
     // ignore: use_build_context_synchronously
     await Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 250), alignment: 0.05);
@@ -203,6 +226,7 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
     if (!publish || _c.editing) {
       final ok = await _c.submit(publish: publish);
       if (ok) _posted();
+      if (_c.workEmailRefused) await _goTo('details');
       return;
     }
     await showReviewSheet(
@@ -216,9 +240,11 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
       onConfirm: () async {
         final ok = await _c.submit(publish: true);
         if (ok) _posted();
-        return ok;
+        // Refused for want of a proven work email: the review closes, and the form goes to the field that says why.
+        return ok || _c.workEmailRefused;
       },
     );
+    if (mounted && _c.workEmailRefused) await _goTo('details');
   }
 
   void _posted() {
@@ -238,7 +264,7 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
   /// The review before a new requirement is sent: the website's rows, in its order.
   List<ReviewRow> _reviewRows() {
     final d = _c.draft;
-    final text = withoutEmptyPrompts(d.text);
+    final text = d.composedText;
     final files = d.attachments.map((f) => f.title.trim()).where((t) => t.isNotEmpty);
     return [
       ReviewRow(label: 'Request Type', value: d.isRfq ? 'Request for Quotation' : 'Enquiry', section: 'type'),
@@ -248,6 +274,7 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
           _c.companyFromAccount ?? d.companyName,
           d.contactName,
           d.contactPhone,
+          if (_c.needsWorkEmail) d.email,
         ].where((s) => s.trim().isNotEmpty).join(' · '),
         section: 'details',
       ),
@@ -430,15 +457,6 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
     }
   }
 
-  void _addPrompt(String label) {
-    final next = withPromptLine(_text.text, label);
-    _text.value = TextEditingValue(
-      text: next,
-      selection: TextSelection.collapsed(offset: next.length),
-    );
-    _c.update((d) => d.text = next);
-  }
-
   // ---- The page ------------------------------------------------------------------------------------------
 
   @override
@@ -558,17 +576,19 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
     String? problem(String field) => problems[field];
     var step = 0;
     int next() => ++step;
-    final text = withoutEmptyPrompts(d.text).length;
+    final text = d.composedText.length;
     // Which sections are complete: the website's rules, which tick each section's number and the progress card.
     final detailsDone =
         d.contactName.trim().isNotEmpty &&
         contactPhonePattern.hasMatch(d.contactPhone.trim()) &&
-        (!c.askCompany || d.companyName.trim().isNotEmpty);
+        (!c.askCompany || d.companyName.trim().isNotEmpty) &&
+        (!c.needsWorkEmail || c.workEmailVerified);
     final locationDone = d.facilityType.isNotEmpty && d.places.isNotEmpty;
     final serviceDone = d.category.isNotEmpty;
     final describeDone =
         text >= RfqLimits.descriptionMin &&
         text <= RfqLimits.descriptionMax &&
+        detailProblems(d.details, today: todayIst(RfqClock.now())).isEmpty &&
         d.attachments.every((a) => a.title.trim().isNotEmpty) &&
         !c.uploading;
     final timelineDone = d.preQualEndDate != null && d.dueDate != null && d.dueDate!.isAfter(d.preQualEndDate!);
@@ -882,17 +902,29 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
           onChanged: (v) => _c.update((d) => d.contactPhone = v),
         ),
         const SizedBox(height: 14),
-        RfqField(
-          fieldKey: const ValueKey('contact-email'),
-          label: 'Business Email',
-          value: d.email,
-          readOnly: true,
-          suffixIcon: LucideIcons.lock,
-          help:
-              'From your account. Suppliers see your contact details only after they respond, on plans that '
-              'include them.',
-          onChanged: (_) {},
-        ),
+        // Acting for no company: the reply address is a proven work email (the website's `WorkEmailField`), else the
+        // account's own, which is not edited here.
+        if (_c.needsWorkEmail && _c.workEmailField != null)
+          WorkEmailField(
+            controller: _c.workEmailField!,
+            error: problem('email'),
+            enabled: !_c.sending,
+            labelStyle: RfqText.formLabel,
+            inputStyle: RfqText.formInput,
+            decoration: ({hint, error}) => rfqInputDecoration(hint: hint, error: error),
+          )
+        else
+          RfqField(
+            fieldKey: const ValueKey('contact-email'),
+            label: 'Business Email',
+            value: d.email,
+            readOnly: true,
+            suffixIcon: LucideIcons.lock,
+            help:
+                'From your account. Suppliers see your contact details only after they respond, on plans that '
+                'include them.',
+            onChanged: (_) {},
+          ),
       ],
     );
   }
@@ -962,7 +994,15 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
   Widget _describe(String? Function(String) problem) {
     final c = _c;
     final d = c.draft;
-    final n = withoutEmptyPrompts(d.text).length;
+    // Everything is measured on what is sent: the answered details and the text together.
+    final n = d.composedText.length;
+    final answered = hasDetails(d.details);
+    final textError = problem('text');
+    final over = n > RfqLimits.descriptionMax;
+    final errorBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: AppColors.error),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -982,7 +1022,10 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
           ),
           const SizedBox(height: 14),
         ],
-        FieldLabel(d.isRfq ? 'Scope of Services' : 'Detailed Requirement Description'),
+        RequirementDetailsBlock(details: d.details, today: todayIst(RfqClock.now()), onChanged: c.updateDetails),
+        const SizedBox(height: 16),
+        // Once a detail is answered the text is the rest of the requirement, and may be left empty.
+        FieldLabel(answered || !d.isRfq ? 'Detailed Requirement Description' : 'Scope of Services', optional: answered),
         const SizedBox(height: 6),
         TextField(
           key: const ValueKey('text'),
@@ -990,25 +1033,34 @@ class _PostRfqScreenState extends State<PostRfqScreen> {
           onChanged: (v) => c.update((d) => d.text = v),
           minLines: 6,
           maxLines: 12,
-          maxLength: RfqLimits.descriptionMax,
           keyboardType: TextInputType.multiline,
           style: RfqText.formInput,
           decoration: rfqInputDecoration(
             hint: d.isRfq
                 ? 'Areas covered, headcount or frequency, SLAs, current setup, transition constraints…'
                 : 'What you need, roughly how much or how often, and anything suppliers should know…',
-            error: problem('text'),
-          ),
+          ).copyWith(enabledBorder: textError != null || over ? errorBorder : null),
         ),
         const SizedBox(height: 4),
-        if (problem('text') == null)
-          Text(
-            'Suppliers see this exactly as you write it. Specific details get more accurate quotes. '
-            '($n so far, at least ${RfqLimits.descriptionMin})',
-            style: RfqText.formHelp,
-          ),
-        const SizedBox(height: 10),
-        DescriptionChecklist(text: d.text, onAdd: _addPrompt),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: textError != null
+                  ? Text(textError, key: const ValueKey('text-error'), style: RfqText.error)
+                  : Text(
+                      'Suppliers see this exactly as you write it. Specific details get more accurate quotes.',
+                      style: RfqText.formHelp,
+                    ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '${groupedCount(n)} / ${groupedCount(RfqLimits.descriptionMax)}',
+              key: const ValueKey('text-count'),
+              style: over ? RfqText.error : RfqText.formHelp,
+            ),
+          ],
+        ),
         // The website's composer asks no budget; a requirement posted with one keeps it, and editing shows it.
         if (c.editing) ...[
           const SizedBox(height: 16),

@@ -21,6 +21,8 @@ String _day(String? iso) {
 Future<void> showMentoringCertificateCheck(BuildContext context, String certificateId) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
+  // Taller than the screen, it stops under the status bar, as a form sheet does.
+  useSafeArea: true,
   backgroundColor: Colors.white,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
   builder: (_) => _CertificateCheck(certificateId: certificateId, api: context.read<ApiClient>()),

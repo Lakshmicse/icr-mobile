@@ -1,15 +1,21 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import 'nav_icons.dart';
 
-enum AppTab { home, learning, mentorship, forums, marketplace, jobs, discover }
+/// The shell's tabs. The shell's IndexedStack holds them in this order (Discover, a sheet, last); the open tab is saved
+/// by name (`RestorableEnum`), so a tab added in the middle never shifts an old saved one. Forums and Marketplace are
+/// tabs with no slot in the bar ([IcrBottomNav.tabs]): `AppShell.goToTab` opens them, and no bar item is lit.
+enum AppTab { home, learning, mentorship, network, forums, marketplace, jobs, discover }
 
 extension AppTabLabel on AppTab {
   String get label => switch (this) {
     AppTab.home => 'Home',
     AppTab.learning => 'Learning',
     AppTab.mentorship => 'Mentorship',
+    AppTab.network => 'My Network',
     AppTab.forums => 'Forums',
     AppTab.marketplace => 'Marketplace',
     AppTab.jobs => 'Jobs',
@@ -17,12 +23,47 @@ extension AppTabLabel on AppTab {
   };
 }
 
-/// The bottom bar, drawn like LinkedIn's on Android (owner's call, 27 Oct
-/// 2026; measured from their phone's screenshot): five equal slots under a
-/// hairline, a filled glyph, a 10 sp Roboto label, near-black for the open tab
-/// and 60 % black for the rest, and the open tab marked by a 3 dp line along
-/// the bar's top edge. Six tabs: Home, Learning, Mentorship, Marketplace, Jobs,
-/// Discover (the owner added Marketplace back on 27 Oct 2026).
+/// The bar's colours. [IcrBottomNav.ink] picks one of the two; nothing else in the bar changes with it: the hairline,
+/// the 3 dp line's place, the labels' size and the red count stay as they are.
+enum NavInk {
+  /// LinkedIn's (owner's call, 27 Oct 2026; the bar's look): 90 % black for the open tab and the line over it, 60 % for
+  /// the rest, and the filled glyph's second tone a lighter grey of the same black ([NavIcon.greyAccentOf]).
+  linkedIn(active: Color(0xE6000000), inactive: Color(0x99000000)),
+
+  /// ICR blue, as Codex drew the bar on 17 Dec 2026, kept as the owner's alternative: ICR blue for the open tab and the
+  /// line over it, slate blue-grey for the rest, and a light-blue second tone ([NavIcon.blueAccentOf]).
+  icrBlue(active: AppColors.primary, inactive: Color(0xFF546479));
+
+  const NavInk({required this.active, required this.inactive});
+
+  /// The open tab's glyph and label, and the line over it.
+  final Color active;
+
+  /// Every other tab's glyph and label.
+  final Color inactive;
+
+  /// A filled glyph's second tone ([NavIcon.accent]) in [ink].
+  Color accentOf(Color ink) => switch (this) {
+    NavInk.linkedIn => NavIcon.greyAccentOf(ink),
+    NavInk.icrBlue => NavIcon.blueAccentOf(ink),
+  };
+}
+
+/// The bottom bar, drawn like LinkedIn's on Android (owner's call, 27 Oct 2026; measured from their phone's
+/// screenshot): six slots under a 1 dp hairline, each a glyph over a 10 sp Roboto label, near-black for the open tab
+/// and 60 % black for the rest (or ICR blue, one switch away: [ink]), and the open tab marked by a 3 dp line along the
+/// bar's top edge. As first drawn it had equal slots and filled glyphs; since 13 Nov 2026 the slots follow their labels
+/// and a glyph is filled only while its tab is open, and since 18 Dec 2026 the glyphs are one painted family (all three
+/// below).
+///
+/// The tabs: Home, Learning, Mentorship, My Network, Jobs, Discover. The owner added Marketplace back on 27 Oct 2026
+/// and asked for My Network on 15 Dec 2026 ("the icon should be placed as Same LinkedIn", whose My Network is its
+/// middle tab); the same day, from a screenshot of the Discover sheet: "Remove the Marketplace from the Bottom
+/// Navigation bar and Replce it with the My Network ." So My Network is fourth, where Marketplace was.
+///
+/// Marketplace stays a tab of the shell ([AppTab.marketplace]) with no slot here, as Forums has: the website's
+/// `/vendors` links, the app's search, Home's rails and the drawer open it with `AppShell.goToTab`, no bar item is
+/// lit while it shows, and Back from it goes Home. Its glyph's arm stays in `_NavItem._icon`.
 ///
 /// A tab's glyph is its outline until the tab is the open one, then the filled
 /// glyph (owner, 13 Nov 2026: "before selection it should be outlined icons
@@ -34,35 +75,40 @@ extension AppTabLabel on AppTab {
 /// neighbours is the same all along the bar. Six equal slots had put
 /// "Mentorship" and "Marketplace" 13 dp apart and "Jobs" and "Discover" 36.
 ///
-/// Forums is still a tab of the shell ([AppTab]) but has no slot here.
+/// My Network carries LinkedIn's red count of the invitations waiting ([networkBadge], hidden at 0, [NavBadge]).
 ///
-/// The glyphs come from Flutter's own Material Icons font, never from
-/// `material_symbols_icons`: a release build tree-shakes every icon font, and
-/// the subset it cuts from that package's variable fonts drew `school` and
-/// `group` as nothing on a phone while the debug build drew them (27 Oct 2026).
+/// The six glyphs are one painted family since 18 Dec 2026 ([NavIcon], `nav_icons.dart`: the owner asked Codex on
+/// 17 Dec for a "premium" redesign of icons that looked "odd"), drawn in the bar's ink ([ink]), never taken from
+/// `material_symbols_icons`: a release build tree-shakes every icon font, and the subset it cut from that package's
+/// variable fonts drew `school` and `group` as nothing on a phone while the debug build drew them (27 Oct 2026).
 class IcrBottomNav extends StatelessWidget {
-  const IcrBottomNav({super.key, required this.current, required this.onSelect});
+  const IcrBottomNav({super.key, required this.current, required this.onSelect, this.networkBadge});
 
-  /// The tabs the bar shows, left to right.
-  static const tabs = [
-    AppTab.home,
-    AppTab.learning,
-    AppTab.mentorship,
-    AppTab.marketplace,
-    AppTab.jobs,
-    AppTab.discover,
-  ];
+  /// The tabs the bar shows, left to right: My Network in Marketplace's place (owner, 15 Dec 2026).
+  static const tabs = [AppTab.home, AppTab.learning, AppTab.mentorship, AppTab.network, AppTab.jobs, AppTab.discover];
 
   /// The hairline included, without the bottom inset the bar adds.
   static const height = 52.0;
 
-  /// LinkedIn's text colours on white: 90% black for the open tab, 60% for the rest.
-  static const active = Color(0xE6000000);
-  static const inactive = Color(0x99000000);
+  /// THE switch for the bar's colours: [NavInk.linkedIn], LinkedIn's greys (the owner's call of 27 Oct 2026), or
+  /// [NavInk.icrBlue], the ICR blue Codex drew on 17 Dec 2026. It sets [active], [inactive] and the filled glyph's
+  /// second tone; change this one line to switch (docs/screens/bottom_nav.md says what else to redo).
+  static const ink = NavInk.linkedIn;
+
+  /// The open tab's glyph and label, and the line over it, in [ink].
+  static Color get active => ink.active;
+
+  /// Every other tab's glyph and label, in [ink].
+  static Color get inactive => ink.inactive;
+
   static const _rule = Color(0xFFD5D5D5);
 
   final AppTab current;
   final ValueChanged<AppTab> onSelect;
+
+  /// The invitations waiting for the reader (`GET /network/summary` → `invitationsReceived`), drawn on My Network;
+  /// null or 0 draws nothing.
+  final ValueListenable<int>? networkBadge;
 
   /// The least two neighbours may stand apart before the bar falls back to equal slots.
   static const minGap = 6.0;
@@ -84,10 +130,22 @@ class IcrBottomNav extends StatelessWidget {
   ];
 
   /// The box a glyph is drawn in: a tab is never narrower ("Jobs" is a shorter word than its briefcase is wide).
-  static const glyphWidth = 24.0;
+  static const glyphWidth = NavIcon.extent;
+
+  /// What a screen reader hears for [tab] with [badge] invitations waiting: "My Network, 3 new invitations".
+  static String semanticLabelOf(AppTab tab, int badge) {
+    if (tab != AppTab.network || badge <= 0) return tab.label;
+    return '${tab.label}, $badge new invitation${badge == 1 ? '' : 's'}';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final badge = networkBadge;
+    if (badge == null) return _bar(context, 0);
+    return ValueListenableBuilder<int>(valueListenable: badge, builder: (context, count, _) => _bar(context, count));
+  }
+
+  Widget _bar(BuildContext context, int badge) {
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -104,19 +162,20 @@ class IcrBottomNav extends StatelessWidget {
               final gap = spare / tabs.length;
               // No room to stand apart (a very large font): equal slots, and the labels shrink to fit them.
               final equal = gap < minGap;
+              Widget item(AppTab tab) => _NavItem(
+                tab: tab,
+                selected: tab == current,
+                badge: tab == AppTab.network ? badge : 0,
+                onTap: () => onSelect(tab),
+              );
               return Row(
                 children: [
                   for (final (i, tab) in tabs.indexed)
                     // The last takes what is left, so rounding never overflows the row.
                     if (equal || i == tabs.length - 1)
-                      Expanded(
-                        child: _NavItem(tab: tab, selected: tab == current, onTap: () => onSelect(tab)),
-                      )
+                      Expanded(child: item(tab))
                     else
-                      SizedBox(
-                        width: widths[i] + gap,
-                        child: _NavItem(tab: tab, selected: tab == current, onTap: () => onSelect(tab)),
-                      ),
+                      SizedBox(width: widths[i] + gap, child: item(tab)),
                 ],
               );
             },
@@ -128,10 +187,11 @@ class IcrBottomNav extends StatelessWidget {
 }
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({required this.tab, required this.selected, required this.onTap});
+  const _NavItem({required this.tab, required this.selected, required this.badge, required this.onTap});
 
   final AppTab tab;
   final bool selected;
+  final int badge;
   final VoidCallback onTap;
 
   @override
@@ -140,7 +200,7 @@ class _NavItem extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: tab.label,
+      label: IcrBottomNav.semanticLabelOf(tab, badge),
       excludeSemantics: true,
       child: InkResponse(
         onTap: onTap,
@@ -152,7 +212,7 @@ class _NavItem extends StatelessWidget {
           children: [
             // The open tab's line, over the hairline, a little short of the slot's edges.
             if (selected)
-              const Positioned(
+              Positioned(
                 top: 0,
                 left: 3,
                 right: 3,
@@ -161,10 +221,25 @@ class _NavItem extends StatelessWidget {
               ),
             Positioned(
               top: 7,
-              child: SizedBox(width: 24, height: 24, child: Center(child: _icon(color))),
+              child: SizedBox(
+                width: NavIcon.extent,
+                height: NavIcon.extent,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(child: Center(child: _icon(color))),
+                    if (badge > 0)
+                      Positioned(
+                        left: NavBadge.left,
+                        top: NavBadge.top,
+                        child: NavBadge(count: badge),
+                      ),
+                  ],
+                ),
+              ),
             ),
-            // The slot is as wide as the label and its share of the spare room; in the equal-slot fallback
-            // "Marketplace" shrinks to fit.
+            // The slot is as wide as the label and its share of the spare room; in the equal-slot fallback a long
+            // label ("Mentorship", "My Network") shrinks to fit.
             Positioned(
               top: 33,
               left: 1,
@@ -180,16 +255,83 @@ class _NavItem extends StatelessWidget {
     );
   }
 
-  /// Filled for the open tab, the outline for the rest. Flutter's own static glyph pairs only (see the class note).
+  /// Filled for the open tab, the outline for the rest: the painted family (`nav_icons.dart`) in the bar's ink, with
+  /// the ink's second tone.
   Widget _icon(Color color) => switch (tab) {
-    AppTab.home => HouseIcon(color: color, filled: selected),
-    AppTab.learning => Icon(selected ? Icons.school_rounded : Icons.school_outlined, size: 24, color: color),
-    // The people glyph has more air in its box than the others; 27 puts its ink
-    // at the 20 dp of the house and the briefcase.
-    AppTab.mentorship => Icon(selected ? Icons.group_rounded : Icons.group_outlined, size: 27, color: color),
+    AppTab.home => _painted(NavGlyph.home, color),
+    AppTab.learning => _painted(NavGlyph.learning, color),
+    AppTab.mentorship => _painted(NavGlyph.mentorship, color),
+    AppTab.network => _painted(NavGlyph.network, color),
+    AppTab.jobs => _painted(NavGlyph.jobs, color),
+    AppTab.discover => _painted(NavGlyph.discover, color),
+    // Forums and Marketplace have no slot in [IcrBottomNav.tabs] (Marketplace since 15 Dec 2026) and no glyph in the
+    // family; their Material pairs stay, so a slot given back still draws (it would want a painted glyph then).
     AppTab.forums => Icon(selected ? Icons.forum_rounded : Icons.forum_outlined, size: 24, color: color),
     AppTab.marketplace => Icon(selected ? Icons.storefront_rounded : Icons.storefront_outlined, size: 24, color: color),
-    AppTab.jobs => BriefcaseIcon(color: color, filled: selected),
-    AppTab.discover => Icon(selected ? Icons.grid_view_rounded : Icons.grid_view_outlined, size: 24, color: color),
   };
+
+  Widget _painted(NavGlyph glyph, Color color) =>
+      NavIcon(glyph, color: color, filled: selected, accent: IcrBottomNav.ink.accentOf(color));
+}
+
+/// LinkedIn's red count on a bar glyph (`li/network/n10-home-bar-badge`, Notifications showing "14"; 2.625 px per dp):
+/// a #CC1016 stadium 53 px (20.19 dp) tall, as wide as its height for one digit and 58 px (22.1 dp) for "14", the
+/// number 12 sp 600 white (cap height 23 px = 8.76 dp; stems 3.8 px, between Roboto 500 and 600 at 12 sp; the width
+/// matches 600) 4.3 dp inside each end, and no ring around it (the bell's line meets the red with no gap).
+///
+/// Its place is the one Codex drew on 17 Dec 2026, not n10's. n10's was measured on a bell: on My Network's glyph it
+/// covered the second person's head and, 0.85 dp under the bar's top, ran into the line over the open tab. Here the
+/// red starts 4.5 dp inside the glyph box's right edge ([left]) and 3.5 dp under the bar's top ([top], from the glyph
+/// box at 7 dp), below that line, so the second head shows. On a narrow phone "99+" reaches past My Network's slot into
+/// Jobs', drawn whole and clear of the briefcase: the count is a child of the glyph box's own Stack, which does not
+/// clip, and the slot's Stack clips only its own children.
+///
+/// Above 99 it reads "99+" (LinkedIn's shows two digits; the website's badge caps at 99+). It does not grow with the
+/// reader's text size: the bar's label and the screen reader say the number.
+class NavBadge extends StatelessWidget {
+  const NavBadge({super.key, required this.count});
+
+  final int count;
+
+  /// LinkedIn's red.
+  static const color = Color(0xFFCC1016);
+
+  /// The badge's height, and its least width: 53 px.
+  static const height = 53 / 2.625;
+
+  /// The words' inset from each end: (58 px − "14" set at 12 sp 600) ÷ 2.
+  static const pad = 4.3;
+
+  /// From the 24 dp glyph box's top-left corner.
+  static const left = 19.5;
+  static const top = -3.5;
+
+  static const _style = TextStyle(
+    inherit: false,
+    fontFamily: 'Roboto',
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    color: Color(0xFFFFFFFF),
+    height: 1,
+    letterSpacing: 0,
+    textBaseline: TextBaseline.alphabetic,
+  );
+
+  /// What the badge shows for [count].
+  static String textOf(int count) => count > 99 ? '99+' : '$count';
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Container(
+        key: const ValueKey('nav-badge'),
+        height: height,
+        constraints: const BoxConstraints(minWidth: height),
+        padding: const EdgeInsets.symmetric(horizontal: pad),
+        alignment: Alignment.center,
+        decoration: const ShapeDecoration(color: color, shape: StadiumBorder()),
+        child: Text(textOf(count), style: _style, textScaler: TextScaler.noScaling, maxLines: 1),
+      ),
+    );
+  }
 }

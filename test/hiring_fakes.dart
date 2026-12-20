@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/features/jobs/employer/demo_hiring_repository.dart';
 import 'package:icr_mobile/features/jobs/employer/hiring_models.dart';
+import 'package:icr_mobile/features/jobs/employer/pipeline/pipeline_models.dart';
 import 'package:icr_mobile/features/jobs/jobs_navigation.dart';
 
 import 'jobs_fakes.dart';
@@ -16,7 +17,7 @@ DateTime hiringClock() => hiringNow;
 /// reads `calls` (from the demo) and the typed lists below; `failures['updateJob'] = ApiError(...)`
 /// makes the next such calls throw until the entry is removed.
 class SpyHiring extends DemoHiringRepository {
-  SpyHiring({DateTime? now, super.access}) : super(now: now ?? hiringNow);
+  SpyHiring({DateTime? now, super.access, super.applicants}) : super(now: now ?? hiringNow);
 
   final Map<String, Object> failures = {};
 
@@ -29,7 +30,23 @@ class SpyHiring extends DemoHiringRepository {
   final changedRounds = <({String id, InterviewDraft? draft, String? status})>[];
   final offered = <({String app, OfferDraft draft, bool send})>[];
   final statuses = <({String id, PostingStatus status})>[];
-  final applicantQueries = <({String jobId, String? stage, String sort, int? minRating, bool qualifiedOnly})>[];
+  final applicantQueries =
+      <({String jobId, String? stage, String sort, int? minRating, bool qualifiedOnly, int page, int limit})>[];
+
+  /// Each rejection sent, with its reason and the message to the candidate (also in [moves]).
+  final rejections = <({String id, String reason, String? message})>[];
+  final summaryQueries = <({String jobId, String? stage, int? minRating, bool qualifiedOnly})>[];
+  final jobReads = <String>[];
+
+  /// Answers a page of the pipeline in place of the demo's.
+  Future<ApplicantsPage> Function(
+    ({String jobId, String? stage, String sort, int? minRating, bool qualifiedOnly, int page, int limit}) query,
+  )?
+  applicantsAnswer;
+
+  /// Answers the pipeline's counts in place of the demo's.
+  Future<PipelineSummary> Function(({String jobId, String? stage, int? minRating, bool qualifiedOnly}) query)?
+  summaryAnswer;
 
   /// Answers one application's page in place of the demo's.
   Future<ApplicantDetail> Function(String applicationId)? applicantAnswer;
@@ -126,10 +143,48 @@ class SpyHiring extends DemoHiringRepository {
     String sort = 'recent',
     int? minRating,
     bool qualifiedOnly = false,
+    int page = 1,
+    int limit = pipelinePageSize,
   }) {
     _check('applicants');
-    applicantQueries.add((jobId: jobId, stage: stage, sort: sort, minRating: minRating, qualifiedOnly: qualifiedOnly));
-    return super.applicants(jobId, stage: stage, sort: sort, minRating: minRating, qualifiedOnly: qualifiedOnly);
+    final query = (
+      jobId: jobId,
+      stage: stage,
+      sort: sort,
+      minRating: minRating,
+      qualifiedOnly: qualifiedOnly,
+      page: page,
+      limit: limit,
+    );
+    applicantQueries.add(query);
+    final answer = applicantsAnswer;
+    if (answer != null) return answer(query);
+    return super.applicants(
+      jobId,
+      stage: stage,
+      sort: sort,
+      minRating: minRating,
+      qualifiedOnly: qualifiedOnly,
+      page: page,
+      limit: limit,
+    );
+  }
+
+  @override
+  Future<PipelineSummary> pipelineSummary(String jobId, {String? stage, int? minRating, bool qualifiedOnly = false}) {
+    _check('pipelineSummary');
+    final query = (jobId: jobId, stage: stage, minRating: minRating, qualifiedOnly: qualifiedOnly);
+    summaryQueries.add(query);
+    final answer = summaryAnswer;
+    if (answer != null) return answer(query);
+    return super.pipelineSummary(jobId, stage: stage, minRating: minRating, qualifiedOnly: qualifiedOnly);
+  }
+
+  @override
+  Future<PipelineJob> pipelineJob(String jobId) {
+    _check('pipelineJob');
+    jobReads.add(jobId);
+    return super.pipelineJob(jobId);
   }
 
   @override
@@ -141,10 +196,11 @@ class SpyHiring extends DemoHiringRepository {
   }
 
   @override
-  Future<void> moveStage(String applicationId, String stage, {String? note}) {
+  Future<void> moveStage(String applicationId, String stage, {String? note, String? rejectionReason, String? message}) {
     _check('moveStage');
     moves.add((id: applicationId, stage: stage, note: note));
-    return super.moveStage(applicationId, stage, note: note);
+    if (stage == 'REJECTED') rejections.add((id: applicationId, reason: rejectionReason ?? '', message: message));
+    return super.moveStage(applicationId, stage, note: note, rejectionReason: rejectionReason, message: message);
   }
 
   @override

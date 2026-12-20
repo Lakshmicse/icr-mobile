@@ -1,0 +1,75 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/forum/threads?groupSlug=pune-site-heads-preview-49f38b&sort=newest&search=chiller&page=1&limit=10",
+    "viewer": "buyer@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:18:30.988Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmwuf3mbl0056mygkjn6s5mvd",
+        "slug": "our-chiller-plant-handover-checklist-after-three-handovers-this-year-930367",
+        "title": "Our chiller plant handover checklist, after three handovers this year…",
+        "excerpt": "Our chiller plant handover checklist, after three handovers this year: pre-commissioning tests, the spares list, the AMC terms and the O&M manuals in one folder. What would you add?",
+        "kind": "POST",
+        "status": "OPEN",
+        "moderation": "APPROVED",
+        "pinned": false,
+        "tags": [],
+        "category": null,
+        "subcategory": null,
+        "author": {
+          "id": "cmuwohhe7000gmyasu76joi1p",
+          "firstName": "Vivek",
+          "lastName": "Vendor",
+          "avatarUrl": null,
+          "headline": "Hard services and vendor management across mixed-use portfolios",
+          "reputation": 0
+        },
+        "replyCount": 0,
+        "viewCount": 0,
+        "score": 0,
+        "likes": 0,
+        "hasAcceptedAnswer": false,
+        "lastActivityAt": "2026-11-24T08:13:13.277Z",
+        "createdAt": "2026-11-24T08:13:13.282Z",
+        "myVote": null,
+        "myReaction": null,
+        "reactions": {},
+        "poll": null,
+        "saved": false,
+        "achievement": null,
+        "article": null,
+        "videos": [],
+        "postHtml": "<p>Our chiller plant handover checklist, after three handovers this year: pre-commissioning tests, the spares list, the AMC terms and the O&amp;M manuals in one folder. What would you add?</p>",
+        "images": [],
+        "audience": "ANYONE",
+        "group": {
+          "kind": "GROUP",
+          "id": "cmwuf3m0m004smygkpjcy1pc5",
+          "name": "Pune Site Heads (preview)",
+          "slug": "pune-site-heads-preview-49f38b",
+          "private": false,
+          "authorIsAdmin": true
+        },
+        "groupPinned": true,
+        "repostOf": null,
+        "repostGone": false,
+        "repostCount": 0,
+        "latestReply": null,
+        "myRepostId": null
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 10,
+      "total": 1,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

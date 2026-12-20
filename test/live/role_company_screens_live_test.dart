@@ -40,6 +40,7 @@ import 'package:icr_mobile/features/rfq/rfq_detail_screen.dart';
 import 'package:icr_mobile/features/rfq/rfq_models.dart';
 import 'package:icr_mobile/features/rfq/rfq_rules.dart' show BidDraft;
 import 'package:icr_mobile/features/rfq/supplier_controllers.dart';
+import 'package:icr_mobile/features/work_email/api_work_email_repository.dart';
 import 'package:provider/provider.dart';
 
 import 'package:icr_mobile/core/theme/app_theme.dart';
@@ -400,12 +401,18 @@ void main() {
   });
 
   group('The Marketplace Request for Quote sheet', () {
-    /// The form over [who]'s session, on the sandbox supplier: the same controller and sheet the profile opens.
-    Future<QuoteController> openQuoteSheet(WidgetTester tester, LivePerson who) async {
+    /// The form over [who]'s session, on the sandbox supplier: the same controller and sheet the profile opens (the
+    /// card), or a product page's ([itemShape]).
+    Future<QuoteController> openQuoteSheet(WidgetTester tester, LivePerson who, {bool itemShape = false}) async {
       final api = await client(tester, who);
       final repo = ApiMarketplaceRepository(api: api);
       final supplier = await real(tester, () => repo.supplier('design-mkt-v-sandbox'));
-      final controller = QuoteController(repository: repo, supplier: supplier);
+      final controller = QuoteController(
+        repository: repo,
+        supplier: supplier,
+        workEmail: ApiWorkEmailRepository(api: api),
+        itemShape: itemShape,
+      );
       addTearDown(controller.dispose);
       await real(tester, controller.load);
       await tester.pumpWidget(const SizedBox());
@@ -421,7 +428,12 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.byKey(const ValueKey('quote-send')), findsOneWidget, reason: 'the form opens: ${who.label}');
+      expect(
+        find.byKey(const ValueKey('quote-send')).evaluate().isNotEmpty ||
+            find.byKey(const ValueKey('quote-ineligible')).evaluate().isNotEmpty,
+        isTrue,
+        reason: 'the form, or why not, opens: ${who.label}',
+      );
       return controller;
     }
 
@@ -431,7 +443,7 @@ void main() {
       (tester) async {
         if (!await ready(tester)) return;
         for (final who in [marketBuyer, companyAdmin]) {
-          await openQuoteSheet(tester, who);
+          await openQuoteSheet(tester, who, itemShape: true);
           expect(tester.takeException(), isNull, reason: who.label);
           expect(find.byKey(const ValueKey('quote-phone')), findsNothing, reason: '${who.label} has a number on file');
           expect(find.byKey(const ValueKey('quote-send')), findsOneWidget, reason: who.label);
@@ -439,7 +451,7 @@ void main() {
         final api = await client(tester, marketNoPhone);
         await real(tester, () => api.dio.patch<dynamic>('/users/me', data: {'phone': ''}));
         addTearDown(() => api.dio.patch<dynamic>('/users/me', data: {'phone': ''}));
-        await openQuoteSheet(tester, marketNoPhone);
+        await openQuoteSheet(tester, marketNoPhone, itemShape: true);
         expect(tester.takeException(), isNull);
         expect(find.byKey(const ValueKey('quote-phone')), findsOneWidget, reason: 'he has none: the form asks');
         await tester.ensureVisible(find.byKey(const ValueKey('quote-send')));
@@ -462,17 +474,14 @@ void main() {
         for (final who in [branchAdmin, recruiter, hiringManager]) {
           await openQuoteSheet(tester, who);
           expect(tester.takeException(), isNull, reason: who.label);
-          if (find.byKey(const ValueKey('quote-phone')).evaluate().isNotEmpty) {
-            await tester.enterText(find.byKey(const ValueKey('quote-phone')), '+91 98765 43210');
-          }
-          await tester.ensureVisible(find.byKey(const ValueKey('quote-send')));
-          await tester.tap(find.byKey(const ValueKey('quote-send')));
+          // The website's card says why in place of the form.
+          expect(find.byKey(const ValueKey('quote-ineligible')), findsOneWidget, reason: who.label);
           expect(
-            await waitFor(tester, find.byKey(const ValueKey('quote-error'))),
-            isTrue,
-            reason: 'refused: ${who.label}',
+            find.text('Quote requests are sent from buyer and company accounts.'),
+            findsOneWidget,
+            reason: who.label,
           );
-          expect(find.textContaining("Ask your company's admin"), findsOneWidget, reason: who.label);
+          expect(find.byKey(const ValueKey('quote-send')), findsNothing, reason: who.label);
           expect(find.textContaining('Insufficient'), findsNothing, reason: who.label);
           expect(
             find.byKey(const ValueKey('quote-create-company')),

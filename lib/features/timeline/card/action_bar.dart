@@ -13,6 +13,7 @@ import '../timeline_nav.dart';
 import 'card_bits.dart';
 import 'card_look.dart';
 import 'card_sheets.dart';
+import 'group_bits.dart' show groupNotice;
 import 'reaction_picker.dart';
 
 /// How long Like is held before the reactions open (the website's 450 ms, HOME_TIMELINE.md §1.8).
@@ -125,12 +126,15 @@ class PostActionBar extends StatelessWidget {
   }
 }
 
-/// Like, with its hold for the reactions.
+/// Like, with its hold for the reactions: Home's bar item, or a column of the group card's labelled bar ([group]).
 class _LikeItem extends StatefulWidget {
-  const _LikeItem({required this.item, required this.post});
+  const _LikeItem({required this.item, required this.post, this.group = false});
 
   final FeedPost item;
   final FeedPost post;
+
+  /// The group card's column ([GroupActionBar]); its notices are the group's toast.
+  final bool group;
 
   @override
   State<_LikeItem> createState() => _LikeItemState();
@@ -146,10 +150,13 @@ class _LikeItemState extends State<_LikeItem> {
     super.dispose();
   }
 
+  /// What did not go through: Home's snackbar, or the group page's toast.
+  void _say(String? failed) => widget.group ? groupNotice(context, failed) : showCardMessage(context, failed);
+
   Future<void> _tap() async {
     final controller = context.read<TimelineController>();
     final failed = await controller.toggleLike(widget.item);
-    if (mounted) showCardMessage(context, failed);
+    if (mounted) _say(failed);
   }
 
   void _hold(LongPressStartDetails details) {
@@ -168,7 +175,7 @@ class _LikeItemState extends State<_LikeItem> {
       if (kind == null) return;
       // Picking the reaction the reader already gave takes it back, as on the website.
       final failed = await controller.react(widget.item, kind == current ? null : kind);
-      if (mounted) showCardMessage(context, failed);
+      if (mounted) _say(failed);
     });
   }
 
@@ -186,16 +193,169 @@ class _LikeItemState extends State<_LikeItem> {
             ..onLongPressEnd = ((d) => _session?.release(d.globalPosition)),
         ),
       },
-      child: _BarItem(
-        key: ValueKey('li-like:${widget.item.id}'),
-        glyph: mine == null
-            ? const LiIcon(LiGlyph.like, size: LiLook.actionGlyph)
-            : ReactionArt.badge(mine, LiLook.actionGlyph),
-        count: count,
-        ink: mine == null ? null : reactionInk(mine),
-        // LinkedIn's words for the button (spec §9).
-        label: 'Reaction button state: ${mine == null ? 'no reaction' : reactionLabels[mine]!.toLowerCase()}',
-        onTap: _tap,
+      child: widget.group
+          ? _GroupColumn(
+              key: ValueKey('li-like:${widget.item.id}'),
+              glyph: mine == null
+                  ? const LiIcon(LiGlyph.like, size: LiLook.groupActionGlyph)
+                  : ReactionArt.badge(mine, LiLook.groupActionGlyph),
+              // Once reacted, the reaction's name in its ink ("Celebrate"), as LinkedIn's word follows the face.
+              word: mine == null ? 'Like' : reactionLabels[mine]!,
+              ink: mine == null ? null : reactionInk(mine),
+              selected: mine != null,
+              onTap: _tap,
+            )
+          : _BarItem(
+              key: ValueKey('li-like:${widget.item.id}'),
+              glyph: mine == null
+                  ? const LiIcon(LiGlyph.like, size: LiLook.actionGlyph)
+                  : ReactionArt.badge(mine, LiLook.actionGlyph),
+              count: count,
+              ink: mine == null ? null : reactionInk(mine),
+              // LinkedIn's words for the button (spec §9).
+              label: 'Reaction button state: ${mine == null ? 'no reaction' : reactionLabels[mine]!.toLowerCase()}',
+              onTap: _tap,
+            ),
+    );
+  }
+}
+
+/// A group post's bar (GROUPS.md §2.3.6; LI-OUT §5.6, LI-MEM §10.4): 44.2 dp, four equal columns of a quarter of the
+/// width each, Like, Comment, Repost and Send, each its 16 dp #404040 glyph centred 5.7 dp down and its word under it
+/// in 12 sp 500 #404040, centred, baseline 34.6 dp down. No counts (the counts line above holds them).
+///
+/// Like taps and holds as Home's does (the reacted face and the reaction's name in its ink). Comment is live exactly
+/// when the API would take the reader's comment ([TimelineController.canComment], settlement S1: members and
+/// non-members alike), and Repost on a post that may be reposted ([FeedPost.repostable]); otherwise each is drawn
+/// #C6C6C6 and does nothing. Send always.
+class GroupActionBar extends StatelessWidget {
+  const GroupActionBar({super.key, required this.item, required this.post, this.onComment});
+
+  final FeedPost item;
+  final FeedPost post;
+
+  /// The post page focuses its own comment box instead of opening the comments.
+  final VoidCallback? onComment;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<TimelineController>();
+    final id = item.id;
+    final sheets = CardSheets.of(context);
+    final canComment = controller.canComment(item);
+    final canRepost = post.repostable;
+    return SizedBox(
+      height: LiLook.groupActionBar,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _LikeItem(item: item, post: post, group: true),
+          ),
+          Expanded(
+            child: _GroupColumn(
+              key: ValueKey('li-comment:$id'),
+              glyph: LiIcon(
+                LiGlyph.comment,
+                size: LiLook.groupActionGlyph,
+                color: canComment ? LiLook.icon : LiLook.disabledAction,
+              ),
+              word: 'Comment',
+              enabled: canComment,
+              semanticLabel: canComment ? 'Comment' : 'Comment, unavailable',
+              onTap: onComment ?? () => sheets.comments(context, item),
+            ),
+          ),
+          Expanded(
+            child: _GroupColumn(
+              key: ValueKey('li-repost:$id'),
+              glyph: LiIcon(
+                LiGlyph.repost,
+                size: LiLook.groupActionGlyph,
+                color: canRepost ? LiLook.icon : LiLook.disabledAction,
+              ),
+              word: 'Repost',
+              enabled: canRepost,
+              semanticLabel: canRepost ? 'Repost' : 'Repost, unavailable',
+              onTap: () => sheets.repost(context, item),
+            ),
+          ),
+          Expanded(
+            child: _GroupColumn(
+              key: ValueKey('li-send:$id'),
+              glyph: const LiIcon(LiGlyph.send, size: LiLook.groupActionGlyph),
+              word: 'Send',
+              onTap: () => sheets.send(context, item),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One column of [GroupActionBar]: the glyph's 16 dp box centred 5.7 dp down the bar, the word centred under it with
+/// its baseline 34.6 dp down; greyed (#C6C6C6) and inert while not [enabled].
+class _GroupColumn extends StatelessWidget {
+  const _GroupColumn({
+    super.key,
+    required this.glyph,
+    required this.word,
+    required this.onTap,
+    this.enabled = true,
+    this.ink,
+    this.selected = false,
+    this.semanticLabel,
+  });
+
+  final Widget glyph;
+  final String word;
+  final VoidCallback onTap;
+  final bool enabled;
+
+  /// The word's colour (a reacted Like's ink); #404040 otherwise.
+  final Color? ink;
+  final bool selected;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = !enabled
+        ? LiType.actionWordOff
+        : (ink == null ? LiType.actionWord : LiType.actionWord.copyWith(color: ink));
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: enabled,
+      selected: selected,
+      label: semanticLabel ?? word,
+      onTap: enabled ? onTap : null,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        child: SizedBox(
+          height: LiLook.groupActionBar,
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: LiLook.groupActionGlyphTop,
+                child: Center(child: glyph),
+              ),
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Baseline(
+                    baseline: LiLook.groupWordBaseline * CardLook.textGrowth(context),
+                    baselineType: TextBaseline.alphabetic,
+                    child: Text(word, style: style, maxLines: 1, softWrap: false),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

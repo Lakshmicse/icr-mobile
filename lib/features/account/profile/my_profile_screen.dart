@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/config.dart';
+import '../../../core/store_rules.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/util/links.dart';
 import '../account_labels.dart';
@@ -13,19 +14,28 @@ import '../account_repository.dart';
 import '../account_rules.dart';
 import '../api_account_repository.dart';
 import '../demo_account_repository.dart';
+import '../members/member_preview.dart';
 import '../phone/phone_sheets.dart';
 import '../settings/contact_sheet.dart';
 import '../settings/settings_screen.dart';
 import '../widgets/account_kit.dart';
 import '../widgets/account_session.dart';
 import '../widgets/photo_picker.dart';
+import 'career_gap_row.dart';
+import 'diversity_section.dart';
 import 'intro_line.dart';
+import 'next_role_ring.dart';
+import 'preferences/job_preferences_section.dart';
+import 'preferences/job_preferences_sheet.dart';
 import 'profile_controller.dart';
 import 'profile_kit.dart';
+import 'resumes/resume_files.dart';
+import 'resumes/resume_library_section.dart';
 import 'sheets/basic_sheets.dart';
 import 'sheets/career_sheets.dart';
 import 'sheets/contact_info_sheet.dart';
 import 'sheets/credential_sheet.dart';
+import 'side_cards.dart';
 
 /// Hands a profile link to the phone's share sheet.
 typedef ShareText = Future<void> Function(String text, String subject);
@@ -33,23 +43,29 @@ typedef ShareText = Future<void> Function(String text, String subject);
 Future<void> shareWithPhone(String text, String subject) =>
     SharePlus.instance.share(ShareParams(text: text, subject: subject)).then((_) {});
 
-/// The person's own profile, laid out like LinkedIn's: one page of read-only
-/// section cards (the header with its cover and photo, About, Experience,
-/// Education, Credentials, Skills, Languages), each edited in a sheet from its
-/// pencil or its plus. Nothing on the page itself is a form.
+/// The person's own profile, laid out like LinkedIn's and in the order the website stacks it on a phone: one
+/// page of read-only cards (the header with its cover and photo, the completion card, My Résumé, Analytics and
+/// Performance, About, Experience, Education, Credentials, Skills, Job Preferences, Diversity and Inclusion,
+/// Public Profile & URL, Recommended Mentors, Languages, AI Résumé Insights), each edited in a sheet from its
+/// pencil or its plus. Nothing on the page itself is a form. The cards only a person has (the résumés, the
+/// figures, the preferences, the declaration, the mentors, the insights: `actsAsAPerson`) are read once the
+/// profile says who it is, so a staff account reads none of them.
 ///
 /// Everything here belongs to the PERSON and follows them between companies.
 /// Their company's identity and listing live on the company pages.
 ///
 /// What the lead wires:
 ///
-/// * [onOpenPublicProfile]: "View public profile", the member page (`MemberProfileScreen`);
+/// * [onOpenPublicProfile]: "View public profile", the member page (`MemberProfileScreen`), handed what this page
+///   holds of the person (`MemberPreview.mine`) so it opens on them while it is read;
 /// * [onOpenSettings]: the gear (this feature's `SettingsScreen` when left out), where Sign-In and Security lives —
 ///   the profile has no row of its own for it (owner, 12 Nov 2026);
 /// * [onOpenCertificate]: a credential ICR issued opens its certificate (the
 ///   Learning Center's, or the mentoring one); the website page when left out;
 /// * [onProfileChanged]: call `ProfileDrawerController.refresh()` here, so the menu shows the new
-///   name, photo, headline and cover.
+///   name, photo, headline and cover;
+/// * [onOpenSitePage]: a mentor's page, all mentors and Career Pro's plans (`openSitePage` when left out, which
+///   already reaches the app's own screens).
 class MyProfileScreen extends StatefulWidget {
   const MyProfileScreen({
     super.key,
@@ -64,6 +80,10 @@ class MyProfileScreen extends StatefulWidget {
     this.pickEvidence = pickEvidenceFromDevice,
     this.share = shareWithPhone,
     this.now,
+    this.pickResume = pickResumeFromDevice,
+    this.openResume,
+    this.raiseTicket = raiseSupportTicket,
+    this.onOpenSitePage,
   });
 
   /// Instead of the API (tests, and the sample member in demo mode).
@@ -72,8 +92,9 @@ class MyProfileScreen extends StatefulWidget {
   /// The bar's Back; pops the route when left out.
   final VoidCallback? onBack;
 
-  /// "View public profile": the member page for this person's id.
-  final void Function(String userId)? onOpenPublicProfile;
+  /// "View public profile": the member page for this person ([MemberPreview.id]), which draws the preview until it
+  /// is read.
+  final void Function(MemberPreview me)? onOpenPublicProfile;
 
   /// The gear in the bar: Settings (`SettingsScreen` when left out).
   final VoidCallback? onOpenSettings;
@@ -94,17 +115,60 @@ class MyProfileScreen extends StatefulWidget {
   /// The clock the durations and career gaps read.
   final DateTime? now;
 
+  /// My Résumé's Add and Replace: a PDF, Word document or picture from the phone.
+  final ResumePicker pickResume;
+
+  /// My Résumé's View (`openMyResume`, the app's own viewer, when left out).
+  final ResumeOpener? openResume;
+
+  /// Diversity's "Contact ICR Support" once the gender is locked (the support desk's new-ticket sheet).
+  final RaiseTicket raiseTicket;
+
+  /// A page of the website the cards link to (a mentor, all mentors, the Career Pro plans).
+  final void Function(String path)? onOpenSitePage;
+
   @override
   State<MyProfileScreen> createState() => _MyProfileScreenState();
 }
 
-/// The sections `?tab=` can name.
-enum ProfileSection { about, experience, education, credentials, skills, languages }
+/// The sections `?tab=` can name ([profileSectionForTab]).
+enum ProfileSection { about, experience, education, credentials, skills, languages, resumes, nextRole, diversity }
+
+/// The section `/profile?tab=` names, as the website's `anchorForTab` reads it: its own names, and the older ones
+/// links still carry (`history`, `credentials`, `preferences`). Null for the top of the page (`profile`, `contact`,
+/// nothing, or a name it does not know).
+ProfileSection? profileSectionForTab(String? tab) => switch (tab) {
+  'about' => ProfileSection.about,
+  'experience' || 'history' => ProfileSection.experience,
+  'education' => ProfileSection.education,
+  'licenses' || 'credentials' => ProfileSection.credentials,
+  'skills' => ProfileSection.skills,
+  'languages' => ProfileSection.languages,
+  'next-role' || 'preferences' => ProfileSection.nextRole,
+  'resumes' => ProfileSection.resumes,
+  'diversity' => ProfileSection.diversity,
+  _ => null,
+};
 
 class _MyProfileScreenState extends State<MyProfileScreen> {
   late final MyProfileController _c;
   late final AccountRepository _repository;
   final _keys = {for (final s in ProfileSection.values) s: GlobalKey()};
+  final _scroll = ScrollController();
+
+  /// The person's own cards, read once the profile says it is a person's (`actsAsAPerson`).
+  Future<void>? _cards;
+
+  /// The section `?tab=` named, until it has been brought into view once. It waits through a first read that
+  /// fails: Try Again brings the profile, and the page still arrives on it.
+  ProfileSection? _pending;
+
+  /// While [_arrived] is on its way to [_pending].
+  bool _arriving = false;
+
+  /// The first [MyProfileController.load] has finished, well or not: the page goes to [_pending] only once every
+  /// section above it has had its read, so it does not move away again.
+  bool _loaded = false;
 
   @override
   void initState() {
@@ -113,30 +177,67 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         widget.repository ??
         (AppConfig.demo ? DemoAccountRepository() : ApiAccountRepository(api: context.read<ApiClient>()));
     final auth = maybeAuth(context);
-    _c =
-        MyProfileController(
-            _repository,
-            onIdentityChanged: () async {
-              await auth?.refreshUser();
-              widget.onProfileChanged?.call();
-            },
-            clock: widget.now == null ? null : () => widget.now!,
-            // Edit Intro's Organisation and Education are kept on the phone (the API has no field for them).
-            introStore: widget.repository == null && !AppConfig.demo ? SecureIntroChoiceStore() : null,
-          )
-          ..load().then((_) {
-            final section = widget.initialSection;
-            if (section != null && mounted) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                final ctx = _keys[section]!.currentContext;
-                if (ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 250));
-              });
-            }
-          });
+    _c = MyProfileController(
+      _repository,
+      onIdentityChanged: () async {
+        await auth?.refreshUser();
+        widget.onProfileChanged?.call();
+      },
+      clock: widget.now == null ? null : () => widget.now!,
+      // Edit Intro's Organisation and Education are kept on the phone (the API has no field for them).
+      introStore: widget.repository == null && !AppConfig.demo ? SecureIntroChoiceStore() : null,
+    );
+    _pending = widget.initialSection;
+    _c.load().then((_) {
+      _loaded = true;
+      return _arrived();
+    });
+  }
+
+  /// Once the profile is read (on arrival, or by Try Again after a first read that failed): a person's own cards,
+  /// then the section `?tab=` named, once.
+  Future<void> _arrived() async {
+    if (!mounted) return;
+    final me = _c.profile.value;
+    if (me == null) return;
+    if (actsAsAPerson(me.role)) _personCards();
+    final section = _pending;
+    if (section == null || _arriving) return;
+    _arriving = true;
+    try {
+      // My Résumé has rows to show only once its list is read.
+      if (section == ProfileSection.resumes) await _cards;
+      if (!mounted) return;
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted) await _reveal(section);
+      _pending = null;
+    } finally {
+      _arriving = false;
+    }
+  }
+
+  Future<void> _personCards() => _cards ??= _c.loadPersonCards();
+
+  /// Brings [section] into view. The list builds only what is near the screen, so a card far down (Job
+  /// Preferences, Diversity, Languages) does not exist yet: step down a screen at a time until it does.
+  Future<void> _reveal(ProfileSection section) async {
+    for (var i = 0; i < 30 && mounted; i++) {
+      final ctx = _keys[section]!.currentContext;
+      if (ctx != null && ctx.mounted) {
+        await Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 250));
+        return;
+      }
+      if (!_scroll.hasClients) return;
+      final p = _scroll.position;
+      if (p.pixels >= p.maxScrollExtent) return;
+      _scroll.jumpTo((p.pixels + p.viewportDimension).clamp(p.minScrollExtent, p.maxScrollExtent));
+      await WidgetsBinding.instance.endOfFrame;
+    }
   }
 
   @override
   void dispose() {
+    _scroll.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -169,6 +270,30 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
   void _editLanguages() {
     if (_c.profile.ready) _afterSave(showLanguagesSheet(context, _c), 'Languages saved.');
+  }
+
+  void _editPreferences() {
+    if (_c.profile.ready) _afterSave(showJobPreferencesSheet(context, _c), 'Job preferences saved.');
+  }
+
+  void _editDiversity() {
+    if (_c.profile.ready) {
+      _afterSave(showDiversitySheet(context, _c, raiseTicket: widget.raiseTicket), 'Declaration saved.');
+    }
+  }
+
+  void _openSite(String path) {
+    final open = widget.onOpenSitePage;
+    if (open != null) {
+      open(path);
+    } else {
+      openSitePage(context, path);
+    }
+  }
+
+  Future<void> _openResume(BuildContext context, String url, String title) {
+    final open = widget.openResume;
+    return open != null ? open(context, url, title) : openMyResume(context, _repository, url, title: title);
   }
 
   void _editRole([Experience? role]) {
@@ -310,10 +435,20 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     context,
   ).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(repository: widget.repository)));
 
+  /// The three View Public Profile buttons (the header's pill, Contact Information's address, the card's View): the
+  /// page opens on what this page is drawing of the person (B4).
   void _openPublic(MyProfile me) {
     final open = widget.onOpenPublicProfile;
     if (open != null) {
-      open(me.id);
+      // The intro line is worked out from the roles and schools already read, so the page does not move when the
+      // full profile replaces the preview (P08-R4); both are null until read, which leaves the line unknown.
+      open(
+        MemberPreview.mine(
+          me,
+          roles: _c.experience.value,
+          education: _c.education.value == null ? null : _c.educationOrdered,
+        ),
+      );
     } else {
       openSitePage(context, me.publicPath);
     }
@@ -352,21 +487,49 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
               onRetry: () => _c.retry(_c.profile),
             );
           }
+          final person = actsAsAPerson(me.role);
+          // The profile came in by Try Again: its cards are read now.
+          if (person && _cards == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _personCards();
+            });
+          }
+          // ...and the page still goes to the section `?tab=` named.
+          if (_loaded && _pending != null && !_arriving) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _arrived();
+            });
+          }
           return RefreshIndicator(
-            onRefresh: _c.refresh,
+            onRefresh: () => Future.wait([_c.refresh(), if (person) _c.refreshPersonCards()]),
             child: ListView(
+              controller: _scroll,
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(bottom: 28),
+              // The website's order on a phone: its side column (the public card, mentors, languages and
+              // insights) stacks under the main one; the completion card stays under the header.
               children: [
-                _header(me),
+                _header(me, person),
                 if (me.completeness.score < 100) _completion(me),
+                if (person) _resumes(),
+                if (person) AnalyticsCard(stats: _c.stats),
                 if (me.hasResume) _about(me),
                 _experience(),
                 _education(),
                 _credentials(),
                 if (me.hasResume) _skills(me),
-                _languages(me),
+                if (person) _nextRole(me),
+                if (person) _diversity(me),
                 _publicCard(me),
+                if (person) RecommendedMentorsCard(mentors: _c.mentors, onOpen: _openSite),
+                _languages(me),
+                if (person)
+                  ResumeInsightsCard(
+                    allowed: _c.insightsAllowed,
+                    insights: _c.insights,
+                    sellsDigitalGoods: StoreRules.sellsDigitalGoods,
+                    onOpenPlans: () => _openSite('/career/plans'),
+                  ),
               ],
             ),
           );
@@ -377,9 +540,10 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
   // --- sections ------------------------------------------------------------------------------------------------
 
-  Widget _header(MyProfile me) {
+  Widget _header(MyProfile me, bool person) {
     final place = me.hasResume ? me.location?.trim() ?? '' : '';
     final years = me.yearsExperience;
+    final nextRole = person ? nextRoleChip(me.preferences, onTap: _editPreferences) : null;
     return ProfileHeader(
       name: me.fullName,
       initials: me.initials,
@@ -391,11 +555,15 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       affiliation: _c.introAffiliation,
       place: place.isEmpty ? null : place,
       facts: [if (years != null) '$years ${years == 1 ? 'year' : 'years'} in the profession'],
+      chips: [?nextRole],
+      // The website's NEXT ROLE band round the photo, only while everyone may see that they are looking.
+      avatarBadge: person && me.preferences.ringShown ? const NextRoleRing(size: 84) : null,
       onEditCover: () => showCoverSheet(context, _c, pick: widget.pickPhoto),
       onEditPhoto: () => showPhotoSheet(context, _c, pick: widget.pickPhoto),
       onEditIntro: _editIntro,
       onContactInfo: _contactInfo,
       actions: [
+        if (person) openToAction(onPressed: _editPreferences),
         PillAction(
           key: const Key('profile.addSection'),
           label: 'Add Section',
@@ -411,6 +579,21 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       ],
     );
   }
+
+  Widget _resumes() => KeyedSubtree(
+    key: _keys[ProfileSection.resumes],
+    child: ResumeLibrarySection(controller: _c, pickResume: widget.pickResume, openResume: _openResume),
+  );
+
+  Widget _nextRole(MyProfile me) => KeyedSubtree(
+    key: _keys[ProfileSection.nextRole],
+    child: JobPreferencesSection(preferences: me.preferences, masters: _c.masters.value, onEdit: _editPreferences),
+  );
+
+  Widget _diversity(MyProfile me) => KeyedSubtree(
+    key: _keys[ProfileSection.diversity],
+    child: DiversitySection(declaration: me.declaration, onEdit: _editDiversity),
+  );
 
   Widget _completion(MyProfile me) {
     final c = me.completeness;
@@ -505,10 +688,12 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                 children: [
                   for (final (i, e) in entries.indexed)
                     if (e.gap != null)
-                      _GapRow(
+                      CareerGapRow(
                         gap: e.gap!,
                         onBreak: () => _editBreak(gap: e.gap),
                         onRole: _editRole,
+                        // The website's shortcut from a gap running up to today to the job preferences.
+                        onNextRole: actsAsAPerson(_c.profile.value?.role) ? _editPreferences : null,
                       )
                     else if (e.pause != null)
                       ItemRow(
@@ -647,7 +832,8 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   Widget _publicCard(MyProfile me) {
     final link = AppConfig.sitePage(me.publicPath).toString();
     return AccountCard(
-      title: 'Your Public Profile',
+      key: const Key('profile.publicCard'),
+      title: 'Public Profile & URL',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -678,57 +864,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   onPressed: () => _openPublic(me),
                 ),
               ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A stretch no role or break covers, in its place on the timeline, with a way
-/// to account for it. Only the person sees it.
-class _GapRow extends StatelessWidget {
-  const _GapRow({required this.gap, required this.onBreak, required this.onRole});
-
-  final CareerGap gap;
-  final VoidCallback onBreak;
-  final VoidCallback onRole;
-
-  @override
-  Widget build(BuildContext context) {
-    final range = gap.ongoing
-        ? '${careerDate(gap.fromYear, gap.fromMonth)} — Present'
-        : '${careerDate(gap.fromYear, gap.fromMonth)} — ${careerDate(gap.toYear, gap.toMonth)}';
-    return Container(
-      key: const Key('career.gap'),
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: AppColors.slate50, borderRadius: BorderRadius.circular(10)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text.rich(
-            TextSpan(
-              style: AccountText.body.copyWith(fontWeight: FontWeight.w700, color: AppColors.slate900),
-              children: [
-                TextSpan(text: 'A gap of ${careerDuration(gap.months)}'),
-                TextSpan(
-                  text: ' · $range',
-                  style: AccountText.body.copyWith(fontWeight: FontWeight.w400),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text('Only you see this.', style: AccountText.meta.copyWith(fontSize: 13)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              PillAction(key: const Key('gap.addBreak'), label: 'Add a Career Break', onPressed: onBreak),
-              PillAction(key: const Key('gap.addRole'), label: 'Add a Role', onPressed: onRole),
             ],
           ),
         ],

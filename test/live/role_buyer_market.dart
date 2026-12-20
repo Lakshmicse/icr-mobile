@@ -113,11 +113,18 @@ void roleBuyerMarket() {
               ),
             ),
           );
-          expect(statusOf(err), 403, reason: '${w.email}: ${sentenceOf(err)}');
+          // No company named is a 400 ("Name the company you are posting for."), one named with no proven work email
+          // a 403 (WORK_EMAIL_NEEDED): either way a sentence, and nothing written.
+          expect(statusOf(err), anyOf(400, 403), reason: '${w.email}: ${sentenceOf(err)}');
           final sentence = sentenceOf(err);
           expect(sentence, isNotEmpty);
           expect(await _requirementCount(w), before, reason: 'the refusal wrote no requirement');
-          record('Marketplace: quote request without a company', w.person, 'refused correctly', '403 "$sentence"');
+          record(
+            'Marketplace: quote request without a company',
+            w.person,
+            'refused correctly',
+            '${statusOf(err)} "$sentence"',
+          );
         }
       },
     );

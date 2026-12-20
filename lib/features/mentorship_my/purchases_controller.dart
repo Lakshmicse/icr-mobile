@@ -106,6 +106,12 @@ class PurchasesBook {
     await purchases.load();
   });
 
+  /// A written consultation answered late: keep the answer ([accept]) or the refund.
+  Future<String?> decideLateAnswer(ServicePurchase p, {required bool accept}) => _act(() async {
+    await repository.decideLateAnswer(p.id, accept: accept);
+    await purchases.load();
+  });
+
   /// Pays for an accepted session as [quote] says. Throws the API's refusal as an [ApiError].
   Future<PaymentOutcome> payPurchase(ServicePurchase p, PriceQuote quote) async {
     final outcome = await repository.pay(p, quote: quote);

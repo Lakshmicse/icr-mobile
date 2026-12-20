@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/features/events/demo_events_repository.dart';
 import 'package:icr_mobile/features/feed/demo_feed_repository.dart';
+import 'package:icr_mobile/features/groups/data/demo_groups_repository.dart';
+import 'package:icr_mobile/features/groups/data/group_models.dart' show GroupSummary;
 import 'package:icr_mobile/features/jobs/demo_jobs_repository.dart';
 import 'package:icr_mobile/features/jobs/job_models.dart';
 import 'package:icr_mobile/features/learning/demo_learning_repository.dart';
@@ -10,7 +12,8 @@ import 'package:icr_mobile/features/library/demo_library_repository.dart';
 import 'package:icr_mobile/features/marketplace/demo_marketplace_repository.dart';
 import 'package:icr_mobile/features/mentorship/demo_mentorship_repository.dart';
 import 'package:icr_mobile/features/mentorship/mentorship_models.dart';
-import 'package:icr_mobile/features/messaging/demo_messaging_repository.dart';
+import 'package:icr_mobile/features/network/connections/connection_models.dart';
+import 'package:icr_mobile/features/network/connections/demo_connections_repository.dart';
 import 'package:icr_mobile/features/search/repository_sources.dart';
 import 'package:icr_mobile/features/search/search_models.dart';
 
@@ -39,15 +42,18 @@ class _CountingLearning implements LearningRepository {
 
 void main() {
   late List<SearchSource> sources;
+  late DemoConnectionsRepository network;
 
   setUp(() {
+    network = DemoConnectionsRepository();
     sources = repositorySources(
-      messaging: DemoMessagingRepository(),
+      people: network,
       jobs: DemoJobsRepository(),
       mentorship: DemoMentorshipRepository(),
       learning: DemoLearningRepository(),
       marketplace: DemoMarketplaceRepository(),
       events: DemoEventsRepository(),
+      groups: DemoGroupsRepository(),
       feed: DemoFeedRepository(),
       library: DemoLibraryRepository(),
     );
@@ -64,20 +70,66 @@ void main() {
         SearchKind.course,
         SearchKind.supplier,
         SearchKind.event,
+        SearchKind.group,
         SearchKind.discussion,
         SearchKind.document,
       });
-      expect(sources.length, 8);
+      expect(sources.length, 9);
     });
 
-    test('people: a name finds the member, with the id the profile opens by', () async {
-      final page = await of(SearchKind.person).search('sarah');
+    test('people: a name finds the member through My Network\'s search, with the id the profile opens by', () async {
+      final page = await of(SearchKind.person).search('priya');
+      expect(network.calls, contains('people:priya:1'), reason: 'GET /network/people (NETWORK.md D3)');
       expect(page.hits, isNotEmpty);
       final hit = page.hits.first;
       expect(hit.kind, SearchKind.person);
-      expect(hit.title, contains('Sarah'));
-      expect(hit.id, isNotEmpty);
+      expect(hit.title, 'Priya Menon');
+      expect(hit.id, 'u-priya');
+      expect(hit.slug, 'priya-menon');
+      expect(hit.subtitle, 'Workplace Experience Lead · Bluebell Estates');
+      expect(hit.badge, '1st', reason: 'a connection');
+      expect(hit.payload, isA<MnPersonResult>());
+      expect((hit.payload! as MnPersonResult).relation.state, LinkState.connected);
       expect(page.hasMore, isFalse);
+    });
+
+    test('people: closest first, ten to a page, and the next page while the API says there are more', () async {
+      final source = of(SearchKind.person);
+      expect(source.pages, isTrue);
+      final first = await source.search(DemoConnectionsRepository.sampleCompany);
+      expect(first.hits, hasLength(MnLimits.searchPage));
+      expect(first.hasMore, isTrue);
+      final second = await source.search(DemoConnectionsRepository.sampleCompany, page: 2);
+      expect(second.hits, isNotEmpty);
+      expect(second.hits.map((h) => h.id).toSet().intersection(first.hits.map((h) => h.id).toSet()), isEmpty);
+      final degrees = [
+        for (final h in [...first.hits, ...second.hits]) (h.payload! as MnPersonResult).relation.degree ?? 9,
+      ];
+      expect(degrees, orderedEquals([...degrees]..sort()), reason: 'closest first');
+    });
+
+    test('people: under two characters nobody is found and nothing is asked', () async {
+      final page = await of(SearchKind.person).search('p');
+      expect(page.hits, isEmpty);
+      expect(network.calls, isEmpty);
+    });
+
+    test('people: the line naming the connections the two share, as the website words it', () {
+      const asha = ConnectionPerson(id: 'u-a', firstName: 'Asha', lastName: 'Rao');
+      expect(searchMutualLine(const MemberRelation(state: LinkState.none)), isNull);
+      expect(
+        searchMutualLine(const MemberRelation(state: LinkState.none, mutualCount: 1, mutuals: [asha])),
+        'Asha Rao is a mutual connection',
+      );
+      expect(
+        searchMutualLine(const MemberRelation(state: LinkState.none, mutualCount: 2, mutuals: [asha])),
+        'Asha Rao and 1 other mutual connection',
+      );
+      expect(
+        searchMutualLine(const MemberRelation(state: LinkState.none, mutualCount: 1201, mutuals: [asha])),
+        'Asha Rao and 1,200 other mutual connections',
+      );
+      expect(searchMutualLine(const MemberRelation(state: LinkState.none, mutualCount: 3)), '3 mutual connections');
     });
 
     test('jobs: the board, not only Easy Apply, and each hit carries the job it opens', () async {
@@ -128,6 +180,18 @@ void main() {
       final page = await of(SearchKind.document).search('facility');
       expect(page.hits, isNotEmpty);
       expect(page.hits.first.subtitle, isNotEmpty);
+    });
+
+    test('groups: the name, its type and members on one line, the slug it opens by and the group itself', () async {
+      final page = await of(SearchKind.group).search('chiller');
+      expect(page.hits, isNotEmpty);
+      // The directory's own order (the largest group first in the sample), never re-sorted here.
+      final hit = page.hits.first;
+      expect(hit.title, 'Chiller Plant Operators');
+      expect(hit.subtitle, 'Public group · 1,204 members');
+      expect(hit.slug, 'chiller-plant-operators');
+      expect(hit.payload, isA<GroupSummary>());
+      expect(of(SearchKind.group).pages, isTrue);
     });
 
     test('a query nothing matches is an empty page, never an error', () async {

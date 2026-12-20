@@ -12,11 +12,13 @@ import '../mentoring_clock.dart';
 /// A form stays open on a refusal, with what was typed, and shows the sentence.
 typedef Send<T> = Future<String?> Function(T value);
 
-/// Opens a form in a bottom sheet; resolves true when it was sent.
+/// Opens a form in a bottom sheet; resolves true when it was sent. A form taller than the screen stops under the
+/// status bar, as the app's other sheets do.
 Future<bool> showFormSheet(BuildContext context, WidgetBuilder builder) async {
   final sent = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     backgroundColor: Colors.white,
     builder: builder,
@@ -364,7 +366,7 @@ class _ReviewFormState extends State<_ReviewForm> {
       onSubmit: _submit,
       children: [
         FieldBlock(
-          label: 'Your Rating',
+          label: 'My Rating',
           child: RatingStars(value: _rating, onChanged: (v) => setState(() => _rating = v)),
         ),
         FieldBlock(

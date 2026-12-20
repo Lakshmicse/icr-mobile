@@ -21,11 +21,11 @@ import 'widgets/document_card.dart';
 /// and a form to share your own. A document is previewed in the app, and each file can be downloaded and shared.
 ///
 /// Top to bottom: the search box with the Upload button beside it, as the website's toolbar has them (the
-/// sliders glyph opens Sort and "Only my uploads"; the list opens newest first), four tiles (Documents,
-/// Categories, Formats, Your uploads), "Browse by kind" quick searches, the category chips, the format chips,
-/// the result count with Clear filters, and a row per document (24 a page, "Show more documents"). Reads a
-/// [LibraryController] from Provider and starts it on first build. Everything that leaves goes through
-/// [LibraryHandoffs].
+/// sliders glyph opens Sort and All Resources or My Contributions; the list opens newest first), "Browse by
+/// kind" quick searches, the category chips, the format chips (in My Contributions the member's own, and no
+/// row for an empty shelf), the result count with Clear filters, and a row per document (24 a page, "View
+/// More"). Reads a [LibraryController] from Provider and starts it on first build. Everything that leaves goes
+/// through [LibraryHandoffs].
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({
     super.key,
@@ -232,56 +232,67 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
         ],
       ),
-      const SizedBox(height: 14),
-      ChipRow(
-        height: 31,
-        gap: 6,
-        padding: 16,
-        children: [
-          IcrChip(
-            label: 'All Categories (${c.categories.length})',
-            tone: q.category == null ? ChipTone.primary : ChipTone.outlined,
-            height: 31,
-            textStyle: CommunityText.chip,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            onTap: () => c.setCategory(null),
-          ),
-          for (final cat in c.categories)
+      // The chips describe what the list can show: in My Contributions the member's own documents, and no row
+      // at all for an empty shelf unless one of its chips is selected (owner, 15 Dec 2026). Each view has its own
+      // row (the key), so a switch starts it from its beginning, where a chip selected in the other view leads,
+      // moved there when the row has it further along (18 Dec 2026): an offset scrolled in the other view's row,
+      // or a chip further along, would leave the lit chip out of sight.
+      if (c.showCategoryChips) ...[
+        const SizedBox(height: 14),
+        ChipRow(
+          key: ValueKey('library-categories-${q.mine}'),
+          height: 31,
+          gap: 6,
+          padding: 16,
+          children: [
             IcrChip(
-              label: cat,
-              tone: q.category == cat ? ChipTone.primary : ChipTone.outlined,
+              label: 'All Categories (${c.categoryCount})',
+              tone: q.category == null ? ChipTone.primary : ChipTone.outlined,
               height: 31,
               textStyle: CommunityText.chip,
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              onTap: () => c.setCategory(q.category == cat ? null : cat),
+              onTap: () => c.setCategory(null),
             ),
-        ],
-      ),
-      const SizedBox(height: 6),
-      ChipRow(
-        height: 31,
-        gap: 6,
-        padding: 16,
-        children: [
-          IcrChip(
-            label: 'All Formats',
-            tone: q.fileType == null ? ChipTone.primary : ChipTone.outlined,
-            height: 31,
-            textStyle: CommunityText.chip,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            onTap: () => c.setFileType(null),
-          ),
-          for (final f in c.fileTypes)
+            for (final cat in c.chipCategories)
+              IcrChip(
+                label: cat,
+                tone: q.category == cat ? ChipTone.primary : ChipTone.outlined,
+                height: 31,
+                textStyle: CommunityText.chip,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                onTap: () => c.setCategory(q.category == cat ? null : cat),
+              ),
+          ],
+        ),
+      ],
+      if (c.showFileTypeChips) ...[
+        SizedBox(height: c.showCategoryChips ? 6 : 14),
+        ChipRow(
+          key: ValueKey('library-formats-${q.mine}'),
+          height: 31,
+          gap: 6,
+          padding: 16,
+          children: [
             IcrChip(
-              label: '${f.label} (${f.count})',
-              tone: q.fileType == f.type ? ChipTone.primary : ChipTone.outlined,
+              label: 'All Formats',
+              tone: q.fileType == null ? ChipTone.primary : ChipTone.outlined,
               height: 31,
               textStyle: CommunityText.chip,
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              onTap: () => c.setFileType(q.fileType == f.type ? null : f.type),
+              onTap: () => c.setFileType(null),
             ),
-        ],
-      ),
+            for (final f in c.chipFileTypes)
+              IcrChip(
+                label: '${f.label} (${f.count})',
+                tone: q.fileType == f.type ? ChipTone.primary : ChipTone.outlined,
+                height: 31,
+                textStyle: CommunityText.chip,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                onTap: () => c.setFileType(q.fileType == f.type ? null : f.type),
+              ),
+          ],
+        ),
+      ],
       const SizedBox(height: 12),
       CommunitySectionHeading(
         key: _listKey,
@@ -307,23 +318,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       if (c.loading && c.documents.isEmpty)
         const CommunityLoading(height: 220)
       else if (c.documents.isEmpty)
-        CommunityNotice(
-          icon: LucideIcons.fileSearch,
-          title: q.filtered ? 'No Documents Match' : 'Start Building Your Library',
-          body: q.mine
-              ? "You haven't shared a document yet. Share a checklist, a template or a case study."
-              : (q.filtered
-                    ? 'Try another word, or clear a filter.'
-                    : 'No resources have been uploaded yet. Share documents, templates, standards, checklists and industry references with the ICR community.'),
-          action: q.filtered ? 'Clear Filters' : 'Upload Your First Resource',
-          onAction: q.filtered
-              ? () {
-                  _search.clear();
-                  c.clearFilters();
-                }
-              : () => _upload(c),
-          padding: const EdgeInsets.fromLTRB(32, 24, 32, 24),
-        )
+        _empty(c)
       else ...[
         for (final (i, d) in c.documents.indexed) ...[
           // No outline round a document: a hairline between one and the next.
@@ -351,6 +346,34 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ],
       const SizedBox(height: 28),
     ];
+  }
+
+  /// The list with nothing in it. All Resources as before: a filter that matched nothing offers Clear Filters,
+  /// an empty library the first upload. My Contributions (owner, 15 Dec 2026): a member who has shared nothing at
+  /// all (their own documents' read said so, or the list is empty with no search, category or format on) is asked
+  /// for their first upload under the website's member title; one whose documents the search or a chip leaves
+  /// out is told nothing matches.
+  Widget _empty(LibraryController c) {
+    final q = c.query;
+    final narrowed = q.search.trim().isNotEmpty || q.category != null || q.fileType != null;
+    final firstUpload = q.mine ? c.sharedNothing || !narrowed : !q.filtered;
+    return CommunityNotice(
+      icon: LucideIcons.fileSearch,
+      title: firstUpload ? 'Start Building Your Library' : 'No Documents Match',
+      body: !firstUpload
+          ? 'Try another word, or clear a filter.'
+          : q.mine
+          ? "You haven't shared a document yet. Share a checklist, a template or a case study."
+          : 'No resources have been uploaded yet. Share documents, templates, standards, checklists and industry references with the ICR community.',
+      action: firstUpload ? 'Upload Your First Resource' : 'Clear Filters',
+      onAction: firstUpload
+          ? () => _upload(c)
+          : () {
+              _search.clear();
+              c.clearFilters();
+            },
+      padding: const EdgeInsets.fromLTRB(32, 24, 32, 24),
+    );
   }
 
   Future<void> _filters(LibraryController c) async {

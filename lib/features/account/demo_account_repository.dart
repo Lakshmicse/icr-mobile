@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../core/api/api_error.dart';
+import 'account_labels.dart';
 import 'account_models.dart';
 import 'account_repository.dart';
 import 'members/block_events.dart';
@@ -114,13 +115,10 @@ class DemoAccountRepository implements AccountRepository {
     String? s(String key, String? current) => patch.containsKey(key)
         ? ((patch[key] as String?)?.trim().isEmpty ?? true ? null : (patch[key] as String).trim())
         : current;
-    profileNow = MyProfile(
-      id: p.id,
-      email: p.email,
+    final declaration = _declare(p.declaration, patch);
+    profileNow = p.copyWith(
       firstName: s('firstName', p.firstName) ?? '',
       lastName: s('lastName', p.lastName) ?? '',
-      role: p.role,
-      profileSlug: p.profileSlug,
       designation: s('designation', p.designation),
       yearsExperience: patch.containsKey('yearsExperience') ? patch['yearsExperience'] as int? : p.yearsExperience,
       languages: patch.containsKey('languages') ? (patch['languages'] as List).cast<String>() : p.languages,
@@ -129,20 +127,57 @@ class DemoAccountRepository implements AccountRepository {
       phone: s('phone', p.phone),
       phoneVerified: patch.containsKey('phone') ? false : p.phoneVerified,
       altPhone: s('altPhone', p.altPhone),
-      birthMonth: p.birthMonth,
-      birthDay: p.birthDay,
       avatarUrl: s('avatarUrl', p.avatarUrl),
       coverImage: s('coverImage', p.coverImage),
-      companyName: p.companyName,
-      hasResume: p.hasResume,
-      jobTitle: p.jobTitle,
-      summary: p.summary,
-      skills: p.skills,
-      location: p.location,
-      completeness: p.completeness,
+      declaration: declaration,
     );
     return profileNow;
   });
+
+  /// The declaration after [patch], as `PATCH /users/me` writes it: re-sending the gender held changes nothing, a
+  /// locked one is refused, and each half sent is stamped (a cleared gender clears its stamp).
+  static DiversityDeclaration _declare(DiversityDeclaration d, Map<String, Object?> patch) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    var gender = d.gender;
+    var genderAt = d.genderDeclaredAt;
+    if (patch.containsKey('gender') && patch['gender'] != d.gender) {
+      if (d.genderLocked) {
+        throw ApiError(
+          'Your gender can’t be changed once it is set. If it is wrong, contact ICR support.',
+          statusCode: 400,
+        );
+      }
+      gender = patch['gender'] as String?;
+      genderAt = gender == null ? null : now;
+    }
+    final sendsGroups = patch.containsKey('diversityIdentities');
+    return DiversityDeclaration(
+      gender: gender,
+      groups: sendsGroups
+          ? {for (final g in patch['diversityIdentities'] as List? ?? const []) '$g'}.toList()
+          : d.groups,
+      genderDeclaredAt: genderAt,
+      groupsDeclaredAt: sendsGroups ? now : d.groupsDeclaredAt,
+    );
+  }
+
+  /// The keys of `PATCH /users/me/resume` that are job preferences.
+  static const _preferenceKeys = {
+    'nextRoleStatus',
+    'nextRoleVisibility',
+    'desiredRoles',
+    'desiredLocations',
+    'willingToRelocate',
+    'desiredWorkModes',
+    'desiredEmploymentTypes',
+    'desiredIndustries',
+    'desiredFunctions',
+    'preferredShift',
+    'noticePeriodDays',
+    'lastWorkingDay',
+    'desiredSalaryMin',
+    'showExpectedSalary',
+  };
 
   @override
   Future<MyProfile> updateResume(Map<String, Object?> patch) => _run('updateResume', () {
@@ -151,32 +186,21 @@ class DemoAccountRepository implements AccountRepository {
     String? s(String key, String? current) => patch.containsKey(key)
         ? ((patch[key] as String?)?.trim().isEmpty ?? true ? null : (patch[key] as String).trim())
         : current;
-    profileNow = MyProfile(
-      id: p.id,
-      email: p.email,
-      firstName: p.firstName,
-      lastName: p.lastName,
-      role: p.role,
-      profileSlug: p.profileSlug,
-      designation: p.designation,
-      yearsExperience: p.yearsExperience,
-      languages: p.languages,
-      workEmail: p.workEmail,
-      workEmailVerified: p.workEmailVerified,
-      phone: p.phone,
-      phoneVerified: p.phoneVerified,
-      altPhone: p.altPhone,
-      birthMonth: p.birthMonth,
-      birthDay: p.birthDay,
-      avatarUrl: p.avatarUrl,
-      coverImage: p.coverImage,
-      companyName: p.companyName,
+    final day = patch['lastWorkingDay'];
+    if (day is String) {
+      final d = DateTime.tryParse(day);
+      final now = DateTime.now();
+      if (d != null && d.difference(DateTime(now.year, now.month, now.day)).inDays > 90) {
+        throw ApiError('Your last working day can be at most 90 days from today.', statusCode: 400);
+      }
+    }
+    profileNow = p.copyWith(
       hasResume: true,
       jobTitle: s('jobTitle', p.jobTitle),
       summary: s('summary', p.summary),
       skills: patch.containsKey('skills') ? (patch['skills'] as List).cast<String>() : p.skills,
       location: s('location', p.location),
-      completeness: p.completeness,
+      preferences: patch.keys.any(_preferenceKeys.contains) ? p.preferences.applyPatch(patch) : p.preferences,
     );
     return profileNow;
   });
@@ -240,10 +264,7 @@ class DemoAccountRepository implements AccountRepository {
   @override
   Future<void> verifyPhoneCode(String phone, String code) => _run('verifyPhoneCode', () {
     if (code != testCode) throw ApiError('Invalid code. Please try again.', statusCode: 401);
-    profileNow = MyProfile.fromJson({
-      'user': {..._userJson(profileNow), 'phone': phone, 'phoneVerified': true},
-      'resume': profileNow.hasResume ? _resumeJson(profileNow) : null,
-    });
+    profileNow = profileNow.copyWith(phone: phone, phoneVerified: true);
   }, phone);
 
   @override
@@ -280,6 +301,114 @@ class DemoAccountRepository implements AccountRepository {
       status: json['fileUrl'] != null ? 'PENDING' : 'SELF_DECLARED',
     );
   }
+
+  // --- the person's own cards --------------------------------------------------------------------------------
+  // `ResumesService`'s rules, with its sentences: five at most, the first one made is the default, the default and
+  // a résumé an application carries cannot be deleted.
+
+  List<ResumeSummary> resumesNow = demoResumes;
+  ProfileStats statsNow = const ProfileStats(
+    profileViews30d: 37,
+    searchAppearances30d: 112,
+    profileViewsTotal: 214,
+    searchAppearancesTotal: 640,
+  );
+  bool insightsAllowedNow = true;
+  ResumeTips insightsNow = demoResumeTips;
+  List<ProfileMentor> mentorsNow = demoProfileMentors;
+
+  static List<ResumeSummary> _ordered(Iterable<ResumeSummary> rows) {
+    final list = [...rows];
+    list.sort((a, b) {
+      if (a.isDefault != b.isDefault) return a.isDefault ? -1 : 1;
+      final at = a.updatedAt ?? DateTime(1970);
+      final bt = b.updatedAt ?? DateTime(1970);
+      return bt.compareTo(at);
+    });
+    return list;
+  }
+
+  ResumeSummary _resumeOrThrow(String id) {
+    for (final r in resumesNow) {
+      if (r.id == id) return r;
+    }
+    throw ApiError('Resume not found', statusCode: 404);
+  }
+
+  @override
+  Future<List<ResumeSummary>> libraryResumes() => _run('libraryResumes', () => resumesNow);
+
+  @override
+  Future<ResumeSummary> addLibraryResume(String title, String fileUrl) => _run('addLibraryResume', () {
+    sent['addLibraryResume'] = {'title': title, 'fileUrl': fileUrl};
+    if (resumesNow.length >= 5) {
+      throw ApiError('You can keep 5 resumes. Delete one you no longer use first.', statusCode: 400);
+    }
+    final row = ResumeSummary(
+      id: _id('res'),
+      title: title.trim(),
+      fileUrl: fileUrl,
+      isDefault: !resumesNow.any((r) => r.isDefault),
+      updatedAt: DateTime.now(),
+    );
+    resumesNow = _ordered([...resumesNow, row]);
+    return row;
+  });
+
+  @override
+  Future<ResumeSummary> saveLibraryResume(String id, {required String title, String? fileUrl}) =>
+      _run('saveLibraryResume', () {
+        sent['saveLibraryResume'] = {'title': title, 'fileUrl': ?fileUrl};
+        final row = _resumeOrThrow(id).copyWith(title: title.trim(), fileUrl: fileUrl, updatedAt: DateTime.now());
+        resumesNow = _ordered([for (final r in resumesNow) r.id == id ? row : r]);
+        return row;
+      }, id);
+
+  @override
+  Future<ResumeSummary> makeDefaultResume(String id) => _run('makeDefaultResume', () {
+    if (_resumeOrThrow(id).isDefault) throw ApiError('This resume is already your default.', statusCode: 400);
+    resumesNow = _ordered([for (final r in resumesNow) r.copyWith(isDefault: r.id == id)]);
+    return _resumeOrThrow(id);
+  }, id);
+
+  @override
+  Future<void> deleteLibraryResume(String id) => _run('deleteLibraryResume', () {
+    final row = _resumeOrThrow(id);
+    if (row.isDefault) {
+      throw ApiError('This is your default resume — make another one the default first.', statusCode: 400);
+    }
+    final n = row.applicationCount;
+    if (n > 0) {
+      throw ApiError(
+        'This resume is attached to $n ${n == 1 ? 'application' : 'applications'} and stays part of that record.',
+        statusCode: 400,
+      );
+    }
+    resumesNow = [
+      for (final r in resumesNow)
+        if (r.id != id) r,
+    ];
+  }, id);
+
+  @override
+  Future<List<int>> fileBytes(String url) =>
+      _run<List<int>>('fileBytes', () => throw UnsupportedError('The sample member has no files.'), url);
+
+  @override
+  Future<ProfileStats> profilePerformance() => _run('profilePerformance', () => statsNow);
+
+  @override
+  Future<bool> resumeInsightsAllowed() => _run('resumeInsightsAllowed', () => insightsAllowedNow);
+
+  @override
+  Future<ResumeTips> resumeInsights() => _run('resumeInsights', () => insightsNow);
+
+  @override
+  Future<List<ProfileMentor>> profileMentors() => _run('profileMentors', () => mentorsNow);
+
+  @override
+  Future<PreferenceMasters> masters() =>
+      _run('masters', () => const PreferenceMasters(industries: industries, jobFunctions: jobFunctions));
 
   // --- other members -----------------------------------------------------------------------------------------
 
@@ -328,15 +457,18 @@ class DemoAccountRepository implements AccountRepository {
   }, memberId);
 
   @override
-  Future<List<BlockedMember>> blockedMembers() => _run('blockedMembers', () => [
-    for (final id in blockedIds)
-      BlockedMember(
-        id: id,
-        firstName: members[id]?.firstName ?? 'Blocked',
-        lastName: members[id]?.lastName ?? 'Member',
-        headline: members[id]?.headline,
-      ),
-  ]);
+  Future<List<BlockedMember>> blockedMembers() => _run(
+    'blockedMembers',
+    () => [
+      for (final id in blockedIds)
+        BlockedMember(
+          id: id,
+          firstName: members[id]?.firstName ?? 'Blocked',
+          lastName: members[id]?.lastName ?? 'Member',
+          headline: members[id]?.headline,
+        ),
+    ],
+  );
 
   @override
   Future<List<ForumPost>> memberPosts(String userId, {int limit = 5}) =>
@@ -547,34 +679,6 @@ class DemoAccountRepository implements AccountRepository {
 
   @override
   Future<void> deleteAccount() => _run('deleteAccount', () {});
-
-  static Map<String, dynamic> _userJson(MyProfile p) => {
-    'id': p.id,
-    'email': p.email,
-    'firstName': p.firstName,
-    'lastName': p.lastName,
-    'role': p.role,
-    'profileSlug': p.profileSlug,
-    'designation': p.designation,
-    'yearsExperience': p.yearsExperience,
-    'languages': p.languages,
-    'workEmail': p.workEmail,
-    'workEmailVerified': p.workEmailVerified,
-    'phone': p.phone,
-    'phoneVerified': p.phoneVerified,
-    'altPhone': p.altPhone,
-    'birthMonth': p.birthMonth,
-    'birthDay': p.birthDay,
-    'avatarUrl': p.avatarUrl,
-    'coverImage': p.coverImage,
-  };
-
-  static Map<String, dynamic> _resumeJson(MyProfile p) => {
-    'jobTitle': p.jobTitle,
-    'summary': p.summary,
-    'skills': p.skills,
-    'location': p.location,
-  };
 }
 
 // --- the sample member -------------------------------------------------------------------------------------------
@@ -729,5 +833,61 @@ const demoPosts = [
     replyCount: 12,
     viewCount: 486,
     createdAt: '2026-10-12T09:00:00.000Z',
+  ),
+];
+
+/// The sample member's résumé library: the one written from the profile (no file, the default) and one uploaded
+/// file two applications carry.
+final demoResumes = [
+  ResumeSummary(id: 'res-profile', title: 'Lead Operations Manager', isDefault: true, updatedAt: DateTime(2026, 10, 2)),
+  ResumeSummary(
+    id: 'res-cv',
+    title: 'Operations CV 2026',
+    fileUrl: '/uploads/demo-cv.pdf',
+    applicationCount: 2,
+    updatedAt: DateTime(2026, 9, 14),
+  ),
+];
+
+const demoResumeTips = ResumeTips(
+  score: 72,
+  tips: [
+    'Add a measurable result to your current role, such as the area you run or the cost you saved.',
+    'List the certifications your target roles ask for, such as IFMA FMP or IOSH.',
+  ],
+);
+
+const demoProfileMentors = [
+  ProfileMentor(
+    id: 'mentor-anita',
+    firstName: 'Anita',
+    lastName: 'Rao',
+    headline: 'Head of Workplace, Asia Pacific',
+    yearsExperience: 18,
+    city: 'Bengaluru',
+    rating: 4.8,
+    sessionsCompleted: 42,
+    competencies: ['Workplace strategy', 'Vendor management', 'ESG reporting'],
+  ),
+  ProfileMentor(
+    id: 'mentor-farhan',
+    firstName: 'Farhan',
+    lastName: 'Sheikh',
+    headline: 'Director, Integrated Facility Management',
+    yearsExperience: 15,
+    city: 'Mumbai',
+    rating: 4.6,
+    sessionsCompleted: 27,
+    competencies: ['Hard services', 'Budgeting'],
+  ),
+  ProfileMentor(
+    id: 'mentor-meera',
+    firstName: 'Meera',
+    lastName: 'Iyer',
+    headline: 'Energy and Sustainability Lead',
+    yearsExperience: 11,
+    city: 'Pune',
+    sessionsCompleted: 8,
+    competencies: ['Energy audits'],
   ),
 ];

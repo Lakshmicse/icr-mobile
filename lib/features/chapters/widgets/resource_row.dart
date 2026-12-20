@@ -46,6 +46,9 @@ class _ResourceRowState extends State<ResourceRow> {
       ..showSnackBar(
         SnackBar(
           content: Text(text),
+          // Its usual 4 s, Open with it: since Flutter 3.38 a bar with an action stays until it is pressed unless it
+          // says otherwise (tester report B1, 11 Dec 2026).
+          persist: false,
           action: open == null
               ? null
               : SnackBarAction(

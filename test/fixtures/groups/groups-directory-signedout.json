@@ -1,0 +1,80 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups",
+    "viewer": "anon",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:16:58.847Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmwswohec0001myt0j0l1o8nn",
+        "slug": "facility-heads-check-mwswohea",
+        "name": "Facility Heads Bengaluru",
+        "description": "For people who run facilities across Bengaluru: hard and soft services, vendors, audits and the odd 2 a.m. chiller call.",
+        "logoUrl": null,
+        "coverUrl": null,
+        "visibility": "PRIVATE",
+        "listed": true,
+        "topics": [
+          "hvac",
+          "audits"
+        ],
+        "industries": [
+          "FM_SERVICES"
+        ],
+        "location": "Bengaluru, India",
+        "memberCount": 5,
+        "joinApproval": "ADMIN",
+        "viewerRole": null,
+        "viewerStatus": null
+      },
+      {
+        "id": "cmwuf3m0m004smygkpjcy1pc5",
+        "slug": "pune-site-heads-preview-49f38b",
+        "name": "Pune Site Heads (preview)",
+        "description": "For the people who run facilities across Pune: handovers, vendors, audits and the odd 2 a.m. chiller call.",
+        "logoUrl": null,
+        "coverUrl": null,
+        "visibility": "PUBLIC",
+        "listed": true,
+        "topics": [],
+        "industries": [
+          "FM_SERVICES"
+        ],
+        "location": null,
+        "memberCount": 3,
+        "joinApproval": "ADMIN",
+        "viewerRole": null,
+        "viewerStatus": null
+      },
+      {
+        "id": "cmwztz9p803l7myawqjzvncie",
+        "slug": "ai-development-group-61d439",
+        "name": "AI Development Group",
+        "description": "AI Development Group",
+        "logoUrl": null,
+        "coverUrl": null,
+        "visibility": "PUBLIC",
+        "listed": true,
+        "topics": [],
+        "industries": [],
+        "location": "Bengaluru",
+        "memberCount": 1,
+        "joinApproval": "ANYONE",
+        "viewerRole": null,
+        "viewerStatus": null
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 20,
+      "total": 3,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -5,93 +6,105 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 
-/// A door on the Discover sheet. Each piece of artwork has its own extent, so
-/// the artwork and the label sit where the design puts them, measured per
-/// door, rather than by one rule.
+/// A door on the Discover sheet: its words, its picture and the website page it stands for.
 class DiscoverDoor {
-  const DiscoverDoor(
-    this.label, {
-    required this.icon,
-    required this.iconLeft,
-    required this.textLeft,
-    required this.sitePath,
-  });
+  const DiscoverDoor(this.label, {this.icon, this.glyph, required this.sitePath})
+    : assert((icon == null) != (glyph == null), 'A door has one picture: a bundled image or a glyph.');
 
   final String label;
 
-  /// Under assets/images/icons/, cut from the design at 2x.
-  final String icon;
+  /// Under assets/images/icons/, at 2x, in the ICR icon family the website's own icons are drawn in
+  /// (`frontend/public/ICR ICons`): cut from the website's where it has one, drawn in its style where it has none
+  /// (Groups and Post Requirement).
+  final String? icon;
 
-  /// From the door's outer left edge.
-  final double iconLeft;
-  final double textLeft;
+  /// A glyph in ICR blue, for a door the icon family has no picture for yet. No door uses one since Groups got its
+  /// picture (18 Dec 2026).
+  final IconData? glyph;
 
-  /// The page on the website this door opens.
+  /// The page on the website this door opens: the app's own screen for it when it has one (`openSitePage`), so
+  /// `/vendors` is the Marketplace tab, `/community` the Forums tab and `/groups` the Groups page.
   final String sitePath;
 }
 
-/// Two doors side by side; the design gives each row its own height.
+/// Two doors side by side.
 class DiscoverRow {
-  const DiscoverRow(this.height, this.left, this.right);
+  const DiscoverRow(this.left, this.right);
 
-  final double height;
   final DiscoverDoor left;
   final DiscoverDoor right;
 }
 
-/// The Discover sheet: the association's doors, then the business ones.
+/// The Discover sheet: eight doors in four rows.
 class DiscoverSheet extends StatelessWidget {
   const DiscoverSheet({super.key, required this.onOpen});
 
   /// Called with the door tapped.
   final ValueChanged<DiscoverDoor> onOpen;
 
-  /// Handle, two rows, the "For Business" rule and two more rows.
-  static const height = 270.0;
+  /// The rules, the handle and the space under them (52), four rows of doors with their gaps (206), and the design's
+  /// 9 above the bar.
+  static const height = 267.0;
   static const radius = 16.0;
 
-  static const community = [
+  /// A door's height and the gap between two rows.
+  static const doorHeight = 44.0;
+  static const rowGap = 10.0;
+
+  /// Every door's picture is centred 23 dp from the door's left edge and every label starts 45 dp from it, so the
+  /// eight doors line up as one grid whatever the width of their picture (the widest is 30 dp).
+  static const artCentre = 23.0;
+  static const labelLeft = 45.0;
+
+  /// A label ends at least this far short of its door's right edge. One too long for its door (large text, a narrow
+  /// phone) shrinks to fit rather than being cut off, or takes two lines (see [wrapGain]).
+  static const labelRight = 4.0;
+
+  /// The smallest a label is drawn: the app's floor (`AppText`: nothing under 12 sp). A label that would have to
+  /// shrink past it to keep to one line takes two instead (Post Requirement on a 320 dp phone).
+  static const minLabelSize = 12.0;
+
+  /// A label too long for its door takes a second line, broken between its words, when that draws it at least this
+  /// much larger than shrinking it onto one line would (5%), so it keeps up with the member's text size: on a 360 dp
+  /// phone at 1.3x Post Requirement is about 16.2 sp on two lines, not 13.1 on one. Where two lines would gain less, it
+  /// stays on one (Digital Library at 2.0x on a 360 dp phone, whose one line is the larger).
+  static const wrapGain = 1.05;
+
+  /// A glyph's size and colour (`DiscoverDoor.glyph`).
+  static const glyphSize = 28.0;
+  static const glyphColor = AppColors.primary;
+
+  /// The doors, top to bottom (owner, 15 Dec 2026, on a screenshot of the sheet): Marketplace, Forums and Groups in
+  /// the places of Chapters, Councils and Digital Library; Chapters, Councils and Digital Library in those of Hire,
+  /// Sell and Advertise; Events and Post Requirement where they were; and no "For Business" rule. Marketplace left the
+  /// bottom bar the same day for My Network, so its door is the way into the Supplier Mart. Short names on the doors
+  /// (owner, 5 Nov 2026).
+  ///
+  /// Groups and Post Requirement have pictures drawn in the icon family's style for this sheet, as the owner asked
+  /// ("make the icon color of the Post Requirement as same the others"); until 18 Dec 2026 they were Material's groups
+  /// glyph and the design's grey glyph. Of the 15 Dec design run's candidates these are designer C's
+  /// (`docs/screens/profile_menu.md`, The Discover sheet).
+  static const rows = [
     DiscoverRow(
-      42,
-      // Short names on the doors (owner, 5 Nov 2026); the Chapters screen is "Chapters" too since 13 Nov 2026; Councils keeps "Working Councils".
-      DiscoverDoor('Chapters', icon: 'discover_chapters.png', iconLeft: 9, textLeft: 43.5, sitePath: '/chapters'),
-      DiscoverDoor('Councils', icon: 'discover_councils.png', iconLeft: 8.5, textLeft: 44, sitePath: '/councils'),
+      DiscoverDoor('Marketplace', icon: 'discover_marketplace.png', sitePath: '/vendors'),
+      DiscoverDoor('Forums', icon: 'discover_forums.png', sitePath: '/community'),
     ),
     DiscoverRow(
-      46,
-      DiscoverDoor(
-        'Digital Library',
-        icon: 'discover_library.png',
-        iconLeft: 10,
-        textLeft: 46.5,
-        sitePath: '/documents',
-      ),
-      DiscoverDoor('Events', icon: 'discover_events.png', iconLeft: 7.5, textLeft: 44.5, sitePath: '/events'),
+      DiscoverDoor('Groups', icon: 'discover_groups.png', sitePath: '/groups'),
+      DiscoverDoor('Events', icon: 'discover_events.png', sitePath: '/events'),
+    ),
+    DiscoverRow(
+      DiscoverDoor('Chapters', icon: 'discover_chapters.png', sitePath: '/chapters'),
+      DiscoverDoor('Councils', icon: 'discover_councils.png', sitePath: '/councils'),
+    ),
+    DiscoverRow(
+      DiscoverDoor('Post Requirement', icon: 'discover_post_requirement.png', sitePath: '/rfq/new'),
+      DiscoverDoor('Digital Library', icon: 'discover_library.png', sitePath: '/documents'),
     ),
   ];
 
-  /// Where the business doors go is the website's Discover menu (owner, 3 Nov 2026): Hire opens Post a job
-  /// (`openPostJob`, which asks for a company only from someone who has none) and Sell the Supplier Mart, the
-  /// Marketplace tab. Both once opened "create a company", even for a member who had one. The design stays the
-  /// four doors (owner, 4 Nov 2026: "back to old design but the on click working as it is working now").
-  static const business = [
-    DiscoverRow(
-      35,
-      DiscoverDoor('Hire', icon: 'discover_hire.png', iconLeft: 14, textLeft: 45.5, sitePath: '/manage/jobs/new'),
-      DiscoverDoor('Sell', icon: 'discover_sell.png', iconLeft: 12.5, textLeft: 41.5, sitePath: '/vendors'),
-    ),
-    DiscoverRow(
-      35,
-      DiscoverDoor(
-        'Post Requirement',
-        icon: 'discover_post_requirement.png',
-        iconLeft: 17.5,
-        textLeft: 45.5,
-        sitePath: '/rfq/new',
-      ),
-      DiscoverDoor('Advertise', icon: 'discover_advertise.png', iconLeft: 10.5, textLeft: 42, sitePath: '/advertise'),
-    ),
-  ];
+  /// Every door, row by row, left before right.
+  static Iterable<DiscoverDoor> get doors => rows.expand((row) => [row.left, row.right]);
 
   @override
   Widget build(BuildContext context) {
@@ -127,13 +140,8 @@ class DiscoverSheet extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final (i, row) in community.indexed) ...[
-                    if (i > 0) const SizedBox(height: 10),
-                    _DoorRow(row, onOpen: onOpen),
-                  ],
-                  const _ForBusiness(),
-                  for (final (i, row) in business.indexed) ...[
-                    if (i > 0) const SizedBox(height: 10),
+                  for (final (i, row) in rows.indexed) ...[
+                    if (i > 0) const SizedBox(height: rowGap),
                     _DoorRow(row, onOpen: onOpen),
                   ],
                 ],
@@ -164,7 +172,7 @@ class _DoorRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: row.height,
+      height: DiscoverSheet.doorHeight,
       child: Row(
         children: [
           Expanded(child: _Door(row.left, onOpen: onOpen)),
@@ -184,6 +192,7 @@ class _Door extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final icon = door.icon;
     return Material(
       color: AppColors.slate50,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -193,18 +202,22 @@ class _Door extends StatelessWidget {
         child: Stack(
           children: [
             Positioned(
-              left: door.iconLeft,
+              left: 0,
+              width: DiscoverSheet.artCentre * 2,
               top: 0,
               bottom: 0,
               child: Center(
-                child: Image.asset('assets/images/icons/${door.icon}', scale: 2, filterQuality: FilterQuality.high),
+                child: icon != null
+                    ? Image.asset('assets/images/icons/$icon', scale: 2, filterQuality: FilterQuality.high)
+                    : Icon(door.glyph, size: DiscoverSheet.glyphSize, color: DiscoverSheet.glyphColor),
               ),
             ),
             Positioned(
-              left: door.textLeft,
+              left: DiscoverSheet.labelLeft,
+              right: DiscoverSheet.labelRight,
               top: 0,
               bottom: 0,
-              child: Center(child: Text(door.label, style: AppText.discoverTile)),
+              child: Align(alignment: Alignment.centerLeft, child: _DoorLabel(door.label)),
             ),
           ],
         ),
@@ -213,30 +226,63 @@ class _Door extends StatelessWidget {
   }
 }
 
-/// "For Business" between two hairlines, centred in a 31 dp band.
-class _ForBusiness extends StatelessWidget {
-  const _ForBusiness();
+/// A door's words: one line at the kit's size when they fit. Words too long for their door shrink to fit on one line,
+/// unless two lines, broken between the words, draw them larger by [DiscoverSheet.wrapGain] or more, or one line would
+/// take them under [DiscoverSheet.minLabelSize]. On two lines they shrink only as far as the longest word and the
+/// door's height need.
+class _DoorLabel extends StatelessWidget {
+  const _DoorLabel(this.label);
+
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 31,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 10, right: 10.5),
-        child: Row(
-          children: [
-            const Expanded(child: _Rule(AppColors.surfaceContainer)),
-            const SizedBox(width: 12),
-            // The design's caps sit half a dp above the rule's centre.
-            Transform.translate(
-              offset: const Offset(0, -0.5),
-              child: Text('For Business', style: AppText.discoverSection),
-            ),
-            const SizedBox(width: 12),
-            const Expanded(child: _Rule(AppColors.surfaceContainer)),
-          ],
-        ),
-      ),
+    // Measured in the style the words are drawn in.
+    var style = DefaultTextStyle.of(context).style.merge(AppText.discoverTile);
+    if (MediaQuery.boldTextOf(context)) style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (context, room) {
+        Size sizeOf(String text, {double maxWidth = double.infinity}) {
+          final painter = TextPainter(
+            text: TextSpan(text: text, style: style),
+            textDirection: direction,
+            textScaler: scaler,
+          )..layout(maxWidth: maxWidth);
+          final size = painter.size;
+          painter.dispose();
+          return size;
+        }
+
+        final oneLine = FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(label, maxLines: 1, style: AppText.discoverTile),
+        );
+        final words = label.split(' ');
+        final full = scaler.scale(style.fontSize!);
+        // The size the words are drawn at on one line, shrunk to the door's width.
+        final oneLineSize = full * math.min(1.0, room.maxWidth / sizeOf(label).width);
+        if (words.length < 2 || oneLineSize >= full) return oneLine;
+        // On two lines: as wide as the room, or as the longest word if that is wider (with a dp to spare, so no word is
+        // broken), then shrunk to fit the door's width and height.
+        final wrapWidth = math.max(room.maxWidth, words.map((word) => sizeOf(word).width).reduce(math.max) + 1);
+        final wrappedHeight = sizeOf(label, maxWidth: wrapWidth).height;
+        final twoLineSize = full * math.min(1.0, math.min(room.maxWidth / wrapWidth, room.maxHeight / wrappedHeight));
+        final wrap =
+            twoLineSize > oneLineSize &&
+            (oneLineSize < DiscoverSheet.minLabelSize || twoLineSize >= oneLineSize * DiscoverSheet.wrapGain);
+        if (!wrap) return oneLine;
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            width: wrapWidth,
+            child: Text(label, style: AppText.discoverTile),
+          ),
+        );
+      },
     );
   }
 }

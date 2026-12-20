@@ -691,6 +691,7 @@ class PostDraft {
     this.repostOfId,
     this.topicCategory,
     this.topicSubcategory,
+    this.place,
   });
 
   /// The words as the forum stores them (paragraphs; a mention as `<a href="/members/{id}">@Name</a>`). May be empty
@@ -727,6 +728,19 @@ class PostDraft {
   final String? topicCategory;
   final String? topicSubcategory;
 
+  /// Where the post goes besides the timeline (GROUPS.md §2.21): one of the reader's member groups, chapters or
+  /// councils, sent as `groupId`, `chapterId` or `councilId` by its kind, with the audience ANYONE (the API forces it
+  /// for a placed post; api_contract §5.2). Null posts to the timeline. An edit never sends it: a post's place is
+  /// fixed once it is written.
+  final FeedGroupRef? place;
+
+  /// The body key that names a place of [kind] (`CreateForumThreadDto`: one of the three at most).
+  static String placeKey(FeedGroupKind kind) => switch (kind) {
+    FeedGroupKind.group => 'groupId',
+    FeedGroupKind.chapter => 'chapterId',
+    FeedGroupKind.council => 'councilId',
+  };
+
   /// The tags as the API keeps them.
   List<String> get _tags => [
     for (final t in tags.take(5))
@@ -749,6 +763,7 @@ class PostDraft {
     // post's words: main titles the post by it, as the LinkedIn pass titles a poll-only post, and every screen shows
     // it as the words (the poll itself then has none to draw twice).
     final askInWords = !linkedinPass && question.isNotEmpty;
+    final at = place;
     return {
       'kind': 'POST',
       'bodyHtml': askInWords ? '${ForumJson.textToHtml(question)}$_body' : _body,
@@ -758,7 +773,9 @@ class PostDraft {
       'uploadId': ?document?.uploadId,
       'fileName': ?document?.fileName,
       'fileSize': ?document?.fileSize,
-      'audience': postAudienceToApi(audience),
+      // Who reads a placed post is its place's to decide: the website sends ANYONE with it.
+      'audience': postAudienceToApi(at == null ? audience : PostAudience.anyone),
+      if (at != null) placeKey(at.kind): at.id,
       if (linkedinPass) 'commentScope': commentScopeToApi(commentScope),
       'commentsOff': commentScope == CommentScope.nobody,
       if (linkedinPass && scheduledFor != null) 'scheduledFor': scheduledFor!.toUtc().toIso8601String(),
@@ -772,9 +789,9 @@ class PostDraft {
     };
   }
 
-  /// The body of `PATCH /forum/threads/:id` for the reader's own post: everything but the poll, the repost and the
-  /// schedule, which an edit cannot change. [removeDocument] takes the post's document off (`uploadId: null`, which
-  /// both servers store).
+  /// The body of `PATCH /forum/threads/:id` for the reader's own post: everything but the poll, the repost, the
+  /// schedule and the [place], which an edit cannot change. [removeDocument] takes the post's document off
+  /// (`uploadId: null`, which both servers store).
   Map<String, Object?> toUpdateJson({required bool linkedinPass, bool removeDocument = false}) => {
     'bodyHtml': _body,
     'tags': _tags,

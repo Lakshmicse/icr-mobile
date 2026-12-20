@@ -17,7 +17,10 @@ import '../feed/widgets/post_card.dart';
 import 'forum_callbacks.dart';
 import 'forum_flows.dart';
 import '../media/video_player_screen.dart';
-import 'repost.dart';
+import '../notifications/notification_router.dart';
+import '../timeline/sheets/repost_sheet.dart';
+import '../timeline/timeline_controller.dart';
+import '../timeline/timeline_nav.dart';
 import 'forum_models.dart';
 import 'forum_repository.dart';
 import 'forum_styles.dart';
@@ -312,6 +315,31 @@ class _ForumsScreenState extends State<ForumsScreen> {
     if (saved != null) _forums.addPosted(saved.card);
   }
 
+  /// A context under Home's timeline (its controller and its ways out). The Forums tab sits inside it; My Forum and
+  /// Engage → Community are pages pushed with `AppShell.push`, above `_Home`'s providers, and reach it through the
+  /// bell's home context, which `InboxHost` sets below them (as `mentorshipContextOf` finds the app's providers).
+  BuildContext? _timelineContext() {
+    for (final c in [context, NotificationRouter.current?.home]) {
+      if (c == null || !c.mounted) continue;
+      if (c.read<TimelineController?>() != null && c.read<TimelineNav?>() != null) return c;
+    }
+    return null;
+  }
+
+  /// Repost is Home's sheet, as on the website (tester report B3, 11 Dec 2026): "Repost with thoughts" opens the post
+  /// box with the original under the words, "Repost instantly" sends a wordless POST naming it, and "Undo repost"
+  /// takes the reader's repost back. The app has one navigator and one ScaffoldMessenger, so the sheet, the box and
+  /// the toast land over this page from either context. The list reads itself again once something changed: the
+  /// timeline's controller patches only what it holds.
+  Future<void> _repost(FeedPost post) async {
+    final from = _timelineContext();
+    if (from == null) {
+      showMessage(context, 'Unable to repost right now. Try again.');
+      return;
+    }
+    if (await showRepostSheet(from, post) && mounted) await _forums.refresh();
+  }
+
   List<Widget> _body() {
     final f = _forums;
     if (f.loading && f.posts.isEmpty) {
@@ -367,18 +395,7 @@ class _ForumsScreenState extends State<ForumsScreen> {
           onOpenVideo: (url) => openVideo(context, url),
           // Only a post open to anyone may be reposted (the website's rule): the repost of a followers- or
           // connections-only post, or one in a private group, would publish its words to everyone.
-          onRepost: post.repostable
-              ? () => repostDiscussion(
-                  context,
-                  post: post,
-                  link: f.repository.link(post.slug),
-                  repository: f.repository,
-                  viewer: widget.viewer,
-                  callbacks: _threadCallbacks,
-                  unread: f.unread,
-                  onReposted: f.refresh,
-                )
-              : null,
+          onRepost: post.repostable ? () => _repost(post) : null,
           onShare: () => _share(post),
           onVote: (option) => _run(f.vote(post, option)),
           onVoters: () => showPollVotersSheet(

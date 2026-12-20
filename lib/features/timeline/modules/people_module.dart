@@ -9,11 +9,10 @@ import '../look/li_look.dart';
 import '../timeline_controller.dart';
 import '../timeline_nav.dart';
 import 'module_look.dart';
-import 'people_you_may_know_screen.dart';
 
 /// "People you may know" between the timeline's posts (after the third, HOME_TIMELINE.md §1.7): LinkedIn's module
-/// (spec §4.2) with the first three of the controller's suggestions; its title row and "Show all" open the whole list
-/// ([openPeopleYouMayKnow]).
+/// (spec §4.2) with the first three of the controller's suggestions; its title row and "Show all" go to the My Network
+/// tab (`/network`, docs/network/NETWORK.md D15), where the whole list is.
 class PeopleModule extends StatelessWidget {
   const PeopleModule({super.key});
 
@@ -27,7 +26,7 @@ class PeopleModule extends StatelessWidget {
     return ModuleCard(
       kind: TimelineModuleKind.people.name,
       title: 'People you may know',
-      onShowAll: () => openPeopleYouMayKnow(context),
+      onShowAll: () => context.read<TimelineNav>().openPath(context, '/network'),
       rows: [for (final person in people.take(shown)) PersonRow(person: person, kind: TimelineModuleKind.people.name)],
     );
   }
@@ -36,7 +35,7 @@ class PeopleModule extends StatelessWidget {
 /// One suggested person (spec §4.2): their 48 dp photo, their name (16 sp 600), their headline (14 sp, two lines at
 /// most), 4 dp, the reason worded as the website words it (`PersonSuggestion.reasonLine`), and the Connect pill level
 /// with the photo. Connect sends an invitation and reads "Pending" at once; Pending offers to withdraw it. The row
-/// opens their profile. Used by the module and by the whole list, whose rows read the same.
+/// opens their profile.
 class PersonRow extends StatelessWidget {
   const PersonRow({super.key, required this.person, required this.kind, this.state, this.onStateChanged});
 

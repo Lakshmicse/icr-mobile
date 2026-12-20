@@ -1896,9 +1896,9 @@ void main() {
         await settled(tester);
         expect(tester.takeException(), isNull);
         expect(find.textContaining('E2E Test Vendor Co'), findsWidgets);
-        expect(find.text('42 Enterprise Reviews'), findsWidgets, reason: 'the count a buyer reads');
+        expect(find.textContaining('42 ratings'), findsWidgets, reason: 'the count a buyer reads');
         expect(find.text('Request for Quote (RFQ)'), findsOneWidget);
-        expect(find.text('Compliances & Audited Proofs'), findsOneWidget);
+        expect(find.text('Recommendations from the Customers'), findsOneWidget);
         expect(find.text('Rate This Supplier'), findsOneWidget, reason: 'the sheet is the one a buyer sees');
 
         await tester.tap(find.text('Rate This Supplier'));

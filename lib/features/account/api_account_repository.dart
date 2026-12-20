@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import '../forum/follow_events.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
+import '../../core/config.dart';
+import 'account_labels.dart';
 import 'account_models.dart';
 import 'account_repository.dart';
 import 'members/block_events.dart';
@@ -153,6 +157,113 @@ class ApiAccountRepository implements AccountRepository {
     (dio) async =>
         (await dio.delete<Map<String, dynamic>>('/credentials/me/$id')).data?['removedFromMentorProfile'] as String?,
   );
+
+  // --- the person's own cards --------------------------------------------------------------------------------
+
+  @override
+  Future<List<ResumeSummary>> libraryResumes() async =>
+      (await _getList('/users/me/resumes')).map(ResumeSummary.fromJson).toList();
+
+  Future<ResumeSummary> _resume(Future<Response<Map<String, dynamic>>> Function(Dio dio) send) =>
+      _call((dio) async => ResumeSummary.fromJson((await send(dio)).data ?? const {}));
+
+  @override
+  Future<ResumeSummary> addLibraryResume(String title, String fileUrl) =>
+      _resume((dio) => dio.post<Map<String, dynamic>>('/users/me/resumes', data: {'title': title, 'fileUrl': fileUrl}));
+
+  @override
+  Future<ResumeSummary> saveLibraryResume(String id, {required String title, String? fileUrl}) => _resume(
+    (dio) => dio.patch<Map<String, dynamic>>('/users/me/resumes/$id', data: {'title': title, 'fileUrl': ?fileUrl}),
+  );
+
+  @override
+  Future<ResumeSummary> makeDefaultResume(String id) =>
+      _resume((dio) => dio.post<Map<String, dynamic>>('/users/me/resumes/$id/default'));
+
+  @override
+  Future<void> deleteLibraryResume(String id) => _call((dio) => dio.delete<void>('/users/me/resumes/$id'));
+
+  @override
+  Future<List<int>> fileBytes(String url) async {
+    try {
+      final res = await api.dio.get<List<int>>(
+        AppConfig.absoluteUrl(url, apiBase: api.dio.options.baseUrl)!,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return res.data ?? const [];
+    } on DioException catch (e) {
+      throw _errorOfBytes(e);
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+  }
+
+  /// A refusal to a bytes download arrives as bytes: the API's JSON sentence is read out of them.
+  ApiError _errorOfBytes(DioException e) {
+    final data = e.response?.data;
+    if (data is List<int>) {
+      try {
+        return ApiError.from(
+          DioException(
+            requestOptions: e.requestOptions,
+            type: e.type,
+            response: Response<dynamic>(
+              requestOptions: e.requestOptions,
+              statusCode: e.response?.statusCode,
+              data: jsonDecode(utf8.decode(data)),
+            ),
+          ),
+        );
+      } catch (_) {
+        // Not JSON: the generic sentence will do.
+      }
+    }
+    return ApiError.from(e);
+  }
+
+  @override
+  Future<ProfileStats> profilePerformance() async =>
+      ProfileStats.fromJson(await _getMap('/users/me/profile-performance'));
+
+  @override
+  Future<bool> resumeInsightsAllowed() async {
+    final caps = (await _getMap('/applications/quota'))['capabilities'];
+    return caps is Map && caps['aiInsights'] == true;
+  }
+
+  @override
+  Future<ResumeTips> resumeInsights() async => ResumeTips.fromJson(await _getMap('/users/me/resume/insights'));
+
+  @override
+  Future<List<ProfileMentor>> profileMentors() async {
+    var matched = false;
+    try {
+      final caps = (await _getMap('/mentorship/mentees/me/access'))['capabilities'];
+      matched = caps is Map && caps['mentorshipSmartMatch'] == true;
+    } catch (_) {
+      // No access read: the directory's first.
+    }
+    if (matched) {
+      try {
+        final rows = await _getList('/mentorship/mentors/recommended');
+        if (rows.isNotEmpty) return rows.take(3).map(ProfileMentor.fromJson).toList();
+      } catch (_) {
+        // Refused (the plan) or failed: the directory's first.
+      }
+    }
+    return (await _getList('/mentorship/mentors', {'limit': 3})).take(3).map(ProfileMentor.fromJson).toList();
+  }
+
+  @override
+  Future<PreferenceMasters> masters() async {
+    Map<String, dynamic> json;
+    try {
+      json = await _getMap('/masters');
+    } catch (_) {
+      json = const {};
+    }
+    return PreferenceMasters.fromJson(json, fallbackIndustries: industries, fallbackFunctions: jobFunctions);
+  }
 
   // --- other members -----------------------------------------------------------------------------------------
 

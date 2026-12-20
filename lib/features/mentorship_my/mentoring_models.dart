@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import '../feed/feed_models.dart' show FeedPicture;
 import 'mentoring_clock.dart';
+import 'my_mentoring_controller.dart' show MentoringSide;
 import '../payments/checkout_start.dart' show CheckoutStart;
 
 export '../feed/feed_models.dart' show FeedPicture;
@@ -18,7 +19,15 @@ List<Map<String, dynamic>> asMaps(Object? v) => (v as List? ?? const []).whereTy
 
 /// Somebody on the other side of a pairing, a request or a booking.
 class Person {
-  const Person({required this.id, required this.firstName, required this.lastName, this.photo, this.subline});
+  const Person({
+    required this.id,
+    required this.firstName,
+    required this.lastName,
+    this.photo,
+    this.subline,
+    this.title,
+    this.company,
+  });
 
   final String id;
   final String firstName;
@@ -27,6 +36,11 @@ class Person {
 
   /// Their headline, role or company, whichever the API sent.
   final String? subline;
+
+  /// Their title and their company's name as a pairing or a request sends them (`title`, `company.name`), for the
+  /// mentor's role line on the member's side (`mentorRoleLine`), as the website's My mentors row reads them.
+  final String? title;
+  final String? company;
 
   String get name => '$firstName $lastName'.trim().isEmpty ? 'An ICR member' : '$firstName $lastName'.trim();
 
@@ -212,6 +226,8 @@ class PairingSession {
     this.recordingUrl,
     this.counterpart,
     this.viewerIsMentor,
+    this.awaiting,
+    this.place,
   });
 
   final String id;
@@ -230,7 +246,44 @@ class PairingSession {
   final Person? counterpart;
   final bool? viewerIsMentor;
 
+  /// While REQUESTED: whose answer it waits for, `MENTOR` or `MENTEE` (a mentor's proposal waits on the mentee).
+  final String? awaiting;
+
+  /// In person: where ([MeetingPlace.fromJson] of the session's row).
+  final MeetingPlace? place;
+
   bool upcoming(DateTime now) => status.open && scheduledAt.add(Duration(minutes: durationMin)).isAfter(now);
+}
+
+/// Where an in-person meeting happens (the API's `MeetingPlaceFields` on a pairing session and a paid call): a
+/// free-text line, and a map pin when the mentor dropped one. Null for any other way of meeting, or a session booked
+/// before venues existed.
+class MeetingPlace {
+  const MeetingPlace({required this.location, this.lat, this.lng});
+
+  /// "ICR Pune office, 4th floor".
+  final String location;
+  final double? lat;
+  final double? lng;
+
+  /// The mentor dropped a pin: the row offers Directions.
+  bool get pinned => lat != null && lng != null;
+
+  /// The map the website's Directions opens (Google Maps at the pin), or null without one.
+  Uri? get directions => pinned ? Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng') : null;
+
+  /// The venue a row of the API carries (`location`, `locationLat`, `locationLng`), or null when it names none.
+  static MeetingPlace? fromJson(Map<String, dynamic>? json) {
+    final location = json?['location'];
+    if (location is! String || location.trim().isEmpty) return null;
+    final lat = json!['locationLat'];
+    final lng = json['locationLng'];
+    return MeetingPlace(
+      location: location.trim(),
+      lat: lat is num ? lat.toDouble() : null,
+      lng: lng is num ? lng.toDouble() : null,
+    );
+  }
 }
 
 /// `MentorshipGoalStatus`.
@@ -262,6 +315,7 @@ class PairingGoal {
     this.targetDate,
     this.createdByName,
     this.counterpartName,
+    this.achievedAt,
   });
 
   final String id;
@@ -275,6 +329,9 @@ class PairingGoal {
 
   /// On the cross-pairing list: who the goal is shared with.
   final String? counterpartName;
+
+  /// When it was marked achieved.
+  final DateTime? achievedAt;
 }
 
 /// `MentorshipTaskStatus`.
@@ -368,9 +425,9 @@ enum PurchaseStatus {
   };
 }
 
-/// `MentorServiceType`.
+/// `MentorServiceType`. A 1:1 is a "1:1 Call", the one name every mentoring screen uses for it (T3-11).
 enum ServiceType {
-  oneOnOne('ONE_ON_ONE', '1:1 Session'),
+  oneOnOne('ONE_ON_ONE', '1:1 Call'),
   query('QUERY', 'Written Consultation'),
   resource('RESOURCE', 'Resource'),
   groupSession('GROUP_SESSION', 'Group Session');
@@ -394,6 +451,12 @@ class PurchaseBooking {
     this.proposedBy,
     this.proposedNote,
     this.rescheduleCount = 0,
+    this.noShowBy,
+    this.noShowReportedById,
+    this.noShowNote,
+    this.noShowReportedAt,
+    this.noShowObjectedAt,
+    this.noShowResolvedAt,
   });
 
   final String id;
@@ -412,6 +475,15 @@ class PurchaseBooking {
   final String? proposedBy;
   final String? proposedNote;
   final int rescheduleCount;
+
+  /// A missed session somebody reported: who missed it (`MENTOR`, `MENTEE` or `BOTH`), who reported it, their note,
+  /// and where it got to (the other person objected; ICR settled the money).
+  final String? noShowBy;
+  final String? noShowReportedById;
+  final String? noShowNote;
+  final DateTime? noShowReportedAt;
+  final DateTime? noShowObjectedAt;
+  final DateTime? noShowResolvedAt;
 
   bool get scheduled => status == 'SCHEDULED';
 }
@@ -471,6 +543,15 @@ class ServicePurchase {
     this.hasReview = false,
     this.conversationId,
     this.netPaisa,
+    this.fulfilledAt,
+    this.refundedAt,
+    this.answeredAt,
+    this.lateAnswerDecision,
+    this.lateAnswerDecisionDueAt,
+    this.issueReportedAt,
+    this.issueNote,
+    this.issueResponseNote,
+    this.issueResolvedAt,
   });
 
   final String id;
@@ -498,6 +579,35 @@ class ServicePurchase {
   final bool hasReview;
   final String? conversationId;
   final int? netPaisa;
+
+  /// When it was delivered or held, and when it was refunded.
+  final DateTime? fulfilledAt;
+  final DateTime? refundedAt;
+
+  /// A written consultation's answer: when it came, and, for one that came after its deadline, the buyer's decision
+  /// (`ACCEPTED`, `REFUND` or `EXPIRED`) and the day it is due by.
+  final DateTime? answeredAt;
+  final String? lateAnswerDecision;
+  final DateTime? lateAnswerDecisionDueAt;
+
+  /// A problem the buyer reported: when, in their words, the mentor's reply, and when it was closed (withdrawn by the
+  /// buyer or resolved by ICR).
+  final DateTime? issueReportedAt;
+  final String? issueNote;
+  final String? issueResponseNote;
+  final DateTime? issueResolvedAt;
+
+  /// A problem report still open (the website's `openIssue`): the API keeps the purchase open until it is closed, unless
+  /// it was refunded (`openPurchaseWhere`), when nothing is left to withdraw.
+  bool get issueOpen => issueReportedAt != null && issueResolvedAt == null && status != PurchaseStatus.refunded;
+
+  /// A written consultation answered after its deadline, waiting on the buyer to accept the answer or keep the refund
+  /// (the website's `latePending`).
+  bool get lateAnswerPending =>
+      type == ServiceType.query &&
+      status == PurchaseStatus.refundDue &&
+      answeredAt != null &&
+      lateAnswerDecision == null;
 
   /// A 1:1 session asked for and not booked yet.
   PurchaseRequest? get openRequest => type == ServiceType.oneOnOne && booking == null ? request : null;
@@ -762,6 +872,7 @@ class PlanTerm {
     this.steps = const [],
     this.cancelAtPeriodEnd = false,
     this.cancelReason,
+    this.decidedAt,
   });
 
   final String id;
@@ -796,6 +907,9 @@ class PlanTerm {
   final bool cancelAtPeriodEnd;
   final String? cancelReason;
 
+  /// When the mentor accepted or declined it.
+  final DateTime? decidedAt;
+
   bool get programme => kind == 'CURRICULUM';
   int get sessionsLeft => (sessionsAllowance - sessionsUsed).clamp(0, 1 << 20);
 
@@ -825,6 +939,7 @@ class PlanStep {
     this.done = false,
     this.booked = false,
     this.isNext = false,
+    this.sessionId,
   });
 
   final String id;
@@ -832,6 +947,9 @@ class PlanStep {
   final String title;
   final String? outline;
   final int? durationMin;
+
+  /// The session booked against it, once one is.
+  final String? sessionId;
 
   /// Its session was held.
   final bool done;
@@ -920,6 +1038,8 @@ class CalendarItem {
     this.counterpartName,
     this.meetingLink,
     this.mode,
+    this.side,
+    this.groupSessionId,
   });
 
   final CalendarKind kind;
@@ -936,7 +1056,68 @@ class CalendarItem {
   final String? meetingLink;
   final String? mode;
 
+  /// Whose side of mentoring the entry is on: the member mentors in it, or is mentored (null when the feed did not say).
+  final MentoringSide? side;
+
+  /// A group session's own id (an entry is one of its days).
+  final String? groupSessionId;
+
   bool get open => status == 'SCHEDULED' || status == 'REQUESTED' || status == 'CONFIRMED' || status == 'PAID';
+}
+
+/// One paid call on the bookings feed (`GET /mentor-services/bookings/range`, `ServiceBookingCalendarDto`), on
+/// either side of the sale.
+class RangeBooking {
+  const RangeBooking({
+    required this.id,
+    required this.purchaseId,
+    required this.title,
+    required this.scheduledAt,
+    required this.durationMin,
+    required this.mode,
+    required this.status,
+    required this.side,
+    this.meetingLink,
+    this.proposedAt,
+    this.counterpart,
+    this.place,
+  });
+
+  final String id, purchaseId, title, mode;
+  final DateTime scheduledAt;
+  final int durationMin;
+
+  /// SCHEDULED, COMPLETED, CANCELLED, NO_SHOW.
+  final String status;
+  final MentoringSide side;
+  final String? meetingLink;
+
+  /// `proposedScheduledAt`: a move one side asked for, unanswered.
+  final DateTime? proposedAt;
+  final Person? counterpart;
+
+  /// In person: where ([MeetingPlace.fromJson] of the booking's row).
+  final MeetingPlace? place;
+}
+
+/// A mentor the API suggests to the member (`GET /mentorship/mentors/recommended`).
+class RecommendedMentor {
+  const RecommendedMentor({required this.mentorProfileId, required this.person, this.matchScore});
+
+  final String mentorProfileId;
+  final Person person;
+
+  /// 0 to 100; null when the API worked none out.
+  final double? matchScore;
+}
+
+/// The two matching signals the member's mentee profile does not carry: a target certification
+/// (`GET /mentorship/mentees/me`) and a mobile number (`GET /users/me/profile`).
+class MatchingFacts {
+  const MatchingFacts({this.targetCertification, this.hasPhone = false});
+
+  final String? targetCertification;
+  final bool hasPhone;
 }
 
 /// What the member may do now, and the quota behind a disabled button (`GET /mentorship/mentees/me/access`).
@@ -971,17 +1152,53 @@ const careerStages = <String, String>{
 /// `MentorshipCadence`.
 const cadences = <String, String>{
   'WEEKLY': 'Weekly',
-  'FORTNIGHTLY': 'Fortnightly',
+  'FORTNIGHTLY': 'Every Two Weeks',
   'MONTHLY': 'Monthly',
   'ADHOC': 'As Needed',
 };
 
-/// `MentorshipMode`.
+/// `MentorshipMode`, as the website words it (`MENTORSHIP_MODE_LABELS`), in its order: the app's one map of the ways a
+/// mentor meets. The mentoring screens read it: `modeLabel` in `mentoring_format.dart` and `mentor_profile_format.dart`
+/// (Group Sessions' chips and cards among them), a mentor's page and its hero, and the become-a-mentor form's
+/// `mentorModes`. Find Mentors keeps its own copy (`mentorModeLabels`), held to this by a test. One screen words a
+/// mode otherwise on purpose: the mentor desk's group session form calls VIDEO "Virtual" (`groupModes`, owner, 7 Nov
+/// 2026).
 const meetingModes = <String, String>{
   'VIDEO': 'Video Call',
   'PHONE': 'Phone',
   'IN_PERSON': 'In Person',
   'CHAT': 'Chat',
+};
+
+/// ICR's certification pathway, code to name, in the website's order (`ICR_CERTIFICATIONS` in
+/// `packages/shared/src/icr-certifications.ts`). The website's goals form offers these codes, and only these, for the
+/// certification a member works towards (`CERT_CODES` in `GoalsForm.tsx`); the sheet offers the same list.
+const icrCertifications = <String, String>{
+  'CCREA': 'Certified Corporate Real Estate Associate',
+  'CCREP': 'Certified Corporate Real Estate Professional',
+  'CFMP': 'Certified Facility Management Professional',
+  'CETSP': 'Certified Employee Transport Services Professional',
+  'CCTMP': 'Certified Corporate Travel Management Professional',
+  'CWHP': 'Certified Workplace Hospitality Professional',
+  'CCFSP': 'Certified Corporate Food Services Professional',
+  'CCSMP': 'Certified Corporate Security Management Professional',
+  'CWAP': 'Certified Workplace Administration Professional',
+  'CWPP': 'Certified Workplace Procurement Professional',
+  'CCAMP': 'Certified Corporate Asset Management Professional',
+  'CMLMP': 'Certified Mailroom & Logistics Management Professional',
+  'CBSSP': 'Certified Business Support Services Professional',
+  'CWEWP': 'Certified Workplace Experience & Employee Wellbeing Professional',
+  'CCSP': 'Certified Corporate Sustainability Professional',
+  'CVWSM': 'Certified Vendor & Workplace Services Manager',
+  'CWSP': 'Certified Workplace Strategy Professional',
+  'CSBP': 'Certified Smart Buildings Professional',
+  'CESBP': 'Certified ESG & Sustainable Buildings Professional',
+  'CWTP': 'Certified Workplace Technology Professional',
+  'CREPM': 'Certified Real Estate Portfolio Manager',
+  'CCPP': 'Certified Capital Projects Professional',
+  'CWEP': 'Certified Workplace Experience Professional',
+  'CCRL': 'Certified Corporate Real Estate Leader',
+  'CCFO': 'Certified Chief Facility Officer',
 };
 
 /// What the member wants out of mentoring (`MenteeProfileDto`): mentors read
@@ -995,6 +1212,7 @@ class MenteeIntent {
     this.cadence,
     this.timezone = 'Asia/Kolkata',
     this.discoverable = true,
+    this.targetCertification,
   });
 
   final String careerStage;
@@ -1005,6 +1223,10 @@ class MenteeIntent {
   final String timezone;
   final bool discoverable;
 
+  /// The certification the member is working towards, one of [icrCertifications] ("CFMP"), which mentors who hold it
+  /// are matched on. The API clears it on a save that leaves it out, so a save carries it whenever it is set.
+  final String? targetCertification;
+
   Map<String, dynamic> toJson() => {
     'careerStage': careerStage,
     'focusAreas': focusAreas,
@@ -1013,6 +1235,7 @@ class MenteeIntent {
     if (cadence != null) 'cadence': cadence,
     'timezone': timezone,
     'discoverable': discoverable,
+    if (targetCertification != null) 'targetCertification': targetCertification,
   };
 }
 

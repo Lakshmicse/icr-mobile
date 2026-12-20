@@ -189,15 +189,73 @@ String plainText(String html) {
   return s.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
 }
 
-/// What an action item asks of the buyer, in one line.
-String actionSentence(ActionItem a) {
+/// What an action item asks of the buyer, in one line. A requirement nobody has answered (`NO_REPLIES`, and any kind
+/// the app does not know, as the website's card has it) reads as the website's nudge: "Responses close in 2 days.
+/// Invite relevant suppliers to increase visibility.", or "No responses yet. …" once no date is still to come.
+String actionSentence(ActionItem a, [DateTime? now]) {
   final noun = a.rfqKind == RfqKind.enquiry ? 'response' : 'bid';
   return switch (a.kind) {
     'AWARD' => 'Quotes are in: ${plural(a.count, noun)} waiting for your decision',
     'SCREEN' => '${plural(a.count, 'pre-qualification response')} to screen',
     'BIDS' => '${plural(a.count, 'new $noun')} to review',
-    _ => 'No responses yet: invite more suppliers',
+    _ => _nudge(a.deadline, now ?? DateTime.now()),
   };
+}
+
+/// The website's words (`rfq.json` → `RequirementActionItems.quietDueText`, `RequirementRow.noRepliesYet`). A date
+/// is named only while it is still to come: [relativeDay] says "closed today" of one that has passed.
+String _nudge(DateTime? deadline, DateTime now) {
+  const invite = 'Invite relevant suppliers to increase visibility.';
+  if (deadline == null || deadline.isBefore(now)) return 'No responses yet. $invite';
+  return 'Responses close ${relativeDay(deadline, now)}. $invite';
+}
+
+/// The kinds whose line ends with the day they are due by; the nudge names its date in its sentence.
+const _dueByKinds = {'AWARD', 'SCREEN', 'BIDS'};
+
+/// The line under an action item's title: [actionSentence] and, for an award, responses to screen or new bids, the
+/// day it is due by ("2 new responses to review · by 3 Nov").
+String actionLine(ActionItem a, [DateTime? now]) {
+  final sentence = actionSentence(a, now);
+  final due = a.deadline;
+  return due == null || !_dueByKinds.contains(a.kind) ? sentence : '$sentence · by ${shortDay(due)}';
+}
+
+/// Where an action item's line opens its requirement, as the website's buttons do (`consoleHref(rfqId, section)`):
+/// responses to screen on the pre-qualification list, a requirement nobody has answered on its suppliers, where
+/// Invite Suppliers is, and an award or new bids on the responses (null).
+String? actionSection(ActionItem a) => switch (a.kind) {
+  'SCREEN' => 'prequal',
+  'AWARD' || 'BIDS' => null,
+  _ => 'invited',
+};
+
+/// When a row's requirement was posted, and ended, in the website's words (`RequirementRow.tsx`), on the Indian
+/// calendar: "Created by you on 24 Oct" (a draft), "Posted on 2 Nov" (live), "Posted: 5 Nov · Closed: 5 Nov"
+/// (awarded, closed or cancelled; the second day is its last change). A colleague's draft or live one names them
+/// ("Posted by Asha on 2 Nov"), so the row needs no "Posted by" of its own; an ended one names no one, as the owner's
+/// review of the website's row has it (12 Nov 2026). Null when there is nothing to say.
+String? datesLine(Requirement r) {
+  final created = r.createdAt;
+  final posted = r.publishedAt ?? created;
+  final by = r.postedBy;
+  switch (r.status) {
+    case RfqStatus.draft:
+      if (created == null) return by == null ? null : 'Created by $by';
+      return 'Created by ${by ?? 'you'} on ${shortDay(created)}';
+    case RfqStatus.published:
+      if (posted == null) return by == null ? null : 'Posted by $by';
+      return by == null ? 'Posted on ${shortDay(posted)}' : 'Posted by $by on ${shortDay(posted)}';
+    case RfqStatus.awarded || RfqStatus.closed || RfqStatus.cancelled:
+      final last = r.updatedAt ?? created;
+      final word = switch (r.status) {
+        RfqStatus.awarded => 'Awarded',
+        RfqStatus.closed => 'Closed',
+        _ => 'Cancelled',
+      };
+      final days = [if (posted != null) 'Posted: ${shortDay(posted)}', if (last != null) '$word: ${shortDay(last)}'];
+      return days.isEmpty ? null : days.join(' · ');
+  }
 }
 
 /// "Pan-India", "11-50 employees", "Provident Fund (PF)".

@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons_500.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -22,6 +24,9 @@ import '../account/companies/company_words.dart';
 import '../account/companies/my_companies_screen.dart';
 import '../account/demo_account_repository.dart';
 import '../account/widgets/account_kit.dart' show CompanyLogo, CoverBand;
+import '../account/widgets/account_session.dart' show maybeAuth;
+import '../network/my_network/my_network_controller.dart';
+import '../network/my_network/my_network_nav.dart';
 import '../shell/app_shell.dart';
 import '../shell/icr_bottom_nav.dart';
 import '../workspaces/role_workspaces.dart';
@@ -35,7 +40,7 @@ import 'profile_drawer_data.dart';
 /// out at the foot.
 ///
 /// With [workspaces] the menu is the owner's drawer design (6 Nov 2026): under the header, the member's rows (Company,
-/// Marketplace, Mentorship, Learning, Jobs — each opening its pages as tabs, the one for the tab on screen filled in
+/// Marketplace, Mentorship, Learning, Jobs — each opening its pages as tabs, the one for the tab on screen reading in
 /// blue, with what is live beside it), then "Account": My Account, Saved Items, Referrals and Settings. Sign Out is in
 /// Settings, not here.
 class ProfileDrawer extends StatefulWidget {
@@ -131,7 +136,15 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<ProfileDrawerController>().ensureLoaded();
+      final drawer = context.read<ProfileDrawerController>();
+      // Read once; after that, what waits on a mentor is read again each time the menu opens.
+      if (drawer.loaded) drawer.freshenMentorAsks();
+      drawer.ensureLoaded();
+      // The session too, at most every 30 seconds (owner, 15 Dec 2026): a mentor profile listed, paused or withdrawn,
+      // or a first mentee, since it was last read changes the Mentorship rows and the Available or Paused pill while
+      // the menu is open. Only a change is told; the app then builds the rows again from the session as it is now
+      // (`workspacesFor` in `lib/app.dart`), and the menu reads what it shows again.
+      unawaited(maybeAuth(context)?.freshen());
       _companies?.load(refresh: _companies?.data != null);
     });
   }
@@ -165,10 +178,12 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
   }
 
   /// A page of a row opens its module on that tab. Through the workspace screen even for one page, since some
-  /// pages are built only there (My Jobs, Help & support…).
+  /// pages are built only there (My Jobs, Help & support…). The Mentorship row's pages are screens of their own, each
+  /// with its own title bar and tabs (owner, 7 Dec 2026, decision 4): they open as their website page does
+  /// (`openSitePage`), never as tabs of a workspace.
   void _openSectionAt(WorkspaceSection section, int index) {
     final open = widget.onOpenSection;
-    if (open == null) {
+    if (open == null || section.key == 'mentorship') {
       _open(section.items[index].path);
       return;
     }
@@ -176,7 +191,22 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
     open(section, index);
   }
 
-  /// The bottom bar's tabs that have a row of their own.
+  /// The pages a row lists, by their place in its section: all of them, but for My Mentoring Sessions once the menu
+  /// knows the member only mentors ([ProfileDrawerData.showMentoringSessions]).
+  List<(int, WorkspaceItem)> _pagesOf(Workspace w, ProfileDrawerData data) => [
+    for (final (j, item) in w.sections.single.items.indexed)
+      if (w.key != 'mentorship' || item.path != mentoringSessionsPath || data.showMentoringSessions) (j, item),
+  ];
+
+  /// What is live beside a page: what waits on the member in My Mentor Engagements (its Requests badge's number).
+  Widget? _pageStatus(Workspace w, WorkspaceItem item, ProfileDrawerData data) {
+    if (w.key != 'mentorship' || item.path != mentorEngagementsPath) return null;
+    final n = data.mentorAsks;
+    return n != null && n > 0 ? _Pill(text: _count(n), tone: _PillTone.blue) : null;
+  }
+
+  /// The shell's tabs that have a row of their own (Marketplace has had no bar slot since 15 Dec 2026; its row still
+  /// marks itself while the Mart shows).
   static const _rowOfTab = {
     AppTab.learning: 'learning',
     AppTab.mentorship: 'mentorship',
@@ -185,15 +215,15 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
   };
 
   /// What is live beside a row: open requirements, the member's mentor listing, the jobs on the board.
-  Widget? _status(Workspace w, ProfileDrawerData data, bool selected) {
+  Widget? _status(Workspace w, ProfileDrawerData data) {
     switch (w.key) {
       case 'marketplace':
         final n = data.liveRfqs;
         return n != null && n > 0 ? const _Pill(text: 'LIVE RFQS', tone: _PillTone.green, caps: true) : null;
       case 'mentorship':
         return switch (widget.mentorStatus) {
-          'APPROVED' => _Presence(text: 'Available', dot: _Presence.green, ink: _Presence.greenInk, selected: selected),
-          'PAUSED' => _Presence(text: 'Paused', dot: AppColors.slate400, ink: AppColors.slate500, selected: selected),
+          'APPROVED' => const _Presence(text: 'Available', dot: _Presence.green, ink: _Presence.greenInk),
+          'PAUSED' => const _Presence(text: 'Paused', dot: AppColors.slate400, ink: AppColors.slate500),
           _ => null,
         };
       case 'jobs':
@@ -214,7 +244,7 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
 
   static const _sectionGrey = Color(0xFF727781);
 
-  /// The member's rows, then My Uploads, My Forum and Settings. No Sign Out here: it is in Settings (owner,
+  /// The member's rows, then My Uploads, My Forum, Groups and Settings. No Sign Out here: it is in Settings (owner,
   /// 5 Nov 2026).
   List<Widget> _menu(List<Workspace> rows, ProfileDrawerData data) {
     final current = widget.currentWorkspace ?? _rowOfTab[AppShell.currentTab(context)];
@@ -231,15 +261,16 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
           label: w.label,
           selected: w.key == current,
           expanded: w.key == _expanded,
-          trailing: _status(w, data, w.key == current),
+          trailing: _status(w, data),
           onTap: () => setState(() => _expanded = _expanded == w.key ? null : w.key),
         ),
         if (w.key == _expanded)
-          for (final (j, item) in w.sections.single.items.indexed)
+          for (final (k, (j, item)) in _pagesOf(w, data).indexed)
             _SubRow(
               key: ValueKey('workspace-${w.key}-$j'),
               label: item.label,
-              first: j == 0,
+              first: k == 0,
+              trailing: _pageStatus(w, item, data),
               onTap: () => _openSectionAt(w.sections.single, j),
             ),
       ],
@@ -261,7 +292,9 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
       // Under the rows: the member's own content, then Settings (the owner's document "Mobile Profile Screen Text
       // Changes", 12 Nov 2026: "My Uploads, My Forum, Settings" in place of Saved Items and Settings). My Uploads is
       // the documents they put in the library, My Forum the discussions and polls they posted — each to edit or
-      // delete. Saved jobs are the Jobs row's; the plans and Refer & Earn the Account row's.
+      // delete. Saved jobs are the Jobs row's; the plans and Refer & Earn the Account row's. Groups (3 Dec 2026, the
+      // owner's way into them, GROUPS.md decision 59) opens the Groups page in one tap, for every signed-in account,
+      // staff included: this block is drawn for all of them.
       const _Rule(inset: 0, gap: 8),
       _AccountRow(
         key: const ValueKey('account-uploads'),
@@ -274,6 +307,12 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
         icon: LucideIcons500.messagesSquare,
         label: 'My Forum',
         onTap: () => _open('/community?mine=1'),
+      ),
+      _AccountRow(
+        key: const ValueKey('account-groups'),
+        icon: LucideIcons500.usersRound,
+        label: 'Groups',
+        onTap: () => _open('/groups'),
       ),
       _AccountRow(
         key: const ValueKey('account-settings'),
@@ -341,9 +380,23 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
     if (mounted) unawaited(_companies?.load(refresh: true));
   }
 
+  /// The header's "N Connections": the menu closes and My Network's Connections opens (NETWORK.md D16).
+  void _openConnections() {
+    Navigator.of(context).pop();
+    unawaited(MyNetworkNav.openConnections(context));
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = context.watch<ProfileDrawerController>().data;
+    // The connections are My Network's count (its summary), read again as it changes (D16).
+    final network = MyNetworkController.of(context);
+    Widget header(ProfileDrawerData d) => _Header(
+      data: d,
+      onOpenProfile: () => _openProfile(data),
+      onOpenConnections: _openConnections,
+      gapBelowCounts: widget.workspaces != null ? 11 : 16,
+    );
     return Drawer(
       width: ProfileDrawer.width,
       backgroundColor: Colors.white,
@@ -362,11 +415,13 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
                 child: ListView(
                   padding: EdgeInsets.zero,
                   children: [
-                    _Header(
-                      data: data,
-                      onOpenProfile: () => _openProfile(data),
-                      gapBelowCounts: widget.workspaces != null ? 11 : 16,
-                    ),
+                    if (network == null)
+                      header(data)
+                    else
+                      ListenableBuilder(
+                        listenable: network,
+                        builder: (_, _) => header(data.copyWith(connections: network.summary?.connections)),
+                      ),
                     Padding(
                       padding: widget.workspaces != null
                           ? const EdgeInsets.fromLTRB(0, 10, 0, 16)
@@ -467,12 +522,15 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
 }
 
 /// The banner, the photo, and the name, headline and place under it are one button: the member's full profile
-/// (there is no separate "View Full Profile"). The two counts under them are plain.
+/// (there is no separate "View Full Profile"). The connections at the end of the place line are a link of their own,
+/// to My Network's Connections (NETWORK.md D16), also offered to a screen reader as the button's second action. The
+/// two counts under them are plain.
 class _Header extends StatelessWidget {
-  const _Header({required this.data, required this.onOpenProfile, this.gapBelowCounts = 16});
+  const _Header({required this.data, required this.onOpenProfile, this.onOpenConnections, this.gapBelowCounts = 16});
 
   final ProfileDrawerData data;
   final VoidCallback onOpenProfile;
+  final VoidCallback? onOpenConnections;
 
   /// The space between the counts and the line under them.
   final double gapBelowCounts;
@@ -480,6 +538,8 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final location = data.locationLine;
+    final connections = data.connectionsLabel;
+    final openConnections = connections == null ? null : onOpenConnections;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -487,6 +547,9 @@ class _Header extends StatelessWidget {
           button: true,
           label: 'Open your profile. ${data.name}',
           excludeSemantics: true,
+          customSemanticsActions: openConnections == null
+              ? null
+              : {CustomSemanticsAction(label: 'Open your connections, $connections'): openConnections},
           child: Material(
             color: Colors.white,
             child: InkWell(
@@ -549,15 +612,24 @@ class _Header extends StatelessWidget {
                         height: 34.5,
                         child: Row(
                           children: [
-                            const Icon(Symbols.location_on, fill: 1, size: 12, color: AppColors.slate400),
-                            const SizedBox(width: 2),
+                            // The pin marks the place; with none saved, the connections stand alone.
+                            if (data.hasPlace) ...[
+                              const Icon(Symbols.location_on, fill: 1, size: 12, color: AppColors.slate400),
+                              const SizedBox(width: 2),
+                            ],
                             Expanded(
-                              child: Text(
-                                location,
-                                style: AppText.drawerLocation,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              child: openConnections == null
+                                  ? Text(
+                                      location,
+                                      style: AppText.drawerLocation,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    )
+                                  : _PlaceLine(
+                                      place: data.hasPlace ? data.location!.trim() : null,
+                                      connections: connections!,
+                                      onOpenConnections: openConnections,
+                                    ),
                             ),
                           ],
                         ),
@@ -596,6 +668,44 @@ class _Header extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The header's place line with its connections as a link (NETWORK.md D16): "Bengaluru, Karnataka · 500+ Connections",
+/// one line drawn as the plain line is, a tap on the connections opening My Network's Connections and a tap on the
+/// place the profile, as the rest of the header does.
+class _PlaceLine extends StatefulWidget {
+  const _PlaceLine({required this.place, required this.connections, required this.onOpenConnections});
+
+  final String? place;
+  final String connections;
+  final VoidCallback onOpenConnections;
+
+  @override
+  State<_PlaceLine> createState() => _PlaceLineState();
+}
+
+class _PlaceLineState extends State<_PlaceLine> {
+  late final _tap = TapGestureRecognizer()..onTap = () => widget.onOpenConnections();
+
+  @override
+  void dispose() {
+    _tap.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    key: const ValueKey('drawer-connections'),
+    TextSpan(
+      children: [
+        if (widget.place != null) TextSpan(text: '${widget.place} · '),
+        TextSpan(text: widget.connections, recognizer: _tap),
+      ],
+    ),
+    style: AppText.drawerLocation,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+  );
 }
 
 /// "My companies" (the owner's wording, 2 Nov 2026): up to three of the companies the member belongs to, the one they are acting for marked, each
@@ -1185,13 +1295,16 @@ class _MenuRow extends StatelessWidget {
 
 /// One page of a dropped-down row, set in from the row's name: a tap opens the module on that tab.
 class _SubRow extends StatelessWidget {
-  const _SubRow({super.key, required this.label, required this.onTap, this.first = false});
+  const _SubRow({super.key, required this.label, required this.onTap, this.first = false, this.trailing});
 
   final String label;
   final VoidCallback onTap;
 
   /// The first page sits right under the row, with no line above it.
   final bool first;
+
+  /// What is live beside the page (a count pill), its right edge in line with the rows' pills.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -1207,15 +1320,20 @@ class _SubRow extends StatelessWidget {
               height: 38,
               child: Padding(
                 padding: const EdgeInsets.only(left: 56, right: 20),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    label,
-                    // One size under the rows' names and dark grey (the owner's document, 12 Nov 2026).
-                    style: AppText.plexSans(12.5, FontWeight.w500, AppColors.slate600),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label,
+                        // One size under the rows' names and dark grey (the owner's document, 12 Nov 2026).
+                        style: AppText.plexSans(12.5, FontWeight.w500, AppColors.slate600),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    // In line with a row's pill: a row ends 16 dp in, past its chevron (4 + 16) and 8 dp of air.
+                    if (trailing != null) ...[const SizedBox(width: 8), trailing!, const SizedBox(width: 24)],
+                  ],
                 ),
               ),
             ),
@@ -1360,14 +1478,14 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// A dot and a word: the member's mentor listing ("Available"), white on the blue row.
+/// A dot and a word: the member's mentor listing ("Available" in green, "Paused" in grey). The word keeps its colour
+/// on the row of the tab on screen too: rows have had no fill since 6 Nov 2026, and white on them hid the word.
 class _Presence extends StatelessWidget {
-  const _Presence({required this.text, required this.dot, required this.ink, this.selected = false});
+  const _Presence({required this.text, required this.dot, required this.ink});
 
   final String text;
   final Color dot;
   final Color ink;
-  final bool selected;
 
   static const green = Color(0xFF10B981);
   static const greenInk = Color(0xFF006C49);
@@ -1383,7 +1501,7 @@ class _Presence extends StatelessWidget {
           decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
-        Text(text, style: AppText.workSans(11, FontWeight.w600, selected ? Colors.white : ink)),
+        Text(text, style: AppText.workSans(11, FontWeight.w600, ink)),
         const SizedBox(width: 2),
       ],
     );

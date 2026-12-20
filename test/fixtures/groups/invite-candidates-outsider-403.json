@@ -1,0 +1,17 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/invite-candidates",
+    "viewer": "companyadmin@icr.test",
+    "status": 403,
+    "capturedAt": "2026-12-03T05:18:09.534Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "code": "GROUP.NOT_MEMBER",
+    "statusCode": 403,
+    "message": "Only members of this group can do that. Join the group first.",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/invite-candidates",
+    "timestamp": "2026-12-03T05:18:09.525Z"
+  }
+}

@@ -3,75 +3,67 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../mentorship_my/mentoring_format.dart';
-import '../mentorship_my/mentoring_links.dart';
 import '../mentorship_my/mentoring_models.dart';
 import '../mentorship_my/widgets/blocks.dart';
 import '../mentorship_my/widgets/kit.dart';
 import 'mentor_desk_controller.dart';
 import 'mentor_desk_models.dart';
+import 'offerings/offerings_repository.dart' show OfferingsRepository, platformFeeBps;
 
-/// The mentor's mentees: live pairings first (each opens the pairing), finished ones after.
-class DeskMenteesTab extends StatelessWidget {
-  const DeskMenteesTab({super.key, required this.controller, required this.links, required this.onOpenPairing});
+/// ICR's fee on the mentor's sales, once read for a desk (the website's `useMentorFeeBps`). The tab is mounted again
+/// each time it is opened; the desk lives as long as My Mentoring, so the fee is read once a visit to the page.
+final _feeOf = Expando<int>('mentorFeeBps');
+
+/// What the mentor earned, read only: ICR pays out, the app never moves money. Laid out as the website's Earnings tab
+/// (`SalesPanel`) on a phone: what waits on the mentor, the statement, the two figures with their note, then how
+/// settlement works.
+class DeskEarningsTab extends StatefulWidget {
+  const DeskEarningsTab({super.key, required this.controller, this.needsYou = 0, this.onOpenEngagements});
 
   final MentorDeskController controller;
-  final MentorshipLinks links;
-  final ValueChanged<String> onOpenPairing;
+
+  /// What waits on the mentor on Mentor Engagements (its tab's badge). The website's note above the statement says how
+  /// many while there is something, and there is a way there ([onOpenEngagements]).
+  final int needsYou;
+
+  /// Opens Mentor Engagements: the note's Open Engagements.
+  final VoidCallback? onOpenEngagements;
 
   @override
-  Widget build(BuildContext context) {
-    final c = controller;
-    final loading = !c.roster.loaded && c.roster.loading;
-    final failed = !c.roster.loaded ? c.roster.error : null;
-    final live = c.roster.data ?? const <Pairing>[];
-    final liveIds = {for (final p in live) p.id};
-    final finished = [
-      for (final p in c.mentoring.pairings.data ?? const <Pairing>[])
-        if (p.viewerIsMentor && !p.status.live && !liveIds.contains(p.id)) p,
-    ];
-    final children = <Widget>[
-      if (live.isEmpty && finished.isEmpty)
-        const EmptyNote(
-          icon: LucideIcons.users,
-          title: 'No Mentees Yet',
-          body: 'When you accept a request, your mentee appears here, with their sessions, goals and notes.',
-        ),
-      if (live.isNotEmpty) ...[
-        GroupLabel('Mentoring Now (${live.length})', top: 0),
-        for (final p in live)
-          PairingCard(
-            key: ValueKey('mentee-${p.id}'),
-            pairing: p,
-            next: c.mentoring.nextSessionOf(p.id),
-            onOpen: () => onOpenPairing(p.id),
-            onMessage: () => links.messagePairing(context, c.repository.mentoring, p.id),
-          ),
-      ],
-      if (finished.isNotEmpty) ...[
-        GroupLabel('Finished (${finished.length})', top: live.isEmpty ? 0 : 12),
-        for (final p in finished)
-          PairingCard(key: ValueKey('finished-${p.id}'), pairing: p, onOpen: () => onOpenPairing(p.id)),
-      ],
-    ];
-    return LoadedList(
-      loading: loading,
-      error: failed,
-      errorTitle: 'Unable to Load Your Mentees',
-      onRefresh: () => c.refreshTab(DeskTab.mentees),
-      children: loading || failed != null ? const [] : children,
-    );
-  }
+  State<DeskEarningsTab> createState() => _DeskEarningsTabState();
 }
 
-/// What the mentor earned, read only: ICR pays out, the app never moves money.
-class DeskEarningsTab extends StatelessWidget {
-  const DeskEarningsTab({super.key, required this.controller});
+class _DeskEarningsTabState extends State<DeskEarningsTab> {
+  @override
+  void initState() {
+    super.initState();
+    if (_feeOf[widget.controller] == null) _readFee();
+  }
 
-  final MentorDeskController controller;
+  @override
+  void didUpdateWidget(DeskEarningsTab old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller && _feeOf[widget.controller] == null) _readFee();
+  }
+
+  /// The mentor's own fee: their plan's `mentorship.feeReduction` off the standard one. Until it is read, or when it
+  /// cannot be, the standard fee stands, as the website's hook answers before its data arrives.
+  Future<void> _readFee() async {
+    final desk = widget.controller;
+    try {
+      _feeOf[desk] = await OfferingsRepository(api: desk.repository.api).mentorFeeBps();
+      if (mounted) setState(() {});
+    } catch (_) {
+      // The standard fee stays.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final c = controller;
+    final c = widget.controller;
+    final feeBps = _feeOf[c] ?? platformFeeBps;
+    final fee = feeBps % 100 == 0 ? '${feeBps ~/ 100}' : '${feeBps / 100}';
+    final waiting = widget.needsYou > 0 && widget.onOpenEngagements != null;
     final e = c.earnings.data;
     final loading = e == null && c.earnings.loading;
     final failed = e == null ? c.earnings.error : null;
@@ -88,20 +80,26 @@ class DeskEarningsTab extends StatelessWidget {
     };
     final children = <Widget>[
       if (e != null) ...[
-        StatStrip(tiles: [(inr(e.unsettledPaisa), 'Awaiting Payout'), (inr(e.settledPaisa), 'Paid Out')]),
-        Callout(
-          tone: PillTone.grey,
-          text:
-              'You receive the amount left after ICR\'s fee. ICR pays by bank transfer and records the reference here. '
-              'This page cannot be edited in the app.',
-        ),
-        const SectionTitle(title: 'Earnings'),
+        // The website's note while sold items wait on the mentor: answers, calls to close, seats to settle.
+        if (waiting)
+          Callout(
+            key: const ValueKey('earnings-needs-you'),
+            text:
+                '${countLabel(widget.needsYou, 'sold item')} ${widget.needsYou == 1 ? 'needs' : 'need'} your '
+                'attention: consultations to answer, sessions to close and seats to settle.',
+            actions: [QuietButton(label: 'Open Engagements', onPressed: widget.onOpenEngagements)],
+          ),
+        // The statement first, as the website stacks it on a phone, under its name there: the open tab already says
+        // Earnings (owner, 9 Nov 2026: a tab's name is never repeated under it).
+        SectionTitle(title: 'Statement', top: waiting ? 18 : 0),
         if (e.entries.isEmpty)
           const EmptyNote(
             icon: LucideIcons.wallet,
             compact: true,
             title: 'No Earnings Yet',
-            body: 'Paid sessions, resources, programmes and plans will appear here as they are sold.',
+            body:
+                'Each paid sale appears here once it is fulfilled: a session held, a resource bought, or a programme '
+                'or plan paid for. A refund appears as a reversal.',
           ),
         for (final entry in e.entries)
           MentoringCard(
@@ -134,12 +132,15 @@ class DeskEarningsTab extends StatelessWidget {
                       ),
                       Text(
                         [
+                          // A refund is a second line, minus the sale's credit (the API's REFUND_REVERSAL): it says
+                          // so, as the website's Entry column does.
+                          if (entry.kind == 'REFUND_REVERSAL') 'Refund reversal',
                           if (names[entry.purchaseId ?? entry.subscriptionId] != null)
                             names[entry.purchaseId ?? entry.subscriptionId]!,
                           dayLabel(entry.createdAt),
                           entry.settled
-                              ? 'paid out ${dayLabel(entry.settledAt!)}${entry.settlementRef == null ? '' : ' (${entry.settlementRef})'}'
-                              : 'awaiting payout',
+                              ? 'settled ${dayLabel(entry.settledAt!)}${entry.settlementRef == null ? '' : ' (${entry.settlementRef})'}'
+                              : 'awaiting settlement',
                         ].join(' · '),
                         style: MentoringText.meta,
                       ),
@@ -147,17 +148,41 @@ class DeskEarningsTab extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(inr(entry.amountPaisa), style: MentoringText.cardTitle),
+                // "−₹1,199.20" in red for a reversal, as the website prints it.
+                Text(
+                  inr(entry.amountPaisa),
+                  style: entry.amountPaisa < 0
+                      ? MentoringText.cardTitle.copyWith(color: AppColors.error)
+                      : MentoringText.cardTitle,
+                ),
               ],
             ),
           ),
+        // Under the statement, the website's two figures and their note (its EarningsCard), then how settlement works.
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: StatStrip(
+            tiles: [(inr(e.unsettledPaisa), 'Awaiting Settlement'), (inr(e.settledPaisa), 'Settled to You')],
+          ),
+        ),
+        const FactLine(
+          'ICR collects payments and transfers your share monthly. Figures are shown after the platform fee.',
+        ),
+        const SectionTitle(title: 'How Settlement Works', top: 8),
+        FactLine(
+          'A sale is credited once it is fulfilled: a session held, a consultation delivered, a resource purchased, '
+          'the final day of a seat recorded, or a term paid. The $fee% platform fee is deducted from your share. A '
+          'refund reverses the credit. ICR settles outstanding earnings monthly by bank transfer and records the '
+          'reference here.',
+        ),
       ],
     ];
     return LoadedList(
       loading: loading,
       error: failed,
-      errorTitle: 'Unable to Load Your Earnings',
-      onRefresh: () => c.refreshTab(DeskTab.earnings),
+      errorTitle: 'Unable to Load My Earnings',
+      // A pull reads the fee again too: a plan bought meanwhile may have lowered it.
+      onRefresh: () => Future.wait([c.refreshTab(DeskTab.earnings), _readFee()]),
       children: loading || failed != null ? const [] : children,
     );
   }
@@ -181,12 +206,13 @@ class DeskReviewsTab extends StatelessWidget {
     final children = <Widget>[
       StatStrip(
         tiles: [
-          (profile == null || profile.ratingCount == 0 ? '-' : profile.rating.toStringAsFixed(1), 'Rating'),
+          // No ratings yet reads an em dash, as the Overview's Average Rating does (T3-15).
+          (profile == null || profile.ratingCount == 0 ? '—' : profile.rating.toStringAsFixed(1), 'Rating'),
           ('${profile?.ratingCount ?? 0}', 'Reviews'),
           ('${profile?.menteesHelped ?? 0}', 'Mentees Helped'),
         ],
       ),
-      const GroupLabel('From Your Mentees', top: 0),
+      const GroupLabel('From My Mentees', top: 0),
       if (fb.isEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -220,7 +246,7 @@ class DeskReviewsTab extends StatelessWidget {
             ],
           ),
         ),
-      const GroupLabel('On Your Offerings', top: 12),
+      const GroupLabel('On My Offerings', top: 12),
       if (sr.isEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -259,7 +285,7 @@ class DeskReviewsTab extends StatelessWidget {
     return LoadedList(
       loading: loading,
       error: failed,
-      errorTitle: 'Unable to Load Your Reviews',
+      errorTitle: 'Unable to Load My Reviews',
       onRefresh: () => c.refreshTab(DeskTab.reviews),
       children: loading || failed != null ? const [] : children,
     );

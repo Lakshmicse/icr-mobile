@@ -218,6 +218,7 @@ class FakeMessagingRepository implements MessagingRepository {
         case InboxKind.mentorship:
           if (k != ConversationKind.mentorship &&
               k != ConversationKind.groupSession &&
+              k != ConversationKind.batch &&
               k != ConversationKind.consultation) {
             return false;
           }

@@ -109,6 +109,7 @@ await startDiscussion(context, repository: repo, viewer: viewer, topicSlug: 'tec
 | moderation notice | "Your first few posts are read by a moderator..." when `GET /forum/me` says `requiresApproval` (the community has no posting quota: owner's call 14 Oct 2026) | W |
 | failed read / topics failed | message with Try again; the topics have their own retry | W |
 | "Start a discussion..." | the composer in the topic being browsed; the new discussion opens on its page and joins the top of the list; one waiting for a moderator says so and does not open | W (3) |
+| Repost (a post anyone may read) | Home's repost sheet, here, on My Forum and on Engage → Community: "Repost with thoughts" (Home's post box with the original under the words), "Repost instantly" (the website's wordless repost) or "Undo repost"; the list is read again once something changed (11 Dec 2026, below) | W `forums_tab_test` (3), `forum_repost_mounts_test` (4) |
 
 ### The composer (`NewThreadScreen`, `ComposerController`)
 
@@ -179,7 +180,9 @@ tests updated where the behaviour moved) and `test/forum_home_test.dart` (7 W). 
 - **Tags:** a tag on a Home card opens the Forums tab already filtered by it (`openForumsTag`, `ForumsController.showTag`: the
   plain list for that tag, search dropped), as a tag on a Forums-tab card filters that tab. The tab's controller is held above the
   tabs (`InheritedProvider<ForumsController>`) so Home can reach it.
-- **Repost** sends `repostOfId` (the original's id) with the quote it always filed, from "Repost" and "Repost with your thoughts".
+- **Repost** is Home's repost sheet (since 11 Dec 2026, below): "Repost instantly" sends the website's wordless repost
+  (`kind: POST`, an empty `bodyHtml`, `repostOfId`, no title) and "Repost with thoughts" opens Home's post box. The app no
+  longer writes a "Repost: …" discussion with a quote; ones written before still draw the original inside them (`RepostQuote`).
 - **Notifications** for a reaction, a repost or a tag all open this discussion (`forum.thread`), see `docs/NOTIFICATION_TARGETS.md`.
 
 ## Endpoints (all read from `backend/src/modules/forum`; each proved by a live test)
@@ -212,7 +215,7 @@ sub-topic since retired refuses an edit that re-sends the topic; a pending discu
 | quota banner | none exists (the community is free of posting limits); the one notice is the moderation one |
 | a poll's "2 days left" | the poll has no closing time: "Open" / "Closed" |
 | taking a file off a discussion | the forum cannot clear it: an edit can replace it |
-| repost | the forum has none: its glyph says so (as on Home) |
+| repost | no longer a gap: the forum keeps the original's id (`repostOfId`) and the app reposts through Home's sheet (11 Dec 2026, below) |
 
 ## Handoffs to the website (kept, and why)
 
@@ -278,7 +281,7 @@ The client marked up the user manual with the wording wanted on a dozen screens 
 | Reputation levels | Community leader · New member | Community Leader · New Member |
 | Report reasons | Abuse or harassment · Off topic · Undisclosed self-promotion · Misleading or incorrect · Something else | Abuse or Harassment · Off Topic · Undisclosed Self-Promotion · Misleading or Incorrect · Something Else |
 
-**The composer (`new_thread_screen.dart`, `composer_controller.dart`, `forum_flows.dart`, `repost.dart`)**
+**The composer (`new_thread_screen.dart`, `composer_controller.dart`, `forum_flows.dart`, and `repost.dart`, removed on 11 Dec 2026 with its two rows below)**
 
 | Where | Old | New |
 |---|---|---|
@@ -291,8 +294,8 @@ The client marked up the user manual with the wording wanted on a dozen screens 
 | Categories | Couldn't load the categories: … · No matching categories · Nothing matches that. | Unable to load categories: … · No matching categories. · No matches found. |
 | The tag limit | That is the most a discussion can carry (5). | Tag limit reached (5). |
 | Refusals | x is too big: a photo can be up to N MB. · Two options read the same: make each one different. · Add some details so people know what you mean. · Choose the topic this belongs to. | x is too large. A photo can be up to N MB. · Two options are the same. Make each option different. · Add details to explain your post. · Select a category. |
-| After posting | Posted. A moderator will read it before it goes public. · Reposted. A moderator will read it before it goes public. | Posted. A moderator will review it before it is published. · Reposted. A moderator will review it before it is published. |
-| The repost sheet | Repost with your thoughts · Instantly bring this post to your feed. | Repost with Your Thoughts · Share this post to your feed immediately. |
+| After posting | Posted. A moderator will read it before it goes public. · Reposted. A moderator will read it before it goes public. | Posted. A moderator will review it before it is published. · Reposted. A moderator will review it before it is published. (the second gone since 11 Dec 2026) |
+| The repost sheet | Repost with your thoughts · Instantly bring this post to your feed. | Repost with Your Thoughts · Share this post to your feed immediately. (gone since 11 Dec 2026: Home's sheet) |
 
 **A discussion (`thread_screen.dart`, `thread_controller.dart`, `widgets/thread_header.dart`, `reply_section.dart`, `forum_sheets.dart`, `mentions/`)**
 
@@ -368,3 +371,19 @@ The owner: a person mentioned in a post should be notified, "like WhatsApp". The
 - A pick from the "@" list is unchanged (it already writes the handle). Plain tags are added as before, at once.
 - Tests: `person_tag_match_test.dart`, `forum_composer_test.dart` ("a person typed in the Tags field").
 - Not covered: the phone itself. The app has no push notifications, so a tagged person sees it in the bell, not as a phone notification. Posts already made with a dead tag told nobody and are not re-sent.
+
+## 11 Dec 2026: Repost is Home's sheet (tester report B3)
+
+A tester reposted from the Forums screens and got a new discussion titled "Repost: <title>"; a repost of that one read "Repost: Repost: …". The Forums screens still wrote the app's old repost, a discussion that quotes the original, while the website and Home send the forum's own repost (`repostOfId`).
+
+- Repost on the Forums tab, on My Forum (the menu's row and `/community?mine=1` links) and on Engage → Community opens Home's repost sheet (`showRepostSheet`, `timeline/sheets/repost_sheet.dart`), with Home's words:
+  - "Repost with thoughts": Home's post box with the original under the words.
+  - "Repost instantly": what the website's `useRepost` sends (`kind: POST`, an empty `bodyHtml`, `repostOfId`, the original's topic and tags, no title), then "Reposted. Your followers will see it on their timelines."
+  - "Undo repost", in its place once the reader has reposted the post: deletes that repost, then "Your repost was removed."
+  - A refusal shows the API's sentence.
+- Once something changed, the list is read again (one `GET /forum/threads`). Closing the sheet, leaving the box or a refusal reads nothing.
+- Only a post anyone may read offers Repost (unchanged, review R3).
+- My Forum and Engage → Community are pages pushed above `_Home`'s providers. They reach the timeline through the bell's home context (`NotificationRouter.home`). With no timeline (the app always has one), Repost says "Unable to repost right now. Try again." and sends nothing.
+- The forum's own repost flow is gone: its sheet ("Repost with Your Thoughts"), the "Repost: …" title and the quote it filed. "Repost: …" discussions written before stay on the server as they are, and their cards still draw the original inside (`RepostQuote`).
+- Left for the owner: whether to rewrite the stored "Repost: Repost: …" titles, and whether the Forums tab should leave out timeline posts (a repost is one). The sheet keeps Home's sentence case (HOME_TIMELINE decision 3), not this screen's Title Case.
+- Tests: `forums_tab_test.dart` ("Repost is Home's sheet"), `forum_repost_mounts_test.dart` (My Forum and Engage → Community, mounted as the app pushes them), `timeline_sheets_test.dart` (what the sheet answers).

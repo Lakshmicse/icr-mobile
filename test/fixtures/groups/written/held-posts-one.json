@@ -1,0 +1,52 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/held-posts?page=1&limit=50",
+    "viewer": "branchadmin@icr.test",
+    "status": 200,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §2.12, §8.9"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmx0heldpost0001myheld0001",
+        "slug": "which-bms-platform-runs-your-sites-a1b2c3",
+        "title": "Which BMS platform runs your sites?",
+        "excerpt": "We are choosing one for the new block and would like to hear what works for you.",
+        "author": {
+          "id": "cmuwohhij000hmyas5lcsccm4",
+          "profileSlug": "bhavna-buyer",
+          "firstName": "Bhavna",
+          "lastName": "Buyer",
+          "avatarUrl": null,
+          "headline": null,
+          "company": null
+        },
+        "createdAt": "2026-12-03T03:40:00.000Z",
+        "bodyHtml": "<p>We are choosing one for the new block and would like to hear what works for you.</p>",
+        "imageUrls": [
+          "/uploads/held-bms-panel.jpg"
+        ],
+        "fileName": null,
+        "poll": {
+          "question": "Which BMS platform runs your sites?",
+          "options": [
+            "Honeywell",
+            "Siemens",
+            "Johnson Controls",
+            "Something else"
+          ]
+        }
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 50,
+      "total": 1,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

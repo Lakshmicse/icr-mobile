@@ -10,6 +10,9 @@ import '../forum/follow_events.dart';
 import '../forum/forum_models.dart' show ForumAttachment, ReportReason;
 import '../forum/mentions/mention_text.dart' show mentionedHtml;
 import '../forum/reply_tree.dart' show findReply;
+import '../groups/data/group_models.dart' show GroupRole, GroupStanding;
+import '../groups/group_events.dart';
+import '../network/network_events.dart';
 import 'data/timeline_models.dart';
 import 'data/timeline_repository.dart';
 
@@ -179,12 +182,22 @@ class TimelineController extends ChangeNotifier {
     this.pageSize = 10,
   }) : _now = clock ?? DateTime.now,
        _seen = seen ?? SeenPosts.session {
-    // A member blocked anywhere leaves at once: their posts, their comments, their reposted originals.
+    // A member blocked anywhere leaves at once: their posts, their comments, their reposted originals. Who is blocked
+    // is kept ([blockedThisSession]) until an unblock.
     _blocks = BlockEvents.stream.listen((change) {
-      if (change.blocked) _dropMember(change.memberId);
+      if (change.blocked) {
+        _blocked.add(change.memberId);
+        _dropMember(change.memberId);
+      } else {
+        _blocked.remove(change.memberId);
+      }
     });
     // A follow made anywhere (a profile, the Forums tab) shows on every card by that member.
     _follows = FollowEvents.stream.listen((change) => _markFollowing(change.memberId, change.follows));
+    // A membership changed in the groups feature: Home's "Groups you may like" row of that group follows it.
+    _groupChanges = GroupEvents.stream.listen(_onGroupChange);
+    // A connection changed elsewhere (My Network, a member page, the search): the people module and the degrees follow.
+    _networkChanges = NetworkEvents.stream.listen(_onNetworkChange);
   }
 
   final TimelineRepository repository;
@@ -197,6 +210,8 @@ class TimelineController extends ChangeNotifier {
   final SeenPosts _seen;
   late final StreamSubscription<BlockChange> _blocks;
   late final StreamSubscription<FollowChange> _follows;
+  late final StreamSubscription<GroupStandingChange> _groupChanges;
+  late final StreamSubscription<NetworkChange> _networkChanges;
 
   /// How often what the reader did on screen is sent (`FLUSH_EVERY_MS`).
   static const signalFlushEvery = Duration(seconds: 5);
@@ -326,6 +341,14 @@ class TimelineController extends ChangeNotifier {
   /// them after the feed, and a post deleted (or whose author is blocked) leaves them.
   final Map<String, FeedPost?> _whole = {};
 
+  /// The posts read outside Home's feed and handed in by [adopt] (a group's list), by id: live copies as [_whole]'s
+  /// are, so a card on a group's page follows every action as Home's does. Home never draws them ([entries] reads
+  /// the feed's posts only).
+  final Map<String, FeedPost> _adopted = {};
+
+  /// The members the reader blocked this session and has not unblocked since ([BlockEvents]).
+  final Set<String> _blocked = {};
+
   final Map<String, _SignalRow> _signalRows = {};
   final Set<String> _onScreen = {};
   final Map<String, DateTime> _since = {};
@@ -414,10 +437,10 @@ class TimelineController extends ChangeNotifier {
   static TimelineModuleEntry? _railEntry(TimelineModuleKind kind, RailRow? row) =>
       row == null ? null : TimelineModuleEntry(kind, rail: row);
 
-  /// The post with [id] as the controller holds it now: a feed item, an original inside a wordless repost, or a post
-  /// read by its slug for its own page (a link's, a notification's, a repost box's) that the feed does not hold, so
-  /// that page's card follows every action as a feed card does. The feed's copy comes first. Null once it has left
-  /// (deleted, its author blocked).
+  /// The post with [id] as the controller holds it now: a feed item, an original inside a wordless repost, a post
+  /// read by its slug for its own page (a link's, a notification's, a repost box's) that the feed does not hold, or a
+  /// post a group's list read ([adopt]), so that page's card follows every action as a feed card does. The feed's copy
+  /// comes first. Null once it has left (deleted, its author blocked).
   FeedPost? postById(String id) {
     for (final p in _posts) {
       if (p.id == id) return p;
@@ -430,7 +453,71 @@ class TimelineController extends ChangeNotifier {
       if (p.id == id) return p;
       if (p.original?.id == id) return p.original;
     }
+    final adopted = _adopted[id];
+    if (adopted != null) return adopted;
+    for (final p in _adopted.values) {
+      if (p.original?.id == id) return p.original;
+    }
     return null;
+  }
+
+  /// The members the reader blocked this session and has not unblocked since, as a copy. Their posts left every list
+  /// at the block; a list whose later reads may still carry them (a group's, which the forum fills for a moderator
+  /// without its block clause) leaves them out with this.
+  Set<String> get blockedThisSession => Set.unmodifiable(_blocked);
+
+  /// Keeps [posts] read outside Home's feed (a group's list) so postById answers them, every card action patches
+  /// them and the post page opens on them, as on Home's own. One copy of each post: a post the controller already
+  /// holds (a feed item, an original inside a wordless repost, a copy read by its slug, an earlier adopted copy)
+  /// takes the fresh copy whole, keeping only that copy's `reason` (Home's ranking) and its whole words when the
+  /// fresh one holds only the excerpt. A post the reader deleted this session is skipped. Notifies once.
+  void adopt(Iterable<FeedPost> posts) {
+    final incoming = [
+      for (final p in posts)
+        if (!_gone.contains(p.id)) p,
+    ];
+    if (incoming.isEmpty) return;
+    // Every post the read carries: the originals inside wordless reposts are fresh copies of those posts too.
+    final fresh = <String, FeedPost>{};
+    for (final p in incoming) {
+      fresh[p.id] = p;
+      final original = p.original;
+      if (original != null && !_gone.contains(original.id)) fresh.putIfAbsent(original.id, () => original);
+    }
+    // What the controller held of each before the read: the adopted copy keeps what only that copy knew.
+    final before = {for (final p in incoming) p.id: postById(p.id)};
+    FeedPost renew(FeedPost held) {
+      final read = fresh[held.id];
+      if (read != null) return _kept(held, read);
+      final original = held.original;
+      final readOriginal = original == null ? null : fresh[original.id];
+      return readOriginal == null ? held : held.copyWith(original: _kept(original!, readOriginal));
+    }
+
+    _posts = [for (final p in _posts) renew(p)];
+    _whole.updateAll((_, p) => p == null ? null : renew(p));
+    _adopted.updateAll((_, p) => renew(p));
+    for (final p in incoming) {
+      final old = before[p.id];
+      _adopted[p.id] = old == null ? p : _kept(old, p);
+    }
+    notifyListeners();
+  }
+
+  /// [fresh] (a new read of the post [old] is a copy of) whole, keeping only what the read cannot know: [old]'s
+  /// reason (Home's ranking) and its whole words when [fresh] holds only the list's excerpt; the same for the
+  /// original inside a wordless repost.
+  static FeedPost _kept(FeedPost old, FeedPost fresh) {
+    var out = fresh.copyWith(reason: old.reason);
+    if (!fresh.hasWholeText && old.hasWholeText) {
+      out = out.copyWith(bodyHtml: old.bodyHtml, body: old.body, mentions: old.mentions);
+    }
+    final oldOriginal = old.original;
+    final freshOriginal = fresh.original;
+    if (oldOriginal != null && freshOriginal != null && oldOriginal.id == freshOriginal.id) {
+      out = out.copyWith(original: _kept(oldOriginal, freshOriginal));
+    }
+    return out;
   }
 
   /// Whether [item] is the reader's own (no line above it, no X, no "Not interested", no signals).
@@ -937,15 +1024,26 @@ class TimelineController extends ChangeNotifier {
   /// `Unfollow <name>`.
   Future<String?> unfollow(FeedPost item) => setFollowing(_target(item).author, false);
 
-  /// Every card by [memberId] shows the follow, the post page's too (its ⋮ offers `Unfollow <name>` at once).
+  /// Every card by [memberId] shows the follow, the post page's too (its ⋮ offers `Unfollow <name>` at once), and so
+  /// does the box of a repost with words that carries their post (the group card's "+ Follow" there leaves).
   void _markFollowing(String memberId, bool follows) {
     if (memberId == viewerId) return;
+    RepostedPost? boxed(RepostedPost? r) =>
+        r != null && r.author.id == memberId && r.showFollow == follows ? r.copyWith(showFollow: !follows) : null;
     FeedPost mark(FeedPost p) {
       var out = p;
       if (p.author.id == memberId && p.showFollow == follows) out = out.copyWith(showFollow: !follows);
+      final box = boxed(p.repostOf);
+      if (box != null) out = out.copyWith(repostOf: box);
       final original = p.original;
-      if (original != null && original.author.id == memberId && original.showFollow == follows) {
-        out = out.copyWith(original: original.copyWith(showFollow: !follows));
+      if (original != null) {
+        var marked = original;
+        if (original.author.id == memberId && original.showFollow == follows) {
+          marked = marked.copyWith(showFollow: !follows);
+        }
+        final originalBox = boxed(original.repostOf);
+        if (originalBox != null) marked = marked.copyWith(repostOf: originalBox);
+        if (!identical(marked, original)) out = out.copyWith(original: marked);
       }
       return out;
     }
@@ -1220,8 +1318,12 @@ class TimelineController extends ChangeNotifier {
       );
       replacePost(saved);
       // A copy read by its slug changed with the feed's, keeping the reader's own reaction and save (which the answer
-      // lacks); a post never read whole keeps the answer, so its "… more" and a link to it need no read.
-      _whole.putIfAbsent(saved.slug, () => saved);
+      // lacks); a post never read whole keeps one now, so its "… more" and a link to it need no read. That copy is the
+      // one the controller holds, just changed with the answer's words: [postById] answers it before a group list's
+      // copy, and the answer lacks the reader's reaction and save as well as what only a list knows (the previewed
+      // comment, the impressions, the reader's repost; decision 5 of GROUPS.md). The answer itself when none is held.
+      final held = postById(saved.id);
+      _whole.putIfAbsent(saved.slug, () => held == null ? saved : held.copyWith(detailLoaded: true));
       return (post: saved, error: null);
     } catch (e) {
       return (post: null, error: ApiError.from(e).message);
@@ -1278,14 +1380,33 @@ class TimelineController extends ChangeNotifier {
     final kept = _whole[slug];
     if (kept != null && !fresh) return kept;
     try {
-      final whole = await repository.post(slug);
-      if (_gone.contains(whole.id)) return null;
+      final read = await repository.post(slug);
+      if (_gone.contains(read.id)) return null;
+      // Taken before the copy is kept, while [postById] still answers the copy the cards drew.
+      final whole = _withListFacts(read);
       _whole[slug] = whole;
       if (kept != null && !_disposed) notifyListeners();
       return whole;
     } catch (_) {
       return kept;
     }
+  }
+
+  /// [read] (a post read by its slug, `GET /forum/threads/:slug`) with what only a list's copy of it knows, from the
+  /// copy the controller holds ([postById]): the newest comment a card previews, the reader's instant repost (the
+  /// repost sheet's "Undo repost"), its impressions and Home's reason. The read carries none of them, and [postById]
+  /// answers the copy kept by its slug before a group list's ([adopt]), so the group's card would lose them after
+  /// "Edit post", "… more" or the post page (GROUPS.md decision 5, §2.3.6, §2.3.7). Where the held copy has none, the
+  /// read's own stays: nothing is invented.
+  FeedPost _withListFacts(FeedPost read) {
+    final held = postById(read.id);
+    if (held == null) return read;
+    return read.copyWith(
+      latestReply: held.latestReply,
+      myRepostId: held.myRepostId,
+      impressions: held.impressions,
+      reason: held.reason,
+    );
   }
 
   /// Posts the reader deleted this session: a read of one still on its way when it was deleted is not kept.
@@ -1344,6 +1465,12 @@ class TimelineController extends ChangeNotifier {
         connected ? ConnectState.connected : ConnectState.pending,
         invitationId: result.relation?.invitationId,
       );
+      // The rest of the app follows (NETWORK.md D10): this repository writes the network without telling anyone.
+      if (connected) {
+        NetworkEvents.accepted(userId, source: this);
+      } else {
+        NetworkEvents.invited(userId, invitationId: result.relation?.invitationId, source: this);
+      }
       return null;
     } on ApiError catch (e) {
       if (e.code == 'NETWORK.ALREADY_INVITED') return null;
@@ -1372,6 +1499,7 @@ class TimelineController extends ChangeNotifier {
       await repository.withdrawInvitation(invitationId);
       _relations[userId] = const Relation(state: RelationState.none);
       _setPersonState(userId, ConnectState.none, clearInvitation: true);
+      NetworkEvents.withdrawn(userId, invitationId: invitationId, source: this);
       return null;
     } catch (e) {
       return ApiError.from(e).message;
@@ -1388,11 +1516,66 @@ class TimelineController extends ChangeNotifier {
     notifyListeners();
     try {
       await repository.dismissSuggestion(person.id);
+      NetworkEvents.dismissed(person.id, source: this);
       return null;
     } catch (e) {
       _people = before;
       notifyListeners();
       return ApiError.from(e).message;
+    }
+  }
+
+  /// A connection changed elsewhere in the app (NETWORK.md D10; this controller's own steps set their state
+  /// themselves): the people module's pill and the relation behind the degrees move in place. A removal forgets the
+  /// relation, read again when a card asks, since the degree it leaves is the server's to say.
+  void _onNetworkChange(NetworkChange change) {
+    final id = change.userId;
+    if (identical(change.source, this) || id.isEmpty || id == viewerId) return;
+    if (change.kind == NetworkChangeKind.dismissed) {
+      if (!_people.any((p) => p.id == id)) return;
+      _people = [
+        for (final p in _people)
+          if (p.id != id) p,
+      ];
+      notifyListeners();
+      return;
+    }
+    final known = _relations[id];
+    if (known != null) {
+      Relation moved(RelationState state, {int? degree, String? invitationId}) => Relation(
+        state: state,
+        degree: degree ?? known.degree,
+        mutualCount: known.mutualCount,
+        mutuals: known.mutuals,
+        invitationId: invitationId,
+        connections: known.connections,
+      );
+      switch (change.kind) {
+        case NetworkChangeKind.invited:
+          _relations[id] = moved(RelationState.invitedByMe, invitationId: change.invitationId);
+        case NetworkChangeKind.accepted:
+          _relations[id] = moved(RelationState.connected, degree: 1);
+        case NetworkChangeKind.withdrawn:
+        case NetworkChangeKind.ignored:
+          _relations[id] = moved(RelationState.none);
+        case NetworkChangeKind.removed:
+          _relations.remove(id);
+          _relationsFailed.remove(id);
+        case NetworkChangeKind.dismissed:
+          break;
+      }
+    }
+    switch (change.kind) {
+      case NetworkChangeKind.invited:
+        _setPersonState(id, ConnectState.pending, invitationId: change.invitationId);
+      case NetworkChangeKind.accepted:
+        _setPersonState(id, ConnectState.connected, clearInvitation: true);
+      case NetworkChangeKind.withdrawn:
+      case NetworkChangeKind.ignored:
+      case NetworkChangeKind.removed:
+        _setPersonState(id, ConnectState.none, clearInvitation: true);
+      case NetworkChangeKind.dismissed:
+        break;
     }
   }
 
@@ -1411,9 +1594,16 @@ class TimelineController extends ChangeNotifier {
     _setGroupState(group.id, guess);
     try {
       final outcome = await repository.joinGroup(group.slug, note: note);
-      _setGroupState(
-        group.id,
-        outcome == GroupJoinOutcome.requested ? GroupJoinState.requested : GroupJoinState.joined,
+      final requested = outcome == GroupJoinOutcome.requested;
+      _setGroupState(group.id, requested ? GroupJoinState.requested : GroupJoinState.joined);
+      // The groups feature's lists and pages follow (GROUPS.md §4.3 item 8).
+      GroupEvents.changed(
+        GroupStandingChange(
+          slug: group.slug,
+          standing: requested ? GroupStanding.requested : GroupStanding.active,
+          role: requested ? null : GroupRole.member,
+          source: GroupEventSource.timeline,
+        ),
       );
       return null;
     } catch (e) {
@@ -1428,6 +1618,7 @@ class TimelineController extends ChangeNotifier {
     _setGroupState(group.id, GroupJoinState.none);
     try {
       await repository.leaveGroup(group.slug);
+      GroupEvents.changed(GroupStandingChange(slug: group.slug, source: GroupEventSource.timeline));
       return null;
     } catch (e) {
       _setGroupState(group.id, before);
@@ -1437,6 +1628,21 @@ class TimelineController extends ChangeNotifier {
 
   void _setGroupState(String id, GroupJoinState state) {
     _groups = [for (final g in _groups) g.id == id ? g.copyWith(state: state) : g];
+    notifyListeners();
+  }
+
+  /// A membership changed in the groups feature (a group's page, a list, the flows Home's row runs): that group's
+  /// "Groups you may like" row reads it (ACTIVE joined, REQUESTED requested, anything else none). What this controller
+  /// said itself is skipped.
+  void _onGroupChange(GroupStandingChange change) {
+    if (change.source == GroupEventSource.timeline) return;
+    final state = switch (change.standing) {
+      GroupStanding.active => GroupJoinState.joined,
+      GroupStanding.requested => GroupJoinState.requested,
+      _ => GroupJoinState.none,
+    };
+    if (!_groups.any((g) => g.slug == change.slug && g.state != state)) return;
+    _groups = [for (final g in _groups) g.slug == change.slug ? g.copyWith(state: state) : g];
     notifyListeners();
   }
 
@@ -1778,6 +1984,7 @@ class TimelineController extends ChangeNotifier {
     );
     _posts = [for (final p in _posts) stamp(p)];
     _whole.updateAll((_, p) => p == null ? null : stamp(p));
+    _adopted.updateAll((_, p) => stamp(p));
     for (final e in _threads.entries.toList()) {
       _threads[e.key] = e.value.copyWith(replies: restampReplies(e.value.replies, viewer));
     }
@@ -1818,8 +2025,8 @@ class TimelineController extends ChangeNotifier {
   }
 
   /// Changes every copy of the post [id] the controller holds — the feed's item, an original inside a wordless repost,
-  /// and a copy read by its slug ([_whole]: the post page's, which the feed may not hold) — and tells the screens.
-  /// False when it holds none.
+  /// a copy read by its slug ([_whole]: the post page's, which the feed may not hold) and a group list's ([_adopted])
+  /// — and tells the screens. False when it holds none.
   bool _patch(String id, FeedPost Function(FeedPost) change) => _rewrite((p) {
     if (p.id == id) return change(p);
     final original = p.original;
@@ -1827,8 +2034,9 @@ class TimelineController extends ChangeNotifier {
     return p;
   });
 
-  /// Puts [change] over every post the controller holds (the feed's and [_whole]'s); [change] hands back the very
-  /// post it was given when it does not concern it. Tells the screens, and answers true, when anything changed.
+  /// Puts [change] over every post the controller holds (the feed's, [_whole]'s and [_adopted]'s); [change] hands back
+  /// the very post it was given when it does not concern it. Tells the screens, and answers true, when anything
+  /// changed.
   bool _rewrite(FeedPost Function(FeedPost) change) {
     var changed = false;
     FeedPost apply(FeedPost p) {
@@ -1840,12 +2048,13 @@ class TimelineController extends ChangeNotifier {
     final posts = [for (final p in _posts) apply(p)];
     if (changed) _posts = posts;
     _whole.updateAll((_, p) => p == null ? null : apply(p));
+    _adopted.updateAll((_, p) => apply(p));
     if (changed) notifyListeners();
     return changed;
   }
 
-  /// Puts [keep] over the copies read by their slug: one it drops leaves (a later link reads the post again), one it
-  /// changes is kept changed.
+  /// Puts [keep] over the copies read by their slug and the ones a group's list read ([_adopted]): one it drops
+  /// leaves (a later link reads the post again; a group's list drops its id), one it changes is kept changed.
   void _keepWhole(FeedPost? Function(FeedPost) keep) {
     for (final e in _whole.entries.toList()) {
       final p = e.value;
@@ -1854,6 +2063,14 @@ class TimelineController extends ChangeNotifier {
         _whole.remove(e.key);
       } else {
         _whole[e.key] = kept;
+      }
+    }
+    for (final e in _adopted.entries.toList()) {
+      final kept = keep(e.value);
+      if (kept == null) {
+        _adopted.remove(e.key);
+      } else {
+        _adopted[e.key] = kept;
       }
     }
   }
@@ -1879,6 +2096,8 @@ class TimelineController extends ChangeNotifier {
     _relationWaiters.clear();
     _blocks.cancel();
     _follows.cancel();
+    _groupChanges.cancel();
+    _networkChanges.cancel();
     super.dispose();
   }
 }

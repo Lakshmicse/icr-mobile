@@ -325,6 +325,9 @@ class _GlyphCell extends StatelessWidget {
     LiGlyph.clock ||
     LiGlyph.plus ||
     LiGlyph.personPlus => 16,
+    // The group screens' glyphs measured in a box under 24 (GROUPS.md §6.3).
+    LiGlyph.groupPeople || LiGlyph.starFilled || LiGlyph.infoFilled || LiGlyph.pencil => 16,
+    LiGlyph.lock => 11,
     _ => 24,
   };
 

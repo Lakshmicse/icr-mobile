@@ -604,6 +604,88 @@ void main() {
       expect(bench.pushes.pushed.last, isA<PageRoute<FeedPost>>());
       expect(bench.calls('POST', '/forum/threads'), isEmpty);
     });
+
+    // A list the controller does not hold (the Forums screens, tester report B3, 11 Dec 2026) reads itself again only
+    // when the sheet changed something, so the sheet says whether it did.
+    testWidgets('it answers true once Repost instantly, then Undo repost, went through', (tester) async {
+      final bench = SheetBench({
+        ...feedOf([timelineCard('p1')]),
+        'POST /forum/threads': (_) => timelineCard('r1', author: member(timelineViewerId, 'Vendor Admin')),
+        'DELETE /forum/threads/r1': (_) => {'success': true},
+      });
+      await bench.open(tester);
+      final reposted = showRepostSheet(bench.page, bench.post('p1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('repost-instant')));
+      await bench.settle(tester);
+      expect(await reposted, isTrue);
+      expect(bench.post('p1').myRepostId, 'r1');
+
+      final undone = showRepostSheet(bench.page, bench.post('p1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('repost-undo')));
+      await bench.settle(tester);
+      expect(await undone, isTrue);
+      expect(bench.calls('DELETE', '/forum/threads/r1'), hasLength(1));
+      expect(bench.post('p1').myRepostId, isNull);
+    });
+
+    testWidgets('it answers false when closed with no choice, and when the API refuses the repost', (tester) async {
+      final bench = SheetBench({
+        ...feedOf([timelineCard('p1')]),
+        'POST /forum/threads': (_) => refusal(400, 'Add something to the body before posting.'),
+      });
+      await bench.open(tester);
+      final dismissed = showRepostSheet(bench.page, bench.post('p1'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('li-sheet:action')), findsNothing);
+      expect(await dismissed, isFalse);
+      expect(bench.calls('POST', '/forum/threads'), isEmpty);
+
+      final refused = showRepostSheet(bench.page, bench.post('p1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('repost-instant')));
+      await bench.settle(tester);
+      expect(find.text('Add something to the body before posting.'), findsOneWidget);
+      expect(await refused, isFalse);
+      expect(bench.post('p1').myRepostId, isNull);
+    });
+
+    testWidgets('Repost with thoughts answers true once the box sent the repost, false when the box is left', (
+      tester,
+    ) async {
+      final bench = SheetBench({
+        ...feedOf([timelineCard('p1')]),
+        'POST /forum/threads': (_) => timelineCard('r2', author: member(timelineViewerId, 'Vendor Admin')),
+      });
+      await bench.open(tester);
+      Future<void> openBox() async {
+        await tester.tap(find.byKey(const ValueKey('repost-thoughts')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await bench.settle(tester);
+      }
+
+      final left = showRepostSheet(bench.page, bench.post('p1'));
+      await tester.pumpAndSettle();
+      await openBox();
+      await tester.tap(find.byKey(const ValueKey('composer-close')));
+      await bench.settle(tester);
+      expect(find.byKey(const ValueKey('composer-post')), findsNothing, reason: 'the box closed');
+      expect(await left, isFalse);
+      expect(bench.calls('POST', '/forum/threads'), isEmpty);
+
+      final sent = showRepostSheet(bench.page, bench.post('p1'));
+      await tester.pumpAndSettle();
+      await openBox();
+      await tester.tap(find.byKey(const ValueKey('composer-post')));
+      await bench.settle(tester);
+      expect(find.byKey(const ValueKey('composer-post')), findsNothing, reason: 'the box closed');
+      expect((bench.calls('POST', '/forum/threads').single.data as Map)['repostOfId'], 'p1');
+      expect(await sent, isTrue);
+    });
   });
 
   group('the Send sheet', () {

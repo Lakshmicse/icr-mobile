@@ -7,8 +7,11 @@ import 'contact_repository.dart';
 /// The Contact screen's state: the fields (filled in for a signed-in member,
 /// and kept exactly as typed when a send fails), the topic, and the send.
 class ContactController extends ChangeNotifier {
+  /// [topic] names the topic outright; a [subject] guesses one. With neither, the
+  /// form starts on "Something Else": the website's topic starts empty, and the
+  /// app's chips always show one.
   ContactController(this.repository, {String? subject, ContactTopic? topic})
-    : _topic = topic ?? ContactTopic.membership,
+    : _topic = topic ?? ContactTopic.other,
       _topicChosen = topic != null {
     applySubject(subject);
   }
@@ -38,9 +41,11 @@ class ContactController extends ChangeNotifier {
   String? _sentTo;
   int _unread = 0;
 
-  /// What a 429 says here: the form keeps everything, so say so.
+  /// What a 429 says here: the website's sentence, then when to send again and
+  /// that the form keeps everything. It never says the person sent too much: the
+  /// limit (5 tries a minute) is per network address, and refused tries count.
   static const throttledMessage =
-      'You have sent several messages in a short time. Wait a minute, then send again. Your message is kept.';
+      'Could not send your message right now. Wait a minute, then send again. Your message is kept.';
 
   /// What the screen that opened this one was about ("Host or propose an event").
   String? get subject => _subject;

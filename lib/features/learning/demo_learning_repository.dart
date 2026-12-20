@@ -1,10 +1,13 @@
 import '../../core/config.dart';
+import '../payments/checkout_start.dart';
+import 'enrol/course_sales.dart';
 import 'learning_format.dart';
 import 'learning_models.dart';
 import 'learning_repository.dart';
 
-/// The Course page design's sample content, bundled for design review.
-class DemoLearningRepository implements LearningRepository {
+/// The Course page design's sample content, bundled for design review. Its course is free, so the quote is never
+/// asked; were it asked, a place is not payable and is taken at once, and a checkout confirms itself.
+class DemoLearningRepository implements LearningRepository, CourseSales {
   DemoLearningRepository();
 
   MyEnrolment? _enrolment;
@@ -153,6 +156,25 @@ class DemoLearningRepository implements LearningRepository {
     endsAt: run?.endsAt,
     location: run?.location,
   );
+
+  @override
+  Future<MyEnrolment> enrolWithNote(Course course, {CourseRun? run, String? note}) => enrol(course, run: run);
+
+  @override
+  Future<CourseQuote> quote(Course course, {CourseRun? run, String? couponCode, bool usePlace = true}) async =>
+      CourseQuote(
+        courseId: course.id,
+        batchId: run?.id,
+        listPaisa: course.priceFor(run) ?? 0,
+        totalPaisa: course.priceFor(run) ?? 0,
+      );
+
+  @override
+  Future<CheckoutStart> checkout(Course course, {CourseRun? run, String? couponCode, bool usePlace = true}) async =>
+      const CheckoutStart(devActivated: true);
+
+  @override
+  Future<bool> paymentsSimulated() async => true;
 
   @override
   Future<void> enquire(

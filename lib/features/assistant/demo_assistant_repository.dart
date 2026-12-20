@@ -50,7 +50,7 @@ class DemoAssistantRepository implements AssistantRepository {
     if (_thanks.hasMatch(text)) return ("You're welcome! Anything else I can help you find?", const []);
     if (lower.contains('mentor')) {
       return (
-        'Find Mentors lists every approved ICR mentor with their expertise, languages and availability. Open a profile '
+        'Find Mentors lists every ICR mentor with their expertise, languages and availability. Open a profile '
             'and send a mentoring request, or book one of their sessions.',
         const [
           QuickAction(label: 'Find a mentor', href: '/mentorship/mentors'),

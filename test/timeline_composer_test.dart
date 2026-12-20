@@ -492,6 +492,24 @@ void main() {
       expect(find.text('View post'), findsOneWidget);
     }, timeout: _limit);
 
+    // Tester report B1 (11 Dec 2026): the line stayed over every screen until View post was pressed. The website's
+    // toast (ShareUpdateCard) goes after 5 s; since Flutter 3.38 a bar with an action stays unless it says so.
+    testWidgets('the line after posting goes by itself after 5 s, as on the website, View post with it', (
+      tester,
+    ) async {
+      await open(tester);
+      await type(tester, 'Plant room walkthrough.');
+      await post(tester);
+      expect(find.text('Your post is on the timeline.'), findsOneWidget);
+      expect(find.text('View post'), findsOneWidget);
+      final bar = tester.widget<SnackBar>(_key('composer-done'));
+      expect(bar.duration, const Duration(seconds: 5), reason: "the website's 5 s (ShareUpdateCard)");
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Your post is on the timeline.'), findsNothing);
+      expect(find.text('View post'), findsNothing);
+    }, timeout: _limit);
+
     testWidgets('a post a moderator holds says so when the box closes', (tester) async {
       final box = await open(tester, routes: {'POST /forum/threads': (o) => _stored(o, moderation: 'PENDING')});
       await type(tester, 'My first post.');

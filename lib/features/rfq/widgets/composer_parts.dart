@@ -150,72 +150,104 @@ class KindPicker extends StatelessWidget {
   }
 }
 
-/// "Key requirement details": each detail ticks itself once the text mentions it, and an unticked one offers
-/// to add a labelled line for the buyer to complete.
-class DescriptionChecklist extends StatelessWidget {
-  const DescriptionChecklist({super.key, required this.text, required this.onAdd});
+/// "Key Requirement Details" (the website's `RequirementDetailsFields`): six optional answers suppliers usually ask
+/// before they can price a facility service. Each answer is added to the requirement's description as a labelled line
+/// ([composeDescription]); none is required. Placed above the description, in the website's order.
+class RequirementDetailsBlock extends StatelessWidget {
+  const RequirementDetailsBlock({super.key, required this.details, required this.onChanged, required this.today});
 
-  final String text;
-  final ValueChanged<String> onAdd;
+  final RequirementDetails details;
+  final ValueChanged<RequirementDetails> onChanged;
+
+  /// Today on the India clock: a start day before it is refused.
+  final DateTime today;
+
+  Future<void> _pickFrequency(BuildContext context) async {
+    final picked = await pickOne<String>(
+      context,
+      title: 'Service Frequency',
+      options: frequencies.keys.toList(),
+      labelOf: (id) => frequencyLabels[id] ?? id,
+      selected: details.frequency.isEmpty ? null : details.frequency,
+      clearLabel: 'Not Decided',
+    );
+    if (picked != null) onChanged(details.withValue(DetailId.frequency, picked.value ?? ''));
+  }
+
+  Future<void> _pickStart(BuildContext context) async {
+    final picked = await pickDay(context, current: detailDate(details.start), help: 'Expected Start Date');
+    if (picked != null) onChanged(details.withValue(DetailId.start, detailDay(picked)));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final items = checklistFor(text);
-    final covered = items.where((i) => i.done).length;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
-      decoration: BoxDecoration(color: rfqPanelColor, borderRadius: BorderRadius.circular(10)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text('Key Requirement Details', style: RfqText.bodyStrong)),
-              Text('$covered of ${items.length} covered', key: const ValueKey('checklist-count'), style: RfqText.small),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text('Answering these now avoids follow-up questions.', style: RfqText.formHelp),
-          const SizedBox(height: 4),
-          for (final item in items)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                key: ValueKey('check-${item.id.name}'),
-                children: [
-                  Icon(
-                    item.done ? LucideIcons.circleCheck : LucideIcons.circle,
-                    size: 17,
-                    color: item.done ? AppColors.emerald700 : AppColors.slate300,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.id.label,
-                          style: RfqText.meta.copyWith(color: item.done ? AppColors.slate500 : AppColors.slate900),
-                        ),
-                        if (!item.done) Text(item.id.hint, style: RfqText.small),
-                      ],
-                    ),
-                  ),
-                  if (!item.done)
-                    TextButton(
-                      key: ValueKey('check-add-${item.id.name}'),
-                      onPressed: () => onAdd(item.id.label),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(44, 32),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      child: Text('Add', style: RfqText.link),
-                    ),
-                ],
-              ),
+    final errors = detailProblems(details, today: today);
+    final start = detailDate(details.start);
+    Widget text(DetailId id, String label, String hint, {int minLines = 1, TextInputType? keyboard}) => RfqField(
+      fieldKey: ValueKey('detail-${id.name}'),
+      label: label,
+      value: details[id],
+      hint: hint,
+      minLines: minLines,
+      maxLines: minLines > 1 ? 5 : 1,
+      maxLength: detailMax[id],
+      showCounter: false,
+      keyboardType: keyboard ?? (minLines > 1 ? TextInputType.multiline : null),
+      error: errors[id],
+      onChanged: (v) => onChanged(details.withValue(id, v)),
+    );
+
+    return Column(
+      key: const ValueKey('requirement-details'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: Text('Key Requirement Details', style: RfqText.bodyStrong)),
+            const SizedBox(width: 8),
+            Text(
+              '${details.answered} of ${DetailId.values.length} answered',
+              key: const ValueKey('details-count'),
+              style: RfqText.small,
             ),
-        ],
-      ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'Answering these now avoids follow-up questions. Fill in what you know; each answer is added to your '
+          'requirement.',
+          style: RfqText.formHelp,
+        ),
+        const SizedBox(height: 12),
+        text(DetailId.scope, 'Scope of Work', 'e.g. Daily cleaning of offices, washrooms and pantry', minLines: 2),
+        const SizedBox(height: 14),
+        text(DetailId.size, 'Area / Quantity', 'e.g. 45,000 sq ft, 12 guards'),
+        const SizedBox(height: 14),
+        PickerField(
+          key: const ValueKey('detail-frequency'),
+          label: 'Service Frequency',
+          value: details.frequency.isEmpty ? null : (frequencyLabels[details.frequency] ?? details.frequency),
+          hint: 'Not Decided',
+          error: errors[DetailId.frequency],
+          onTap: () => _pickFrequency(context),
+        ),
+        const SizedBox(height: 14),
+        DateField(
+          key: const ValueKey('detail-start'),
+          label: 'Expected Start Date',
+          value: start,
+          onTap: () => _pickStart(context),
+          onClear: () => onChanged(details.withValue(DetailId.start, '')),
+          error: errors[DetailId.start],
+        ),
+        const SizedBox(height: 10),
+        text(DetailId.hours, 'Operating Hours', 'e.g. 7 am – 7 pm, Mon–Sat'),
+        const SizedBox(height: 14),
+        text(DetailId.sites, 'Number of Locations', 'e.g. 2', keyboard: TextInputType.number),
+        const SizedBox(height: 14),
+        const Divider(height: 1, thickness: 1, color: AppColors.slate100),
+      ],
     );
   }
 }
@@ -1199,8 +1231,10 @@ class ProblemsCard extends StatelessWidget {
     'contactPhone': 'Mobile Number',
     'facilityType': 'Facility / Property Type',
     'locations': 'Service Location(s)',
+    'email': 'Business Email',
     'category': 'Service Category',
-    'text': 'What You Need',
+    'details': 'Key Requirement Details',
+    'text': 'Detailed Requirement Description',
     'budget': 'Budget',
     'items': 'Line Items',
     'attachments': 'Attachments',

@@ -475,7 +475,8 @@ void main() {
         expect(page.applicants.single.id, applications[adminJob]);
         expect(page.applicants.single.stage, 'APPLIED');
         expect(page.applicants.single.viewedAt, isNull);
-        expect(page.stageCounts['APPLIED'], 1);
+        // The list stopped sending counts on 1 Nov 2026: the summary has them (P04).
+        expect((await ca.pipelineSummary(adminJob)).stageCounts['APPLIED'], 1);
 
         // Opening the application is the team's receipt; the answers, rounds and trail come with it.
         final id = applications[adminJob]!;

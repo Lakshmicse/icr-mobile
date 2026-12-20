@@ -82,10 +82,10 @@ void main() {
       expect(d.headline, 'Lead Operations Manager at TechCorp');
       expect(d.location, member['city']);
       expect(d.location, 'Bengaluru, Karnataka');
-      final follow = member['follow'] as Map;
-      expect(d.connections, (follow['followers'] as int) + (follow['following'] as int));
-      expect(d.connections, greaterThan(100), reason: 'every other account follows him');
-      expect(d.locationLine, 'Bengaluru, Karnataka · ${d.connectionsLabel}');
+      // The connections are My Network's count, which the menu takes from the session's controller (NETWORK.md D16):
+      // the menu's own reads leave them out.
+      expect(d.connections, isNull);
+      expect(d.locationLine, 'Bengaluru, Karnataka');
 
       // The two counts: recruiters who opened the profile, and how often his discussions were opened.
       // The API's count, not the home seed's 42: another seed's sweep can take a viewer away.

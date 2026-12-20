@@ -29,6 +29,7 @@ import 'package:icr_mobile/features/rfq/rfq_links.dart' show PickedRfqFile;
 import 'package:icr_mobile/features/rfq/rfq_models.dart';
 import 'package:icr_mobile/features/rfq/rfq_rules.dart';
 import 'package:icr_mobile/features/rfq/supplier_controllers.dart';
+import 'package:icr_mobile/features/work_email/api_work_email_repository.dart';
 
 import 'live.dart';
 import 'role_company_support.dart';
@@ -800,7 +801,11 @@ void main() {
       final repo = ApiMarketplaceRepository(api: api);
       final supplier = await repo.supplier('design-mkt-v-sandbox');
       expect(await repo.hasPhone(), isTrue);
-      final controller = QuoteController(repository: repo, supplier: supplier);
+      final controller = QuoteController(
+        repository: repo,
+        supplier: supplier,
+        workEmail: ApiWorkEmailRepository(api: api),
+      );
       addTearDown(controller.dispose);
       await controller.load();
       expect(controller.needsPhone, isFalse);
@@ -821,7 +826,12 @@ void main() {
       final own = (await ApiRfqRepository(api: api).access()).vendorId!;
       final supplier = await repo.supplier(own);
       expect(supplier.name, companyName);
-      final controller = QuoteController(repository: repo, supplier: supplier);
+      // Who to call is filled in from the account, so the request reaches the API.
+      final controller = QuoteController(
+        repository: repo,
+        supplier: supplier,
+        workEmail: ApiWorkEmailRepository(api: api),
+      );
       addTearDown(controller.dispose);
       await controller.load();
       expect(await controller.submit(), isFalse);
@@ -850,9 +860,26 @@ void main() {
             ),
           ),
         );
-        final controller = QuoteController(repository: repo, supplier: supplier);
+        // The card asks a contact number of everyone, his account's (none) filled in.
+        final card = QuoteController(
+          repository: repo,
+          supplier: supplier,
+          workEmail: ApiWorkEmailRepository(api: api),
+        );
+        addTearDown(card.dispose);
+        await card.load();
+        expect(await card.submit(), isFalse);
+        expect(card.contactPhoneProblem, 'Enter a contact number.');
+        // The product form asks his own mobile, which the API saves to his profile.
+        final controller = QuoteController(
+          repository: repo,
+          supplier: supplier,
+          workEmail: ApiWorkEmailRepository(api: api),
+          itemShape: true,
+        );
         addTearDown(controller.dispose);
         await controller.load();
+        controller.title.text = 'Role test: a quote with the phone saved';
         expect(controller.needsPhone, isTrue);
         expect(await controller.submit(), isFalse);
         expect(controller.phoneProblem, startsWith('Add a mobile number'));
@@ -870,27 +897,22 @@ void main() {
       'an office admin, a recruiter and a hiring manager are refused a quote request in a sentence, and keep what they typed',
       () async {
         for (final who in [branchAdmin, recruiter, hiringManager]) {
-          final repo = ApiMarketplaceRepository(api: await liveClient(who));
+          final api = await liveClient(who);
+          final repo = ApiMarketplaceRepository(api: api);
           final supplier = await repo.supplier('design-mkt-v-sandbox');
-          final controller = QuoteController(repository: repo, supplier: supplier);
+          final controller = QuoteController(
+            repository: repo,
+            supplier: supplier,
+            workEmail: ApiWorkEmailRepository(api: api),
+          );
           addTearDown(controller.dispose);
           await controller.load();
+          // The website's card says why in place of the form, and the API is not asked.
+          expect(controller.viewer, QuoteViewer.ineligible, reason: who.label);
           controller.notes.text = 'Role test, expected to be refused.';
-          if (controller.needsPhone) controller.phone.text = '+91 98765 43210';
           expect(await controller.submit(), isFalse, reason: who.label);
           expect(controller.sent, isNull, reason: who.label);
-          expect(controller.error, isNotEmpty, reason: who.label);
-          expect(
-            controller.error,
-            isNot(contains('Insufficient')),
-            reason: '${who.label}: said in words, not the guard\'s',
-          );
-          expect(controller.error, contains("Ask your company's admin"), reason: '${who.label}: and the way on');
-          expect(
-            controller.needsCompany,
-            isFalse,
-            reason: '${who.label} has a company: founding another is not the way',
-          );
+          expect(controller.error, quoteIneligibleNote, reason: who.label);
           expect(controller.notes.text, 'Role test, expected to be refused.');
         }
       },

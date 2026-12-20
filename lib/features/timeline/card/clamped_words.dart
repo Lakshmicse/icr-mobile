@@ -7,8 +7,8 @@ import 'package:flutter/rendering.dart';
 import '../look/li_look.dart';
 import 'post_text.dart';
 
-/// The text styles a block of words is drawn in: LinkedIn's on a card ([LiWordsStyle.card]), white ones over the
-/// photo viewer's dark page.
+/// The text styles a block of words is drawn in: LinkedIn's on a card ([LiWordsStyle.card]) or on a group's card
+/// ([LiWordsStyle.group]), white ones over the photo viewer's dark page.
 class LiWordsStyle {
   const LiWordsStyle({
     required this.plain,
@@ -16,6 +16,7 @@ class LiWordsStyle {
     required this.title,
     required this.link,
     required this.more,
+    this.ellipsis,
   });
 
   /// A card's words (spec §3.3): 14 sp #1A1A1A, bold runs 700, a discussion's title 600, links 700 #0A66C2, and
@@ -28,11 +29,25 @@ class LiWordsStyle {
     more: LiType.bodyMore,
   );
 
+  /// A group card's words (GROUPS.md §2.3.4, LI-OUT §5.3): the same inks on LinkedIn's 18.29 dp pitch, and both "…"
+  /// and "more" #666666 (Home keeps the "…" dark).
+  static final group = LiWordsStyle(
+    plain: LiType.groupBody,
+    bold: LiType.groupBodyBold,
+    title: LiType.groupBodyTitle,
+    link: LiType.groupBodyLink,
+    more: LiType.groupBodyMore,
+    ellipsis: LiType.groupBodyMore,
+  );
+
   final TextStyle plain;
   final TextStyle bold;
   final TextStyle title;
   final TextStyle link;
   final TextStyle more;
+
+  /// The "…" that ends cut words; the words' own ink ([plain]) when none is given.
+  final TextStyle? ellipsis;
 
   TextStyle of(PostRun run) => run.link != null
       ? link
@@ -126,7 +141,7 @@ class _ClampedWordsState extends State<ClampedWords> {
   }
 
   List<InlineSpan> get _tail => [
-    TextSpan(text: ClampedWords.ellipsis, style: widget.style.plain),
+    TextSpan(text: ClampedWords.ellipsis, style: widget.style.ellipsis ?? widget.style.plain),
     TextSpan(text: ClampedWords.more, style: widget.style.more),
   ];
 

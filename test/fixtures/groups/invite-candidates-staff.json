@@ -1,0 +1,77 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/invite-candidates?limit=5",
+    "viewer": "superadmin@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:18:09.784Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "design-career-u-aarav",
+        "profileSlug": null,
+        "firstName": "Aarav",
+        "lastName": "Khanna",
+        "avatarUrl": null,
+        "headline": "Facilities Manager",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "design-chu-abhishek",
+        "profileSlug": "abhishek-nair-cdesign",
+        "firstName": "Abhishek",
+        "lastName": "Nair",
+        "avatarUrl": "/uploads/design-chapters-avatar-abhishek.jpg",
+        "headline": "Facilities Lead, GCC at Deloitte",
+        "company": null,
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmuy2vsrr00irmy1kmv9udf9o",
+        "profileSlug": null,
+        "firstName": "Ada",
+        "lastName": "Twocompany",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "Alpha FM 1791375773053",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmv9gdi2q0012mylwhnsmbsjr",
+        "profileSlug": null,
+        "firstName": "Ada",
+        "lastName": "Twocompany",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "Alpha FM 1792063561953",
+        "connected": false,
+        "standing": "NONE"
+      },
+      {
+        "id": "cmvf8cvtx000jmy58gm9ys29q",
+        "profileSlug": "ada-twocompany",
+        "firstName": "Ada",
+        "lastName": "Twocompany",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "Alpha FM 1792412893275",
+        "connected": false,
+        "standing": "NONE"
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 5,
+      "total": 334,
+      "totalPages": 67,
+      "hasNext": true,
+      "hasPrev": false
+    }
+  }
+}

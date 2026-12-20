@@ -170,7 +170,7 @@ void roleBuyerLibrary() {
             'a contact message and lead, put away by staff',
           );
         } finally {
-          await putAwayContact(marker, topic: 'VOLUNTEER');
+          await putAwayContact(marker, topic: 'GET_INVOLVED');
         }
       },
     );

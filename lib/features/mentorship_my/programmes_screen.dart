@@ -507,7 +507,7 @@ class _ProgrammeScreenState extends State<ProgrammeScreen> {
             ],
           ),
         ),
-      const SectionTitle(title: 'Your Place', top: 16),
+      const SectionTitle(title: 'My Place', top: 16),
       ..._place(context, p, mentee, mentor),
       if (sessions.isNotEmpty) ...[
         const SectionTitle(title: 'Sessions in This Programme', top: 16),

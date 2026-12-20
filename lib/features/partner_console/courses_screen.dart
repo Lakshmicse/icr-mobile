@@ -328,7 +328,7 @@ class _CourseRow extends StatelessWidget {
     final c = course;
     final next = c.nextBatchStart(now);
     final facts = [
-      c.deliveryMode ?? '—',
+      c.deliveryMode == null ? '—' : deliveryModeLabel(c.deliveryMode!),
       c.durationLabel ?? '—',
       next == null ? 'Not scheduled' : 'Next batch ${batchDayLabel(next)}',
       plural(c.batches.length, 'batch', 'batches'),

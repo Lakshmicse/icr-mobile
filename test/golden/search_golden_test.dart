@@ -55,11 +55,7 @@ void main() {
         theme: buildAppTheme(),
         home: RepaintBoundary(
           key: key,
-          child: SearchScreen(
-            controller: controller,
-            onOpenHit: (_) async {},
-            onOpenFeature: (_) async {},
-          ),
+          child: SearchScreen(controller: controller, onOpenHit: (_) async {}, onOpenFeature: (_) async {}),
         ),
       ),
     );
@@ -80,22 +76,30 @@ void main() {
       hit(SearchKind.job, 'j2', 'Senior Facilities Manager for STP Plant', 'JLL · Mumbai', verified: true),
       hit(SearchKind.job, 'j3', 'Head of Workplace Experience', 'Infosys · Pune'),
     ], more: true),
+    // A mentor carries no tick (listed on submit, no ICR review: MENTORING_SIDES.md §5.3).
     _Fixed(SearchKind.mentor, [
-      hit(SearchKind.mentor, 'm1', 'Rajesh Sharma', 'VP Facility Ops at Infosys', verified: true),
-      hit(SearchKind.mentor, 'm2', 'Lisa Cheng', 'Director of Sustainability at Google', verified: true),
+      hit(SearchKind.mentor, 'm1', 'Rajesh Sharma', 'VP Facility Ops at Infosys'),
+      hit(SearchKind.mentor, 'm2', 'Lisa Cheng', 'Director of Sustainability at Google'),
     ]),
     _Fixed(SearchKind.event, [
       hit(SearchKind.event, 'e1', 'Mentoring circle: moving into FM leadership', 'Roundtable · Nov 14 · Bengaluru'),
     ]),
     _Fixed(SearchKind.discussion, [
-      hit(SearchKind.discussion, 'd1', 'How do you pick a mentor when changing careers?', 'Elena Rostova · 52 comments'),
+      hit(
+        SearchKind.discussion,
+        'd1',
+        'How do you pick a mentor when changing careers?',
+        'Elena Rostova · 52 comments',
+      ),
     ]),
   ];
 
   GlobalSearchController make({List<String> recents = const []}) => GlobalSearchController(
     sources: sources,
     availableFeatures: {
-      'jobs', 'learning', 'mentorship', 'marketplace', 'find_mentors', 'become_mentor', 'my_mentoring', 'mock',
+      // What the catalogue offers a member who mentors nobody (`featureOfferedTo`): My Mentoring Sessions, not My
+      // Mentor Engagements or the Mentor Dashboard.
+      'jobs', 'learning', 'mentorship', 'marketplace', 'find_mentors', 'become_mentor', 'mentoring_sessions', 'mock',
       'events', 'plans', 'programmes', 'group_sessions',
     },
     recents: RecentSearches(MemoryRecentStore(recents)),

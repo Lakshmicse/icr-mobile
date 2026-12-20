@@ -1,0 +1,17 @@
+{
+  "_request": {
+    "method": "POST",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/leave",
+    "viewer": "branchadmin@icr.test",
+    "status": 409,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §6.4, §10.1"
+  },
+  "body": {
+    "code": "GROUP.LAST_OWNER",
+    "statusCode": 409,
+    "message": "This group would be left with no owner. Make another member an owner first, or delete the group.",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/leave",
+    "timestamp": "2026-12-03T06:00:00.000Z"
+  }
+}

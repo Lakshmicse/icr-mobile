@@ -52,8 +52,10 @@ void main() {
     return controller;
   }
 
-  testWidgets('mentor profile, Overview (demo content) at 390 × 2272', (tester) async {
-    tester.view.physicalSize = const Size(780, 4544);
+  // The two page frames are the demo page's whole height (11 Dec 2026, measured by scrolling to the end): the title
+  // bar and the pinned bar (134 dp) plus the list, Similar Mentors and the report link at its foot included.
+  testWidgets('mentor profile, Overview (demo content) at 390 × 2641.5', (tester) async {
+    tester.view.physicalSize = const Size(780, 5283);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
 
@@ -73,8 +75,8 @@ void main() {
     await expectLater(find.byType(MentorProfileScreen), matchesGoldenFile('goldens/mentor_profile_overview.png'));
   });
 
-  testWidgets('mentor profile, Offerings (demo content) at 390 × 1595', (tester) async {
-    tester.view.physicalSize = const Size(780, 3190);
+  testWidgets('mentor profile, Offerings (demo content) at 390 × 1728', (tester) async {
+    tester.view.physicalSize = const Size(780, 3456);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
 
@@ -108,13 +110,10 @@ void main() {
           backgroundColor: Colors.black,
           body: DetailSheetFrame(
             topInset: 0,
+            // As the sheet opens: with its own messenger, so a refusal is drawn on it.
+            ownMessages: true,
             body: OfferingSheetBody(offering: offering),
-            bottomBar: OfferingSheetBar(
-              offering: offering,
-              plan: DemoMentorProfileRepository.proTier,
-              onPlans: () {},
-              onPrimary: () {},
-            ),
+            bottomBar: OfferingSheetBar(offering: offering, onPrimary: () {}),
           ),
         ),
       ),

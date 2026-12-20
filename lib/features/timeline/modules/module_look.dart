@@ -359,24 +359,28 @@ class ModuleRow extends StatelessWidget {
 /// arrow at the right), its rows with inset dividers between them, a full-width divider and the 48 dp "Show all"
 /// footer with its arrow. The title row and the footer open the same place ([onShowAll]). [kind] names the keys:
 /// `module:<kind>` on the module, `module-all:<kind>` on the footer.
+///
+/// A module with nowhere to show all ([onShowAll] null, "Groups you may like", GROUPS.md decision 58) has neither the
+/// title's arrow nor the footer: its title row is a plain heading and its last row ends it.
 class ModuleCard extends StatelessWidget {
   const ModuleCard({
     super.key,
     required this.kind,
     required this.title,
     required this.rows,
-    required this.onShowAll,
+    this.onShowAll,
     this.showAllLabel = 'Show all',
   });
 
   final String kind;
   final String title;
   final List<Widget> rows;
-  final VoidCallback onShowAll;
+  final VoidCallback? onShowAll;
   final String showAllLabel;
 
   @override
   Widget build(BuildContext context) {
+    final showAll = onShowAll;
     // A Material, not a ColoredBox: the rows' ink would be painted under an opaque box.
     return Material(
       key: ValueKey('module:$kind'),
@@ -384,10 +388,12 @@ class ModuleCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _TitleRow(title: title, onTap: onShowAll),
+          _TitleRow(title: title, onTap: showAll),
           for (final (i, row) in rows.indexed) ...[if (i > 0) const ModuleDivider(), row],
-          const ModuleDivider(inset: false),
-          _Footer(key: ValueKey('module-all:$kind'), label: showAllLabel, onTap: onShowAll),
+          if (showAll != null) ...[
+            const ModuleDivider(inset: false),
+            _Footer(key: ValueKey('module-all:$kind'), label: showAllLabel, onTap: showAll),
+          ],
         ],
       ),
     );
@@ -398,13 +404,16 @@ class _TitleRow extends StatelessWidget {
   const _TitleRow({required this.title, required this.onTap});
 
   final String title;
-  final VoidCallback onTap;
+
+  /// Where the title row leads (with LinkedIn's arrow at its end); null for a plain heading.
+  final VoidCallback? onTap;
 
   /// The 16 dp arrow is centred on the title's 16.4 dp line.
   static const _arrowTop = LiLook.moduleTitleTop + (16.41 - LiLook.footerArrow) / 2;
 
   @override
   Widget build(BuildContext context) {
+    final arrow = onTap != null;
     return Semantics(
       header: true,
       child: InkWell(
@@ -415,15 +424,16 @@ class _TitleRow extends StatelessWidget {
             children: [
               PositionedDirectional(
                 start: ModuleLook.titleLeft,
-                end: ModuleLook.titleArrowRight + LiLook.footerArrow + LiLook.side,
+                end: arrow ? ModuleLook.titleArrowRight + LiLook.footerArrow + LiLook.side : ModuleLook.titleArrowRight,
                 top: LiLook.moduleTitleTop,
                 child: Text(title, style: LiType.moduleTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
-              const PositionedDirectional(
-                end: ModuleLook.titleArrowRight,
-                top: _arrowTop,
-                child: LiIcon(LiGlyph.arrowRight, size: LiLook.footerArrow, color: LiLook.text),
-              ),
+              if (arrow)
+                const PositionedDirectional(
+                  end: ModuleLook.titleArrowRight,
+                  top: _arrowTop,
+                  child: LiIcon(LiGlyph.arrowRight, size: LiLook.footerArrow, color: LiLook.text),
+                ),
             ],
           ),
         ),

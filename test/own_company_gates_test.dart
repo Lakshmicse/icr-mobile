@@ -296,7 +296,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('quote-own-listing')), findsOneWidget);
       expect(find.text(ownListingNote), findsOneWidget);
-      expect(find.text('Submit Quote Request'), findsNothing);
+      expect(find.byKey(const ValueKey('quote-send')), findsNothing);
     });
 
     test('the quote controller knows the listing is the member\'s own', () async {

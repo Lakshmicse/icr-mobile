@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
+import 'course_categories.dart';
 import 'partner_console_models.dart';
 
 /// The partner institute's Learning console: what the website's Courses, Batches and Enrolments pages read and
@@ -54,8 +55,10 @@ abstract class PartnerConsoleRepository {
   /// `PATCH /learning/admin/enrollments/:id { status }`.
   Future<ConsoleEnrolment> setEnrolmentStatus(String id, String status);
 
-  /// `GET /categories/tree?kind=SERVICE&depth=2` — where a course may be filed.
-  Future<List<CourseCategory>> categories();
+  /// `GET /masters` → `courseCategories` — the subjects a course may be filed under, Master Data's live list in
+  /// its order. Never fails and never empty: the seeded twenty (`CourseCategoryOptions.standIn`, not [live]) stand
+  /// in when the API sends none or cannot be read, as the website's `useCourseCategoryOptions` does.
+  Future<CourseCategoryOptions> categories();
 
   /// `POST /uploads?purpose=learning` — a cover image or a brochure, stored publicly; returns the file's URL.
   Future<String> upload(UploadFile file);
@@ -182,13 +185,19 @@ class ApiPartnerConsoleRepository implements PartnerConsoleRepository {
   );
 
   @override
-  Future<List<CourseCategory>> categories() => _call((dio) async {
-    final res = await dio.get<dynamic>('/categories/tree', queryParameters: {'kind': 'SERVICE', 'depth': 2});
-    return [
-      for (final r in _rows(res.data))
-        if (r['active'] != false && r['key'] != null) CourseCategory.fromJson(r),
-    ];
-  });
+  Future<CourseCategoryOptions> categories() async {
+    try {
+      final res = await api.dio.get<dynamic>('/masters');
+      final rows = [
+        for (final r in _rows(_map(res.data)['courseCategories']))
+          if (r['active'] != false && r['key'] is String && (r['key'] as String).isNotEmpty) CourseCategory.fromJson(r),
+      ];
+      return rows.isEmpty ? CourseCategoryOptions.standIn : CourseCategoryOptions(rows, live: true);
+    } catch (_) {
+      // An older API, the network, or a server error: the form must never be left without a list.
+      return CourseCategoryOptions.standIn;
+    }
+  }
 
   @override
   Future<String> upload(UploadFile file) => _call((dio) async {
@@ -347,12 +356,14 @@ class DemoPartnerConsoleRepository implements PartnerConsoleRepository {
         durationLabel: '8 weeks · 48 hours',
         cpdCredits: 12,
         category: 'FACILITY_MANAGEMENT',
-        subcategory: 'HOUSEKEEPING',
         learningOutcomes: const [
           'Apply FM best practices across operations and maintenance',
           'Read a maintenance contract and know what it promises',
         ],
         audience: const ['Facility managers moving into a strategic role', 'Property executives new to FM'],
+        prerequisites: const ['Two years in facilities, or an equivalent role'],
+        instructor: 'Meera Iyer',
+        certificateEnabled: true,
         batches: [
           for (final b in seeded)
             if (b.courseId == 'course-1') b,
@@ -366,6 +377,8 @@ class DemoPartnerConsoleRepository implements PartnerConsoleRepository {
         providerId: 'inst-1',
         summary: 'A week of evenings on measuring and cutting a building’s energy use.',
         access: 'FREE',
+        // An old service-taxonomy key, from before course categories were a Master Data list: the sheet shows
+        // Category unset until the course is re-filed.
         category: 'SUSTAINABILITY',
         batches: [
           for (final b in seeded)
@@ -432,23 +445,6 @@ class DemoPartnerConsoleRepository implements PartnerConsoleRepository {
     ),
   ];
 
-  static List<CourseCategory> sampleCategories() => const [
-    CourseCategory(
-      key: 'FACILITY_MANAGEMENT',
-      name: 'Facility Management',
-      children: [
-        CourseCategory(key: 'HOUSEKEEPING', name: 'Housekeeping'),
-        CourseCategory(key: 'MEP_MAINTENANCE', name: 'MEP Maintenance'),
-      ],
-    ),
-    CourseCategory(
-      key: 'SUSTAINABILITY',
-      name: 'Sustainability',
-      children: [CourseCategory(key: 'ENERGY_MANAGEMENT', name: 'Energy Management')],
-    ),
-    CourseCategory(key: 'CORPORATE_REAL_ESTATE', name: 'Corporate Real Estate'),
-  ];
-
   Future<void> _wait() async {
     if (delay > Duration.zero) await Future<void>.delayed(delay);
   }
@@ -487,9 +483,13 @@ class DemoPartnerConsoleRepository implements PartnerConsoleRepository {
     imageUrl: c.imageUrl,
     brochureUrl: c.brochureUrl,
     category: c.category,
-    subcategory: c.subcategory,
     learningOutcomes: c.learningOutcomes,
     audience: c.audience,
+    prerequisites: c.prerequisites,
+    instructor: c.instructor,
+    certificateEnabled: c.certificateEnabled,
+    certificateTitle: c.certificateTitle,
+    delivery: c.delivery,
     reviewNote: c.reviewNote,
     batches: [
       for (final b in batchRows)
@@ -510,21 +510,35 @@ class DemoPartnerConsoleRepository implements PartnerConsoleRepository {
       summary: body.containsKey('summary') ? '${body['summary']}' : base?.summary,
       description: body.containsKey('description') ? '${body['description']}' : base?.description,
       access: '${body['access'] ?? base?.access ?? 'FREE'}',
-      deliveryMode: base?.deliveryMode,
+      deliveryMode: body.containsKey('deliveryMode') ? _str(body['deliveryMode']) : base?.deliveryMode,
       durationLabel: base?.durationLabel,
       cpdCredits: base?.cpdCredits ?? 0,
       imageUrl: body.containsKey('imageUrl') ? body['imageUrl'] as String? : base?.imageUrl,
       brochureUrl: body.containsKey('brochureUrl') ? body['brochureUrl'] as String? : base?.brochureUrl,
       category: body.containsKey('category') ? body['category'] as String? : base?.category,
-      subcategory: body.containsKey('subcategory') ? body['subcategory'] as String? : base?.subcategory,
       learningOutcomes: body['learningOutcomes'] is List
           ? [for (final s in body['learningOutcomes'] as List) '$s']
           : base?.learningOutcomes ?? const [],
       audience: body['audience'] is List
           ? [for (final s in body['audience'] as List) '$s']
           : base?.audience ?? const [],
+      prerequisites: body['prerequisites'] is List
+          ? [for (final s in body['prerequisites'] as List) '$s']
+          : base?.prerequisites ?? const [],
+      instructor: body.containsKey('instructor') ? _str(body['instructor']) : base?.instructor,
+      certificateEnabled: body.containsKey('certificateEnabled')
+          ? body['certificateEnabled'] == true
+          : base?.certificateEnabled ?? false,
+      certificateTitle: body.containsKey('certificateTitle') ? _str(body['certificateTitle']) : base?.certificateTitle,
+      delivery: '${body['delivery'] ?? base?.delivery ?? 'COHORT'}',
       reviewNote: base?.reviewNote,
     );
+  }
+
+  /// A stored text as the model reads it: trimmed, and null when blank.
+  static String? _str(Object? v) {
+    final s = v == null ? '' : '$v'.trim();
+    return s.isEmpty ? null : s;
   }
 
   static String _codeFor(String title) {
@@ -751,9 +765,10 @@ class DemoPartnerConsoleRepository implements PartnerConsoleRepository {
   }
 
   @override
-  Future<List<CourseCategory>> categories() async {
+  Future<CourseCategoryOptions> categories() async {
     await _wait();
-    return sampleCategories();
+    // An API that answered with the twenty it was seeded with.
+    return const CourseCategoryOptions(courseCategorySeed, live: true);
   }
 
   @override

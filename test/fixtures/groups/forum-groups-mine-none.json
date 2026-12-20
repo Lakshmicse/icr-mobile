@@ -1,0 +1,84 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/forum/groups/mine",
+    "viewer": "companyadmin@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:18:31.509Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": [
+    {
+      "kind": "CHAPTER",
+      "id": "cmvkdmj8w0000myzogkyc0dw6",
+      "name": "ICR Bengaluru Chapter",
+      "slug": "bengaluru"
+    },
+    {
+      "kind": "CHAPTER",
+      "id": "cmvkdmj9o0005myzoiegu643t",
+      "name": "ICR Delhi NCR Chapter",
+      "slug": "delhi-ncr"
+    },
+    {
+      "kind": "CHAPTER",
+      "id": "cmvkdmja40009myzobotpju18",
+      "name": "ICR New Jersey Chapter",
+      "slug": "new-jersey"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "cmvkdmjau000hmyzofuxoo2tn",
+      "name": "Logistics, Warehousing & Supply Chain Council",
+      "slug": "logistics-warehousing-supply-chain"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "cmvkdmjba000omyzoxeeyl25q",
+      "name": "Transport, Mobility & Fleet Council",
+      "slug": "transport-mobility-fleet"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "cmvkdmjbt000xmyzoa4nqcaua",
+      "name": "Security, Risk & Business Continuity Council",
+      "slug": "security-risk-business-continuity"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "cmvkdmjcd0016myzotr9ffafk",
+      "name": "Co-working & Flexible Workspace Council",
+      "slug": "coworking-flexible-workspace"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "design-council-sust",
+      "name": "Sustainability, ESG & Net-Zero Council",
+      "slug": "sustainability-esg-net-zero-design"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "design-council-cxo",
+      "name": "CXO Workplace Strategy & FM Leadership",
+      "slug": "cxo-workplace-strategy-design"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "design-council-smart",
+      "name": "Smart Buildings, BMS & PropTech Council",
+      "slug": "smart-buildings-bms-proptech-design"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "design-council-construction",
+      "name": "Construction, Projects & MEP Council",
+      "slug": "construction-projects-mep-design"
+    },
+    {
+      "kind": "COUNCIL",
+      "id": "cmvkdmja7000amyzo0l1v5o5s",
+      "name": "Corporate & Commercial Real Estate Council",
+      "slug": "corporate-commercial-real-estate"
+    }
+  ]
+}

@@ -121,6 +121,29 @@ abstract final class ComposerWords {
   static const followersHint = 'Only the members who follow you';
   static const done = 'Done';
 
+  // A place to post to (GROUPS.md §2.21): a group's own box, and "Post to … Group" in Home's (the website's
+  // `forum.PostComposer.placeholder`, `forum.PostSettingsPills` and `groups.GroupPage.posted`).
+  /// The placeholder of a box fixed to a place: the website's group box (ICR has no per-group prompt, LI-MEM §9.2).
+  static const groupPlaceholder = 'What do you want to talk about?';
+
+  /// The line after posting to one of the reader's member groups from Home's box.
+  static const postedToGroup = 'Posted to the group.';
+
+  /// The row under "Who can see your post?" that leads to the reader's places.
+  static const group = 'Group';
+
+  /// The places panel's title, and its back arrow.
+  static const postToGroup = 'Post to a group';
+  static const back = 'Back';
+
+  /// The places panel's sub-headings.
+  static const myGroups = 'My groups';
+  static const myChapters = 'My chapters';
+  static const myCouncils = 'My councils';
+
+  /// Under a private member group's name in the places panel.
+  static const privateGroupHint = 'Private group: only its members will see it';
+
   // Mentions (the app's own "@" picker words, `mention_widgets.dart`).
   static const searchingPeople = 'Searching people…';
   static const searchFailed = 'Unable to search people. Try again.';

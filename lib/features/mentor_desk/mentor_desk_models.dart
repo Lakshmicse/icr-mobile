@@ -8,10 +8,10 @@ import '../mentorship_my/mentoring_models.dart';
 /// `MentorProfileStatus`.
 enum DeskStatus {
   draft('DRAFT', 'Draft'),
-  pending('PENDING', 'In Review'),
-  approved('APPROVED', 'Approved'),
+  pending('PENDING', 'Being Checked'),
+  approved('APPROVED', 'Listed'),
   paused('PAUSED', 'Paused'),
-  rejected('REJECTED', 'Not Approved');
+  rejected('REJECTED', 'Turned Down');
 
   const DeskStatus(this.api, this.label);
   final String api;

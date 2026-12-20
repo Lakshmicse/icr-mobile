@@ -1,0 +1,11 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/invitations",
+    "viewer": "recruiter@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:17:01.526Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": []
+}

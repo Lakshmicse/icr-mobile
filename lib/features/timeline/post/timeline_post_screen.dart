@@ -8,7 +8,10 @@ import '../../feed/feed_models.dart';
 import '../../feed/session_viewer.dart' show viewerOf;
 import '../../forum/forum_callbacks.dart';
 import '../../forum/thread_screen.dart' show openThreadPage;
+import '../card/card_look.dart';
+import '../card/group_bits.dart' show GroupCardLook;
 import '../card/li_post_card.dart';
+import '../look/li_group_kit.dart' show LiDivider;
 import '../look/li_icons.dart';
 import '../look/li_look.dart';
 import '../sheets/comments/comment_bar.dart';
@@ -120,6 +123,10 @@ class _TimelinePostScreenState extends State<TimelinePostScreen> {
   Widget build(BuildContext context) {
     // The card follows the feed's latest copy itself; it is handed the copy whose words are whole when there is one.
     final post = _whole ?? widget.post;
+    // A post written to a member group gets LinkedIn's group row above the card, and the card then leaves out its
+    // " • in <group>" (GROUPS.md §2.5, decision 34). Chapters and councils keep the card's place line.
+    final group = post.actionTarget.group;
+    final groupRow = group != null && group.kind == FeedGroupKind.group ? group : null;
     return Scaffold(
       key: const ValueKey('timeline-post-page'),
       backgroundColor: LiLook.white,
@@ -138,6 +145,10 @@ class _TimelinePostScreenState extends State<TimelinePostScreen> {
                   key: const ValueKey('post-page-scroll'),
                   controller: _scroll,
                   slivers: [
+                    if (groupRow != null)
+                      SliverToBoxAdapter(
+                        child: PostPageGroupRow(group: groupRow, postId: post.actionTarget.id),
+                      ),
                     SliverToBoxAdapter(
                       child: LiPostCard(post: post, inPostPage: true, onComment: _session.focus.requestFocus),
                     ),
@@ -154,6 +165,65 @@ class _TimelinePostScreenState extends State<TimelinePostScreen> {
               CommentBar(session: _session, autofocus: widget.focusBox),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// LinkedIn's group row over a group post on its own page (GROUPS.md §2.5; LI-OUT §9.2): 40 dp, the three-people
+/// glyph in #666666 in a 24 dp box at x 12.2, centred; the group's name in 14 sp 400 #1A1A1A at x 45.3 with its
+/// baseline 25.5 dp down, on one line; a 1 dp #E8E8E8 line 12.2 dp in from each side under it. The row opens the
+/// group's page in the app (`/groups/<slug>`, through the site router).
+class PostPageGroupRow extends StatelessWidget {
+  const PostPageGroupRow({super.key, required this.group, required this.postId});
+
+  final FeedGroupRef group;
+
+  /// The post the page shows (the row's key, `li-group-row:<id>`).
+  final String postId;
+
+  @override
+  Widget build(BuildContext context) {
+    final grow = CardLook.textGrowth(context);
+    return Semantics(
+      container: true,
+      button: true,
+      label: group.name,
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: ValueKey('li-group-row:$postId'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => context.read<TimelineNav>().openPath(context, group.sitePath),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: GroupCardLook.groupRow * grow,
+              child: Stack(
+                children: [
+                  const Positioned(
+                    left: LiLook.groupSide,
+                    top: 0,
+                    bottom: 0,
+                    child: Center(child: LiIcon(LiGlyph.groupPeople, color: LiLook.secondary)),
+                  ),
+                  Positioned(
+                    left: GroupCardLook.groupRowTextLeft,
+                    right: LiLook.groupSide,
+                    top: 0,
+                    child: Baseline(
+                      baseline: GroupCardLook.groupRowBaseline * grow,
+                      baselineType: TextBaseline.alphabetic,
+                      child: Text(group.name, style: LiType.pinnedText, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const LiDivider(left: LiLook.groupSide, right: LiLook.groupSide),
+          ],
         ),
       ),
     );

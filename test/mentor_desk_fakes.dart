@@ -5,9 +5,11 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icr_mobile/features/mentor_desk/desk_setup_tabs.dart' show DeskHoursTab, DeskSettingsTab;
 import 'package:icr_mobile/features/mentor_desk/mentor_desk_repository.dart';
-import 'package:icr_mobile/features/mentor_desk/mentor_desk_screen.dart';
 import 'package:icr_mobile/features/mentor_desk/mentor_desk_controller.dart';
+import 'package:icr_mobile/features/mentorship_my/hub/hub_model.dart';
+import 'package:icr_mobile/features/mentorship_my/hub/my_mentoring_page.dart';
 
 import 'mentoring_fakes.dart';
 
@@ -395,6 +397,9 @@ class DeskWorld {
   int answeredThisMonth = 2;
   bool offline = false;
 
+  /// Until when the listing runs (`GET /mentorship/mentors/me/readiness`, `approvalExpiresAt`); null: no end kept.
+  DateTime? listedUntil = DateTime(2028, 3, 12, 10);
+
   Map<String, Object?> _row(String id) => sold.firstWhere((p) => p['id'] == id);
   Map<String, Object?> _term(String id) => terms.firstWhere((p) => p['id'] == id);
 
@@ -452,6 +457,15 @@ class DeskWorld {
   Map<String, Reply> routes() {
     final r = <String, Reply>{
       'GET /mentorship/mentors/me/dashboard': (_) => offline ? refuse('The desk is down.', status: 500) : dashboard,
+      'GET /mentorship/mentors/me/readiness': (_) => {
+        'profileComplete': true,
+        'conductAccepted': true,
+        'trainingComplete': true,
+        'canSubmit': true,
+        'blockers': <String>[],
+        'approvalExpiresAt': listedUntil == null ? null : iso(listedUntil!),
+        'renewalDue': false,
+      },
       'GET /mentorship/mentors/me/roster': (_) => roster,
       'GET /mentorship/mentors/me': (_) => {
         'id': 'mp-anand',
@@ -510,6 +524,8 @@ class DeskWorld {
         'canRequest': true,
       },
       'GET /mentor-services/purchases/mine': (o) {
+        // The mentor bought nothing as a mentee.
+        if (o.queryParameters['side'] == 'BUYER') return page([]);
         final open = o.queryParameters['scope'] == 'open';
         final rows = open
             ? sold.where(
@@ -531,6 +547,12 @@ class DeskWorld {
       'GET /mentorship/sessions': (_) => [],
       'GET /mentor-services/bookings/range': (_) => [],
       'GET /mentorship/group-sessions/mine/upcoming': (_) => [],
+      // What My Mentoring reads beside the dashboard: no plan, cohort place, cohort run, certificate or concern.
+      'GET /mentor-plans/subscriptions/mine': (_) => [],
+      'GET /mentorship/programmes/mine': (_) => [],
+      'GET /mentorship/programmes/organising': (_) => [],
+      'GET /mentorship/mine/certificates': (_) => [],
+      'GET /mentorship/concerns/mine': (_) => [],
     };
     for (final id in ['r-isha', 'r-vikram']) {
       r['POST /mentorship/requests/$id/accept'] = (_) {
@@ -658,14 +680,27 @@ class DeskWorld {
   FakeApi api({Map<String, Reply> extra = const {}}) => FakeApi({...routes(), ...extra});
 }
 
-/// Pumps the desk over [world] (the pinned clock is the caller's to set), and returns the api and what the links did.
+/// Where each of the retired Mentor Dashboard's tabs is on My Mentoring (owner, 10 Dec 2026). Its Reviews are a page
+/// of their own, opened from Overview's See My Reviews ([pumpDesk] presses it).
+HubPlace hubPlaceOfDesk(DeskTab tab) => switch (tab) {
+  DeskTab.overview || DeskTab.reviews => const HubPlace(),
+  DeskTab.offerings => const HubPlace(tab: HubTab.services),
+  DeskTab.availability => const HubPlace(tab: HubTab.settings, section: 'availability'),
+  DeskTab.earnings => const HubPlace(tab: HubTab.sales),
+  DeskTab.settings => const HubPlace(tab: HubTab.settings),
+};
+
+/// Pumps My Mentoring on the place of the Mentor Dashboard's [tab] (the dashboard was retired into the page, 10 Dec
+/// 2026) over [world] (the pinned clock is the caller's to set), and returns the api and what the links did. Each pump
+/// is a new screen (its own key), so a test that pumps a second world reads that world, not the first one's state kept
+/// by the framework.
 Future<(FakeApi, LinkRecorder)> pumpDesk(
   WidgetTester tester,
   DeskWorld world, {
   DeskTab tab = DeskTab.overview,
   double height = 6000,
   Map<String, Reply> extra = const {},
-  void Function(BuildContext context)? onBecomeMentor,
+  Future<void> Function(BuildContext context)? onBecomeMentor,
   List<String>? becameMentor,
 }) async {
   phone(tester, height: height);
@@ -673,12 +708,50 @@ Future<(FakeApi, LinkRecorder)> pumpDesk(
   final rec = LinkRecorder();
   await pumpApp(
     tester,
-    MentorDeskScreen(
+    MyMentoringPage(
+      key: UniqueKey(),
+      place: hubPlaceOfDesk(tab),
       repository: MentorDeskRepository(api: api.client()),
-      initialTab: tab,
       links: rec.links,
-      onBecomeMentor: onBecomeMentor ?? (context) => becameMentor?.add('become'),
+      onBecomeMentor: onBecomeMentor ?? (context) async => becameMentor?.add('become'),
     ),
   );
+  if (tab == DeskTab.reviews) {
+    final reviews = find.text('See My Reviews');
+    await tester.ensureVisible(reviews);
+    await tester.pumpAndSettle();
+    await tester.tap(reviews);
+    await settle(tester);
+  }
   return (api, rec);
+}
+
+/// The Mentor Dashboard's own Availability or Settings tab, alone over [world]. My Mentoring's Settings (the website's
+/// MentorSettings, 10 Dec 2026) took their place and nothing in the app opens them any more; their rules and pieces
+/// are the new tab's, so they are still read here.
+Future<(FakeApi, LinkRecorder)> pumpDeskTab(
+  WidgetTester tester,
+  DeskWorld world,
+  DeskTab tab, {
+  double height = 6000,
+  Map<String, Reply> extra = const {},
+}) async {
+  phone(tester, height: height);
+  final api = world.api(extra: extra);
+  final desk = MentorDeskController(MentorDeskRepository(api: api.client()));
+  addTearDown(desk.dispose);
+  await pumpApp(
+    tester,
+    Scaffold(
+      key: UniqueKey(),
+      body: ListenableBuilder(
+        listenable: desk,
+        builder: (_, _) =>
+            tab == DeskTab.availability ? DeskHoursTab(controller: desk) : DeskSettingsTab(controller: desk),
+      ),
+    ),
+  );
+  desk.ensureTab(tab);
+  await settle(tester);
+  return (api, LinkRecorder());
 }

@@ -188,17 +188,20 @@ class _LiveShaped extends DemoMentorshipRepository {
         photo: mentorBannerPhoto,
         link: o.banner!.link,
       ),
-      cohort: const MentorCohort(
-        id: 'live-cohort',
-        name: 'FM Leadership & ESG Masterclass',
-        registeredLabel: '32 Registered',
-        avatars: [
-          CohortAvatar(initials: 'RK'),
-          CohortAvatar(initials: '+31'),
-        ],
-        cover: FeedPicture.asset('assets/images/demo/mentorship/profile_offering_cover.jpg'),
-      ),
-      services: o.services,
+      cohorts: const [
+        MentorCohort(
+          id: 'live-cohort',
+          name: 'FM Leadership & ESG Masterclass',
+          registeredLabel: '32 Registered',
+          avatars: [
+            CohortAvatar(initials: 'RK'),
+            CohortAvatar(initials: '+31'),
+          ],
+          cover: FeedPicture.asset('assets/images/demo/mentorship/profile_offering_cover.jpg'),
+        ),
+      ],
+      sessions: o.sessions,
+      numbers: o.numbers,
     );
   }
 }

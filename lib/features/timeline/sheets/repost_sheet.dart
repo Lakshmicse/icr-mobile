@@ -20,7 +20,12 @@ enum _Repost { thoughts, instantly, undo }
 ///   website's menu), which deletes that repost: "Your repost was removed."
 ///
 /// [post] is the item as the feed lists it; the controller acts on the original of a wordless repost.
-Future<void> showRepostSheet(BuildContext context, FeedPost post) async {
+///
+/// Answers true when something changed: "Repost instantly" or "Undo repost" went through, or the post box sent a
+/// repost with thoughts. False when the sheet closed with no choice, the box was left, the API refused (its sentence
+/// is shown), or [context] went away first. A list the controller does not hold (the Forums screens) reads itself
+/// again on true.
+Future<bool> showRepostSheet(BuildContext context, FeedPost post) async {
   final controller = context.read<TimelineController>();
   final messenger = ScaffoldMessenger.maybeOf(context);
   final reposted = (controller.postById(post.actionTarget.id) ?? post.actionTarget).myRepostId != null;
@@ -60,16 +65,18 @@ Future<void> showRepostSheet(BuildContext context, FeedPost post) async {
       ),
     ),
   );
-  if (choice == null || !context.mounted) return;
+  if (choice == null || !context.mounted) return false;
   switch (choice) {
     case _Repost.thoughts:
       // The post box says how its post went (it owns that sentence); nothing more is said here.
-      await openPostComposer(context, repostOf: post);
+      return await openPostComposer(context, repostOf: post) != null;
     case _Repost.instantly:
       final error = await controller.repostInstantly(post);
       liToast(messenger, error ?? 'Reposted. Your followers will see it on their timelines.');
+      return error == null;
     case _Repost.undo:
       final error = await controller.undoRepost(post);
       liToast(messenger, error ?? 'Your repost was removed.');
+      return error == null;
   }
 }

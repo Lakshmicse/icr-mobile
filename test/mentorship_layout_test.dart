@@ -28,17 +28,22 @@ class _WithCount extends DemoMentorshipRepository {
       shelves: o.shelves,
       topics: o.topics,
       banner: o.banner,
-      cohort: MentorCohort(
-        id: c.id,
-        name: c.name,
-        registeredLabel: '32 Registered',
-        avatars: const [
-          CohortAvatar(initials: 'RK'),
-          CohortAvatar(initials: '+31'),
-        ],
-        cover: c.cover,
-      ),
-      services: o.services,
+      cohorts: [
+        MentorCohort(
+          id: c.id,
+          name: c.name,
+          registeredLabel: '32 Registered',
+          avatars: const [
+            CohortAvatar(initials: 'RK'),
+            CohortAvatar(initials: '+31'),
+          ],
+          cover: c.cover,
+          link: c.link,
+        ),
+        ...o.cohorts.skip(1),
+      ],
+      sessions: o.sessions,
+      numbers: o.numbers,
     );
   }
 }
@@ -84,14 +89,16 @@ void main() {
 
     for (final width in [390.0, 360.0]) {
       testWidgets('the landing at ${width.toInt()} dp', (tester) async {
-        sized(tester, width, 4600);
+        // Tall enough for the whole landing, down to the programmes row (two demo programmes, so two kickers).
+        sized(tester, width, 6000);
         await pumpLanding(tester, DemoMentorshipRepository());
-        expect(find.text('UPCOMING COHORT'), findsOneWidget);
+        expect(find.text('UPCOMING COHORT'), findsNWidgets(2));
+        expect(find.text('Featured Sessions'), findsOneWidget);
         expectNothingCut(tester);
       });
 
       testWidgets('the landing with a "+31" cohort count at ${width.toInt()} dp', (tester) async {
-        sized(tester, width, 4600);
+        sized(tester, width, 6000);
         await pumpLanding(tester, _WithCount());
         expect(find.text('+31'), findsOneWidget);
         // The count stays on one line, in a pill at least as wide as its words.
@@ -122,7 +129,69 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Rajesh Sharma'), findsWidgets);
+        // The domain and the years are chips of "Filtered By" under the filter row (design 14).
+        expect(find.text('Filtered By'), findsOneWidget);
+        expect(find.text('Name, company, domain or topic'), findsOneWidget);
         expectNothingCut(tester);
+      });
+
+      testWidgets('Find Mentors with every filter on, the City pill set, at ${width.toInt()} dp', (tester) async {
+        sized(tester, width, 2400);
+        final controller = FindMentorsController(
+          DemoMentorshipRepository(),
+          category: 'Operations & FM',
+          search: 'rajesh',
+          company: 'Infosys',
+          city: 'Pune',
+          minExperience: 10,
+        );
+        // Every kind the Filters sheet sets, so Filtered By wraps as far as it can.
+        await tester.runAsync(() async {
+          await controller.start();
+          await controller.setFilters(
+            controller.filters.copyWith(
+              topOnly: true,
+              audience: 'EARLY_CAREER',
+              maxPlanPaisa: 2500000,
+              certifications: const ['LEED AP'],
+              mode: 'VIDEO',
+              language: 'Hindi',
+            ),
+          );
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: buildAppTheme(),
+            home: FindMentorsScreen(
+              onBack: () {},
+              onOpenMentor: (context, id) {},
+              controller: controller,
+              autoLoad: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('City:'), findsOneWidget);
+        for (final chip in [
+          'rajesh',
+          'Operations & FM',
+          'Pune',
+          'Top Mentors',
+          'Early Career',
+          'Under ₹25,000',
+          'Exp: 10+ Yrs',
+          'Company: Infosys',
+          'LEED AP',
+          'Video Call',
+          'Hindi',
+        ]) {
+          expect(find.text(chip), findsWidgets, reason: chip);
+        }
+        expect(find.text('Clear All'), findsOneWidget);
+        expect(layoutProblems().where((p) => p.startsWith('uneven')), isEmpty);
+        expectNothingCut(tester);
+        controller.dispose();
       });
     }
   });

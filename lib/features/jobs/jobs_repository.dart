@@ -46,9 +46,11 @@ abstract class JobsRepository {
   Future<bool> hasPhone();
 
   /// `POST /jobs/:id/apply`: the number (when the profile has none), the note,
-  /// the résumé chosen, the expected salary, the screening answers, a LinkedIn link, and, for a
-  /// posting that asks, the diversity groups the member declares and their gender.
-  Future<void> apply(
+  /// the résumé chosen, the expected salary, the screening answers, a LinkedIn link, for a
+  /// posting that asks, the diversity groups the member declares and their gender, and the mentor who recommended
+  /// the job ([referredById], from `/jobs/<id>?referredBy=`; the API keeps it only when that person is the member's
+  /// mentor). Answers the application made, when the API says.
+  Future<JobApplicationRef?> apply(
     Job job, {
     String? phone,
     String? coverNote,
@@ -58,10 +60,22 @@ abstract class JobsRepository {
     String? linkedinUrl,
     List<String>? diversityIdentities,
     String? gender,
+    String? referredById,
   });
 
   /// The member's résumés, the default first (`GET /users/me/resumes`).
   Future<List<ResumeChoice>> resumes();
+
+  /// Uploads a résumé file (`POST /uploads?purpose=resume`) and keeps it in the member's library
+  /// (`POST /users/me/resumes`), titled from the file's name. Answers the new library row.
+  Future<ResumeChoice> uploadResume(ResumeFile file);
+
+  /// What the member's profile already says that the apply form would ask: the groups they declared, their gender
+  /// and their expected salary (`GET /users/me/profile`).
+  Future<ApplicantFacts> applicantFacts();
+
+  /// Jobs like [job] (`GET /jobs/:id/similar`): open ones of the same category, skills or city, newest first.
+  Future<List<Job>> similar(Job job);
 
   /// The month's application allowance, when the plan has one.
   Future<SeekerQuota?> quota();

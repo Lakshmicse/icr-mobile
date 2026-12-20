@@ -1,8 +1,9 @@
-/// What a repost's words carry about the original. The forum has no repost record: a repost (`forum/repost.dart`)
-/// is a new discussion that opens with "↻ Reposted from" and the author, the original's title in quotes and its link, and
-/// may go on with the reposter's own words. Reading those lines back is how a card knows to draw the original inside
-/// the repost, with its photos and poll (owner, 11 Nov 2026: "reposted post sharing the link rather than images,
-/// and poll not coming").
+/// What a repost's words carry about the original. Older app builds wrote a repost from the Forums screens as a new
+/// discussion ("Repost: …") that opens with "↻ Reposted from" and the author, the original's title in quotes and its
+/// link, and may go on with the reposter's own words. Those discussions are still on the server: reading those lines
+/// back is how a card knows to draw the original inside the repost, with its photos and poll (owner, 11 Nov 2026:
+/// "reposted post sharing the link rather than images, and poll not coming"). The app now reposts as the website does,
+/// through Home's sheet (`timeline/sheets/repost_sheet.dart`, tester report B3, 11 Dec 2026).
 class RepostQuote {
   const RepostQuote({required this.author, required this.title, required this.slug, required this.rest});
 

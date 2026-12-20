@@ -6,6 +6,8 @@ import 'package:icr_mobile/features/career/career_models.dart';
 import 'package:icr_mobile/features/career/company_insights_controller.dart';
 import 'package:icr_mobile/features/career/company_insights_screen.dart';
 import 'package:icr_mobile/features/career/demo_career_repository.dart';
+import 'package:icr_mobile/features/company_page/company_page_models.dart';
+import 'package:icr_mobile/features/company_page/company_page_screen.dart';
 import 'package:icr_mobile/features/jobs/jobs_navigation.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -150,40 +152,10 @@ void main() {
       final s = await repo.ratingSummary('c1');
       expect((s.count, s.average), (3, 4.3));
       expect(s.distribution[5], 1);
-      expect(s.subRatings, {'Work-Life Balance': 4.5, 'Culture': 3.0});
+      expect(s.subRatings, {'Work-Life Balance': 4.5, 'Workplace Culture': 3.0});
     });
 
-    test('salaries: roles with their percentiles, or none when the sample is too small', () async {
-      final repo = apiCareer(
-        FakeApi({
-          'GET /companies/c1/salaries': (_) => {
-            'minSample': 5,
-            'totalReports': 9,
-            'insufficient': false,
-            'roles': [
-              {
-                'jobTitle': 'Manager',
-                'count': 6,
-                'p25': 1200000.0,
-                'median': 1500000.0,
-                'p75': 1900000.5,
-                'avgExperience': null,
-              },
-            ],
-          },
-          'GET /companies/c2/salaries': (_) => {'minSample': 5, 'totalReports': 2, 'insufficient': true, 'roles': []},
-        }),
-      );
-      final s = await repo.salaries('c1');
-      expect(s.roles.single.jobTitle, 'Manager');
-      expect(s.roles.single.p75, 1900000.5);
-      expect(s.roles.single.avgExperience, isNull);
-      expect(s.insufficient, isFalse);
-      final none = await repo.salaries('c2');
-      expect((none.insufficient, none.totalReports), (true, 2));
-    });
-
-    test('interview experiences carry the API\'s averages; people carry a photo path and a headline', () async {
+    test('people carry a photo path and a headline', () async {
       final repo = apiCareer(
         FakeApi({
           'GET /companies/c1/interview-reviews': (_) => {
@@ -218,13 +190,6 @@ void main() {
           },
         }),
       );
-      final iv = await repo.interviewReviews('c1');
-      expect(iv.averages, {'difficulty': 4.0, 'experience': 2.5});
-      final item = iv.items.single;
-      expect(
-        (item.difficultyLabel, item.experienceLabel, item.outcomeLabel),
-        ('Hard', 'Negative experience', 'No offer'),
-      );
       final people = await repo.people('c1');
       expect(people.total, 5);
       expect(people.hasMore, isTrue);
@@ -233,7 +198,7 @@ void main() {
       expect(people.items.last.initials, 'OP');
     });
 
-    test('the three forms send what the DTOs name, blanks left out', () async {
+    test('the review form sends what the DTO names, blanks left out', () async {
       final api = FakeApi({
         'POST /companies/c1/reviews': (_) => {'id': 'x'},
         'POST /companies/c1/salaries': (_) => {'id': 'x'},
@@ -261,33 +226,6 @@ void main() {
         'cons': 'C',
         'employmentStatus': 'FORMER',
       });
-      await repo.submitSalary(
-        'c1',
-        const SalaryDraft(jobTitle: 'Manager', amount: 900000, period: 'MONTHLY', years: 6),
-      );
-      expect(api.last('POST /companies/c1/salaries').data, {
-        'jobTitle': 'Manager',
-        'salaryAmount': 900000,
-        'salaryPeriod': 'MONTHLY',
-        'yearsExperience': 6,
-      });
-      await repo.submitInterviewReview(
-        'c1',
-        const InterviewReviewDraft(
-          difficulty: 3,
-          experience: 4,
-          process: ' Fine ',
-          outcome: 'NO_OFFER',
-          durationDays: 10,
-        ),
-      );
-      expect(api.last('POST /companies/c1/interview-reviews').data, {
-        'difficulty': 3,
-        'experienceRating': 4,
-        'outcome': 'NO_OFFER',
-        'processDescription': 'Fine',
-        'durationDays': 10,
-      });
     });
   });
 
@@ -300,30 +238,27 @@ void main() {
       expect(ReviewDraft(overall: 3, title: 'x' * 141, pros: 'p', cons: 'c').problem, contains('140'));
       expect(ReviewDraft(overall: 3, title: 't', pros: 'x' * 4001, cons: 'c').problem, contains('4000'));
     });
-
-    test('a salary needs a title and an amount of 0 or more', () {
-      expect(const SalaryDraft(jobTitle: 'M', amount: 1).problem, isNull);
-      expect(const SalaryDraft(jobTitle: '', amount: 1).problem, contains('required'));
-      expect(const SalaryDraft(jobTitle: 'M', amount: null).problem, contains('required'));
-      expect(const SalaryDraft(jobTitle: 'M', amount: -1).problem, contains('0 or more'));
-    });
-
-    test('an interview needs difficulty, experience and the process', () {
-      expect(const InterviewReviewDraft(difficulty: 3, experience: 3, process: 'p').problem, isNull);
-      expect(const InterviewReviewDraft(difficulty: 0, experience: 3, process: 'p').problem, contains('required'));
-      expect(const InterviewReviewDraft(difficulty: 3, experience: 3, process: ' ').problem, contains('required'));
-    });
   });
 
   group('the controller', () {
-    test('a tab reads on first show, not before, and "View More" adds the next page without repeats', () async {
+    test('Reviews read on start; Jobs on first show; "View More" adds the next page without repeats', () async {
       final repo = ScriptedCareer();
-      final c = CompanyInsightsController(repository: repo, company: _company);
+      final c = CompanyInsightsController(repository: repo, company: _company, tab: InsightsTab.reviews);
       await c.start();
       expect(c.reviews.loaded, isTrue);
-      expect(c.people.loaded, isFalse, reason: 'the People tab has not been opened');
-      await c.select(InsightsTab.people);
-      expect(c.people.items.map((p) => p.name), ['Priya Sharma', 'Nikhil Menon']);
+      expect(c.jobs.loaded, isFalse, reason: 'the Jobs tab has not been opened');
+      await c.select(InsightsTab.jobs);
+      expect(c.jobs.loaded, isTrue);
+      c.dispose();
+    });
+
+    test('Overview reads only the summary and the member\'s own review', () async {
+      final repo = ScriptedCareer();
+      final c = CompanyInsightsController(repository: repo, company: _company);
+      expect(c.tab, InsightsTab.overview);
+      await c.start();
+      expect(c.summary!.count, 2);
+      expect(repo.reviewPages, isEmpty);
       c.dispose();
     });
 
@@ -353,8 +288,8 @@ void main() {
     });
   });
 
-  group('the screen', () {
-    testWidgets('a company known only by its id gets its name, city and size from the API', (tester) async {
+  group('the screen (the company page, opened by the career screens)', () {
+    testWidgets('a company known only by its id gets its name from the API and opens on Overview', (tester) async {
       tester.view.physicalSize = const Size(390, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -365,18 +300,22 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Global Infra Solutions'), findsOneWidget);
-      expect(find.text('Real Estate • 500+ employees • Bengaluru'), findsOneWidget);
-      // Opened by id with no tab named, it leads with the company's jobs, then people, as the website's page.
-      expect(find.byKey(const ValueKey('jobs-empty')), findsNothing);
-      expect(find.text('Senior Facilities Manager for STP Plant'), findsWidgets);
+      expect(find.byType(CompanyPageScreen), findsOneWidget);
+      expect(find.textContaining('Global Infra Solutions'), findsWidgets);
+      expect(find.text('About Global Infra Solutions'), findsOneWidget, reason: 'it opens on Overview');
     });
 
-    testWidgets('the tabs run Jobs, People, Reviews, Salaries, Interviews, as the website page does', (tester) async {
+    testWidgets('the tabs run Overview, Jobs, People, Reviews; no Salaries or Interviews', (tester) async {
       await pumpInsights(tester, ScriptedCareer());
-      final labels = [for (final tab in InsightsTab.values) tab.label];
-      expect(labels, ['Jobs', 'People', 'Reviews', 'Salaries', 'Interviews']);
-      final xs = [for (final tab in InsightsTab.values) tester.getTopLeft(find.byKey(ValueKey('tab-${tab.name}'))).dx];
+      final keys = [for (final t in CompanyTab.values) ValueKey('tab-${t.name}')];
+      final shown = [
+        for (final k in keys)
+          if (find.byKey(k).evaluate().isNotEmpty) k.value,
+      ];
+      expect(shown, ['tab-overview', 'tab-jobs', 'tab-people', 'tab-reviews']);
+      expect(find.text('Salaries'), findsNothing);
+      expect(find.text('Interviews'), findsNothing);
+      final xs = [for (final k in shown) tester.getTopLeft(find.byKey(ValueKey(k))).dx];
       expect(xs, [...xs]..sort());
     });
 
@@ -394,40 +333,26 @@ void main() {
       expect(links.paths, ['/notifications']);
     });
 
-    testWidgets('the header names the company with its rating, and Reviews lead the tabs', (tester) async {
+    testWidgets('a review shows its stars, who wrote it and the website\'s headings; no headline, no badge', (
+      tester,
+    ) async {
       await pumpInsights(tester, ScriptedCareer());
-      expect(find.text('Global Infra Solutions'), findsOneWidget);
-      expect(find.byKey(const ValueKey('header-rating')), findsOneWidget);
-      expect(find.text('4.5'), findsWidgets);
-      expect(find.text('A place that lets facilities people lead'), findsOneWidget);
-      expect(find.text('Verified Employee'), findsOneWidget);
-      expect(find.text('PROS'), findsWidgets);
+      expect(find.byKey(const ValueKey('hero-rating')), findsOneWidget);
+      // A company that only hires shows its workplace rating on Overview, not again on Reviews (the website's).
+      expect(find.byKey(const ValueKey('rating-card')), findsNothing);
+      expect(find.text('A place that lets facilities people lead'), findsNothing);
+      expect(find.text('Verified Employee'), findsNothing);
+      expect(find.text('PROS'), findsNothing);
+      expect(find.text('What Employees Liked'), findsWidgets);
+      await openTab(tester, InsightsTab.overview);
       expect(find.byKey(const ValueKey('rating-card')), findsOneWidget);
     });
 
-    testWidgets('Salaries lists each role with its typical pay and range', (tester) async {
-      await pumpInsights(tester, ScriptedCareer());
-      await openTab(tester, InsightsTab.salaries);
-      expect(find.text('Facilities Manager'), findsOneWidget);
-      expect(find.text('₹18L'), findsOneWidget);
-      expect(find.textContaining('₹14L to ₹23L'), findsOneWidget);
-    });
-
-    testWidgets('Interviews shows the averages and each experience\'s facts', (tester) async {
-      await pumpInsights(tester, ScriptedCareer());
-      await openTab(tester, InsightsTab.interviews);
-      expect(find.byKey(const ValueKey('interview-averages')), findsOneWidget);
-      expect(find.text('3.0 / 5'), findsOneWidget);
-      expect(find.text('Offer Accepted'), findsNothing, reason: 'the outcome reads as the website words it');
-      expect(find.text('Got an offer and accepted'), findsOneWidget);
-      expect(find.text('Average difficulty'), findsOneWidget);
-    });
-
-    testWidgets('People: a row opens that person\'s profile through the callback', (tester) async {
+    testWidgets('People: "Members from this organisation", and a row opens that person\'s profile', (tester) async {
       final opened = <String>[];
       await pumpInsights(tester, ScriptedCareer(), navigation: JobsNavigation(onOpenProfile: opened.add));
       await openTab(tester, InsightsTab.people);
-      expect(find.text('2 people from Global Infra Solutions on ICR'), findsOneWidget);
+      expect(find.text('Members from this organisation (2)'), findsOneWidget);
       await tester.tap(find.text('Nikhil Menon'));
       expect(opened, ['nikhil']);
     });
@@ -456,7 +381,7 @@ void main() {
       expect(find.byIcon(LucideIcons.bookmarkCheck), findsOneWidget);
     });
 
-    testWidgets('a tab that fails says why and Try again reads it again', (tester) async {
+    testWidgets('a tab that fails says why and Try Again reads it again', (tester) async {
       final repo = ScriptedCareer()..failReviews = true;
       await pumpInsights(tester, repo);
       expect(find.byKey(const ValueKey('tab-error')), findsOneWidget);
@@ -464,29 +389,26 @@ void main() {
       repo.failReviews = false;
       await tester.tap(find.text('Try Again'));
       await tester.pumpAndSettle();
-      expect(find.text('A place that lets facilities people lead'), findsOneWidget);
+      expect(find.text('What Employees Liked'), findsWidgets);
     });
 
-    testWidgets('every tab has an empty state', (tester) async {
+    testWidgets('every tab has an empty state in the website\'s words', (tester) async {
       await pumpInsights(tester, ScriptedCareer()..empty = true);
       expect(find.byKey(const ValueKey('reviews-empty')), findsOneWidget);
-      await openTab(tester, InsightsTab.salaries);
-      expect(find.byKey(const ValueKey('salaries-empty')), findsOneWidget);
-      expect(find.textContaining('5 people have reported it'), findsOneWidget);
-      expect(find.textContaining('3 so far'), findsOneWidget);
-      await openTab(tester, InsightsTab.interviews);
-      expect(find.byKey(const ValueKey('interviews-empty')), findsOneWidget);
+      expect(find.text('Be the first to review working at this company.'), findsOneWidget);
       await openTab(tester, InsightsTab.people);
       expect(find.byKey(const ValueKey('people-empty')), findsOneWidget);
+      expect(find.text('No One from Global Infra Solutions Is Listed Yet'), findsOneWidget);
       await openTab(tester, InsightsTab.jobs);
       expect(find.byKey(const ValueKey('jobs-empty')), findsOneWidget);
+      expect(find.text('No Open Roles Right Now'), findsOneWidget);
     });
 
     testWidgets('pull to refresh reads the open tab again', (tester) async {
       final repo = ScriptedCareer();
       await pumpInsights(tester, repo);
       expect(repo.reviewPages, [1]);
-      await tester.fling(find.byType(ListView).first, const Offset(0, 400), 1000);
+      await tester.fling(find.byKey(const ValueKey('company-page')), const Offset(0, 400), 1000);
       await tester.pumpAndSettle();
       expect(repo.reviewPages.length, greaterThan(1));
     });
@@ -501,10 +423,12 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('review-cons')), 'Long audits');
     }
 
-    testWidgets('a member of the company is not asked to review it (bug sheet #45, 9 Nov 2026)', (tester) async {
+    testWidgets('MART-13: someone acting for the company may review it; there is no "You work at" sentence', (
+      tester,
+    ) async {
       await pumpInsights(tester, ScriptedCareer(), viewerCompanyId: _company.id);
-      expect(find.byKey(const ValueKey('write-review')), findsNothing);
-      expect(find.byKey(const ValueKey('own-company-review')), findsOneWidget);
+      expect(find.byKey(const ValueKey('write-review')), findsOneWidget);
+      expect(find.textContaining('so its reviews are written by others'), findsNothing);
       await pumpInsights(tester, ScriptedCareer(), viewerCompanyId: 'another-company');
       expect(find.byKey(const ValueKey('write-review')), findsOneWidget);
     });
@@ -520,7 +444,16 @@ void main() {
       expect(repo.calls, isNot(contains('submitReview')));
     });
 
-    testWidgets('a good review is sent, the form closes, and the screen says it is waiting for ICR', (tester) async {
+    testWidgets('the form\'s sub-ratings read the website\'s words', (tester) async {
+      await pumpInsights(tester, ScriptedCareer());
+      await tester.tap(find.byKey(const ValueKey('write-review')));
+      await tester.pumpAndSettle();
+      expect(find.text('Compensation & Benefits'), findsWidgets);
+      expect(find.text('Career Growth'), findsWidgets);
+      expect(find.text('Pay and Benefits'), findsNothing);
+    });
+
+    testWidgets('a good review is sent, the form closes, and the page says it is pending moderation', (tester) async {
       final repo = ScriptedCareer();
       await pumpInsights(tester, repo);
       await tester.tap(find.byKey(const ValueKey('write-review')));
@@ -535,8 +468,8 @@ void main() {
       expect(repo.calls, contains('submitReview'));
       expect(repo.sentReview!.employmentStatus, 'CURRENT');
       expect(find.text('Submit Review'), findsNothing, reason: 'the form closed');
-      expect(find.textContaining('will appear once ICR has reviewed it'), findsOneWidget);
       expect(find.byKey(const ValueKey('my-review')), findsOneWidget);
+      expect(find.text('Your review is pending moderation — only you can see this notice.'), findsOneWidget);
       expect(find.text('Update My Review'), findsOneWidget);
     });
 
@@ -554,48 +487,6 @@ void main() {
       await tester.tap(find.text('Submit Review'));
       await tester.pumpAndSettle();
       expect(repo.calls, contains('submitReview'));
-    });
-  });
-
-  group('sharing a salary and an interview', () {
-    testWidgets('a salary needs a title and an amount, then is sent', (tester) async {
-      final repo = ScriptedCareer();
-      await pumpInsights(tester, repo);
-      await openTab(tester, InsightsTab.salaries);
-      await tester.tap(find.byKey(const ValueKey('share-salary')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Share Salary'));
-      await tester.pump();
-      expect(find.text('A job title and an amount are required.'), findsOneWidget);
-      await tester.enterText(find.byKey(const ValueKey('salary-title')), 'Facilities Manager');
-      await tester.enterText(find.byKey(const ValueKey('salary-amount')), '95000');
-      await tester.tap(find.byKey(const ValueKey('period-MONTHLY')));
-      await tester.pump();
-      await tester.tap(find.text('Share Salary'));
-      await tester.pumpAndSettle();
-      final sent = repo.salaryReports.single;
-      expect((sent.jobTitle, sent.amount, sent.period), ('Facilities Manager', 95000, 'MONTHLY'));
-      expect(find.textContaining('shown only as an average'), findsOneWidget);
-    });
-
-    testWidgets('an interview needs its ratings and the process, then is sent', (tester) async {
-      final repo = ScriptedCareer();
-      await pumpInsights(tester, repo);
-      await openTab(tester, InsightsTab.interviews);
-      await tester.tap(find.byKey(const ValueKey('share-interview')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Share Interview'));
-      await tester.pump();
-      expect(find.byKey(const ValueKey('form-problem')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('difficulty-4')));
-      await tester.tap(find.byKey(const ValueKey('experience-5')));
-      await tester.tap(find.byKey(const ValueKey('outcome-NO_OFFER')));
-      await tester.enterText(find.byKey(const ValueKey('interview-process')), 'Three rounds over two weeks.');
-      await tester.pump();
-      await tester.tap(find.text('Share Interview'));
-      await tester.pumpAndSettle();
-      final sent = repo.interviewReports.single;
-      expect((sent.difficulty, sent.experience, sent.outcome), (4, 5, 'NO_OFFER'));
     });
   });
 }

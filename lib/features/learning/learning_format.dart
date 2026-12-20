@@ -1,3 +1,4 @@
+import 'course_framework.dart' show deliveryModeText;
 import 'learning_models.dart';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -33,14 +34,17 @@ String? placeRunLabel(Course course) {
 }
 
 /// What the member's place is and what happens next, in the website's words ("You are pending on … — the ICR team
-/// will confirm your place.").
+/// will confirm your place."). On a partner's course the institute confirms it, and is named, as the website's
+/// panel names it.
 String placeStatusLine(Course course) {
   final on = placeRunLabel(course);
   final at = on == null ? '' : ' on $on';
+  final provider = course.provider;
   return switch (course.enrolment?.status) {
     EnrolmentStatus.confirmed => 'You are confirmed$at.',
     EnrolmentStatus.waitlisted => 'You are waitlisted$at. We will contact you if a seat becomes available.',
     EnrolmentStatus.completed => 'You have completed this course.',
+    _ when provider != null => 'You are pending$at. ${provider.name} will confirm your place.',
     _ => 'You are pending$at. The ICR team will confirm your place.',
   };
 }
@@ -60,6 +64,17 @@ String priceLabel(int? paise, [String currency = 'INR']) {
   final rest = paise % 100;
   final number = rest == 0 ? groupThousands(whole) : '${groupThousands(whole)}.${_two(rest)}';
   return currency == 'INR' ? '₹$number' : '$currency $number';
+}
+
+/// A sum in a price line, as the website's `rupees` (`formatMoney(paisa, {fraction: 'auto'})`): "₹11,800",
+/// "₹1,180.50" (paise only when there are some), and "₹0" for nothing, since a place a plan covers costs ₹0, not
+/// "Free".
+String courseRupees(int paise) {
+  final sign = paise < 0 ? '-' : '';
+  final abs = paise.abs();
+  final whole = abs ~/ 100;
+  final rest = abs % 100;
+  return '$sign₹${groupThousands(whole)}${rest == 0 ? '' : '.${_two(rest)}'}';
 }
 
 /// Indian grouping, as the website: 1180000 → "11,80,000"; 11800 → "11,800".
@@ -126,6 +141,8 @@ String _lowerFirst(String text) =>
 /// The paragraph under "About the Certificate", worded only from what the
 /// record holds: who awards it, how it is delivered, that it issues a
 /// certificate and the CPD it logs. Null for a course that issues neither.
+/// A delivery key is worded as the website words it ("VIRTUAL" reads "as
+/// virtual — live online"); anything typed is shown as typed.
 String? aboutCertificateText({
   CourseProvider? provider,
   int cpdCredits = 0,
@@ -133,7 +150,8 @@ String? aboutCertificateText({
   String? deliveryMode,
 }) {
   if (!certificateEnabled && cpdCredits <= 0) return null;
-  final how = deliveryMode == null ? '' : ' as ${_lowerFirst(deliveryMode)}';
+  final mode = deliveryModeText(deliveryMode);
+  final how = mode == null ? '' : ' as ${_lowerFirst(mode)}';
   final who = provider == null
       ? 'This programme is delivered and awarded by ICR Institute$how.'
       : 'This programme is delivered through ICR$how and awarded by ${provider.name}'
@@ -154,11 +172,13 @@ bool courseMetaTimed(Course course) =>
 
 /// "4 days · 32 hours • In person", for a list row. A course the API gives no
 /// duration or delivery for (a certification programme) says what it is:
-/// "Foundation • Certification programme".
+/// "Foundation • Certification programme". With no runs the course's own
+/// delivery is worded as the website words it (`deliveryModeText`), never the
+/// raw key.
 String courseMeta(Course course) {
   final mode = course.runs.isNotEmpty
       ? (course.runs.first.mode == DeliveryMode.inPerson ? 'In person' : 'Live virtual')
-      : course.deliveryMode;
+      : deliveryModeText(course.deliveryMode);
   final parts = [?course.durationLabel, ?mode];
   if (parts.isNotEmpty) return parts.join(' • ');
   return [?course.level, course.kind == CourseKind.assessment ? 'Certification programme' : 'Course'].join(' • ');

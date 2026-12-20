@@ -329,7 +329,8 @@ void main() {
       expect(board.repo.calls, contains('myJobs'));
       expect(find.text('Applied (3)'), findsOneWidget);
       expect(find.text('Saved (0)'), findsOneWidget);
-      expect(find.textContaining('Interview • Applied 3d ago'), findsOneWidget);
+      // Where each stands in the seeker's words (the website's career pages): Interviewing, not the team's Interview.
+      expect(find.textContaining('Interviewing • Applied 3d ago'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('my-jobs-saved')));
       await tester.pump();
@@ -337,7 +338,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('my-jobs-applied')));
       await tester.pump();
 
-      await tester.tap(find.textContaining('Interview • Applied').first);
+      await tester.tap(find.textContaining('Interviewing • Applied').first);
       await tester.pumpAndSettle();
       expect(find.text('JOB DETAILS'), findsOneWidget, reason: 'the job opened over the board');
     });
@@ -719,12 +720,16 @@ void main() {
       expect(find.text('2 Openings'), findsNothing);
     });
 
-    testWidgets('Share hands the title and link to the share sheet', (tester) async {
+    testWidgets('Share hands the title and the tagged link to the share sheet', (tester) async {
       final board = await pumpBoard(tester);
       await openFirstJob(tester);
       await tester.tap(find.byIcon(LucideIcons.share2));
       await tester.pump();
-      expect(board.links.shared.single, 'Senior Facilities Manager\nhttps://icr.org.in/jobs');
+      // The website's share tags (`shareLink`): the phone's share sheet is the `native` channel.
+      expect(
+        board.links.shared.single,
+        'Senior Facilities Manager\nhttps://icr.org.in/jobs?utm_source=share_via&utm_medium=native&utm_content=job',
+      );
     });
 
     testWidgets('the bookmark, in the header and in the bar, saves and un-saves, and the board follows', (
@@ -765,7 +770,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Copy Link'));
       await tester.pumpAndSettle();
-      expect(copied, ['https://icr.org.in/jobs']);
+      expect(copied, ['https://icr.org.in/jobs?utm_source=share_via&utm_medium=copy_link&utm_content=job']);
       expect(find.text('Link copied.'), findsOneWidget);
 
       // The sheet is the job's page: no row sends the member to the website for the same job.
@@ -850,7 +855,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(board.links.opened, isEmpty, reason: 'the app has the company page; the website is not opened');
       expect(find.byType(CompanyInsightsScreen), findsOneWidget);
-      expect(find.text('2 people from Global Infra Solutions on ICR'), findsOneWidget);
+      // The People tab's count, in the website's words (`common.countWorkAt`).
+      expect(find.text('Members from this organisation (2)'), findsOneWidget);
     });
 
     testWidgets('+ Follow says companies cannot be followed yet, and opens the company\'s page in the app', (
@@ -992,17 +998,20 @@ void main() {
       await openApplyForm(tester);
       expect(find.text('1. Can you work night shifts?'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Submit Application'));
       await tester.tap(find.text('Submit Application'));
       await tester.pump();
       expect(find.text('Answer the 2 questions above in the format they ask for.'), findsOneWidget);
       expect(repo.applications, isEmpty);
 
+      await tester.ensureVisible(find.text('Yes'));
       await tester.tap(find.text('Yes'));
       await tester.pump();
       await tester.tap(find.byType(DropdownButtonFormField<String>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('3 years').last);
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Submit Application'));
       await tester.tap(find.text('Submit Application'));
       await tester.pumpAndSettle();
       expect(repo.applications.single.answers, {'q1': 'true', 'q2': '3'});
@@ -1012,6 +1021,8 @@ void main() {
       tester,
     ) async {
       final repo = SpyJobsRepository()
+        // A women's group needs a gender that locks, so this member already has one on file.
+        ..factsAnswer = const ApplicantFacts(gender: 'WOMAN')
         ..detailAnswer = Job(
           id: 'd',
           title: 'Women in FM',
@@ -1023,24 +1034,25 @@ void main() {
       await openFirstJob(tester);
       await openApplyForm(tester);
       expect(
-        find.text('This role accepts applications only from women or women returning to work candidates.'),
+        find.text('This role is open only to women or women returning to work candidates. Confirm below to apply.'),
         findsOneWidget,
       );
+      expect(find.text('I identify as: Women Returning to Work'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Submit Application'));
       await tester.tap(find.text('Submit Application'));
       await tester.pump();
-      expect(
-        find.text('Select the group that applies to you, or this role cannot accept your application.'),
-        findsOneWidget,
-      );
+      expect(find.text('Confirm your eligibility first.'), findsOneWidget);
       expect(repo.applications, isEmpty);
 
+      await tester.ensureVisible(find.byKey(const ValueKey('apply-diversity-WOMEN_RETURNING')));
       await tester.tap(find.byKey(const ValueKey('apply-diversity-WOMEN_RETURNING')));
       await tester.pump();
+      await tester.ensureVisible(find.text('Submit Application'));
       await tester.tap(find.text('Submit Application'));
       await tester.pumpAndSettle();
       expect(repo.applications.single.diversityIdentities, ['WOMEN_RETURNING']);
+      expect(repo.applications.single.gender, isNull, reason: 'the gender on file is not asked again');
     });
 
     testWidgets('a role for one gender asks for it, and sends the choice', (tester) async {
@@ -1054,13 +1066,19 @@ void main() {
       await pumpBoard(tester, repo: repo);
       await openFirstJob(tester);
       await openApplyForm(tester);
-      expect(find.text('This role accepts applications only from women.'), findsOneWidget);
+      expect(
+        find.text('This role accepts applications only from female candidates. Choose your gender to apply.'),
+        findsOneWidget,
+      );
+      expect(find.text('Female'), findsOneWidget);
+      expect(find.text('Male'), findsOneWidget);
       await tester.ensureVisible(find.text('Submit Application'));
       await tester.tap(find.text('Submit Application'));
       await tester.pump();
-      expect(find.text('Select your gender. This role is open to one gender only.'), findsOneWidget);
+      expect(find.text('Choose your gender to apply.'), findsOneWidget);
       expect(repo.applications, isEmpty);
 
+      await tester.ensureVisible(find.byKey(const ValueKey('apply-gender-WOMAN')));
       await tester.tap(find.byKey(const ValueKey('apply-gender-WOMAN')));
       await tester.pump();
       await tester.tap(find.text('Submit Application'));
@@ -1068,11 +1086,8 @@ void main() {
       expect(repo.applications.single.gender, 'WOMAN');
     });
 
-    testWidgets('a role for one gender that the API still refuses shows its sentence and keeps the choice', (
-      tester,
-    ) async {
+    testWidgets('a role for one gender refuses a gender it does not take before anything is sent', (tester) async {
       final repo = SpyJobsRepository()
-        ..applyError = ApiError('This role accepts applications only from women.', statusCode: 400)
         ..detailAnswer = Job(
           id: 'g',
           title: 'Site supervisor',
@@ -1085,10 +1100,15 @@ void main() {
       await tester.ensureVisible(find.byKey(const ValueKey('apply-gender-MAN')));
       await tester.tap(find.byKey(const ValueKey('apply-gender-MAN')));
       await tester.pump();
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('apply-gender-problem'))).data,
+        'This role accepts applications only from female candidates.',
+      );
       await tester.ensureVisible(find.text('Submit Application'));
       await tester.tap(find.text('Submit Application'));
       await tester.pumpAndSettle();
-      expect(find.text('This role accepts applications only from women.'), findsWidgets);
+      expect(find.text('This role accepts applications only from female candidates.'), findsWidgets);
+      expect(repo.applications, isEmpty, reason: 'nothing is sent');
       expect(find.text('Submit Application'), findsOneWidget, reason: 'the form stays open');
     });
 

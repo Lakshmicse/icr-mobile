@@ -485,6 +485,33 @@ void main() {
       expect(find.descendant(of: chip('filter-unread'), matching: find.text('Unread (4)')), findsOneWidget);
     });
 
+    testWidgets("a course batch's group is a room and sits under Mentorship, as the API's filter has it", (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        repository: FakeMessagingRepository(
+          rows: [
+            convo(
+              'batch',
+              people: const [me, sarah],
+              kind: ConversationKind.batch,
+              title: 'FM Fundamentals · March 2027',
+            ),
+            convo('pair', people: const [me, david], kind: ConversationKind.mentorship, updatedAgo: 20),
+          ],
+        ),
+      );
+      expect(inTile('batch', find.text('FM Fundamentals · March 2027')), findsOneWidget, reason: 'a room, not Sarah');
+      expect(inTile('batch', find.text('Batch Group')), findsOneWidget);
+      await tester.drag(
+        find.byWidgetPredicate((w) => w is ListView && w.scrollDirection == Axis.horizontal),
+        const Offset(-300, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: chip('kind-mentorship'), matching: find.text('Mentorship (2)')), findsOneWidget);
+    });
+
     testWidgets('the chips carry their counts: Focused is the view total, a kind is how many there are', (
       tester,
     ) async {

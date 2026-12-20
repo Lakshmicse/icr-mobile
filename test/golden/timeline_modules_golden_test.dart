@@ -10,7 +10,6 @@ import 'package:icr_mobile/features/feed/widgets/home_header.dart';
 import 'package:icr_mobile/features/timeline/data/timeline_models.dart';
 import 'package:icr_mobile/features/timeline/look/li_look.dart';
 import 'package:icr_mobile/features/timeline/modules/people_module.dart';
-import 'package:icr_mobile/features/timeline/modules/people_you_may_know_screen.dart';
 import 'package:icr_mobile/features/timeline/modules/rail_module.dart';
 import 'package:icr_mobile/features/timeline/timeline_controller.dart';
 
@@ -112,55 +111,8 @@ void main() {
     await expectLater(image, matchesGoldenFile('goldens/timeline_modules.png'));
   });
 
-  testWidgets("People you may know in full, at LinkedIn's frame", (tester) async {
-    useLinkedInPhone(tester);
-    tester.view.padding = const FakeViewPadding(top: LiLook.statusBar * LiLook.refDpr);
-    final api = FakeForum({
-      ...timelineQuietRoutes(),
-      'GET /timeline': (_) => timelinePage([timelineCard('t0')]),
-      'GET /network/suggestions': (o) => (o.queryParameters['page'] ?? 1) == 1
-          ? [
-              suggestionJson('a', 'Ramesh Iyer', headline: 'Facilities Manager at Northgate', place: 'Northgate'),
-              suggestionJson(
-                'b',
-                'Leela Varghese',
-                headline: 'Workplace Strategy Lead',
-                signal: 'MUTUAL',
-                count: 4,
-                mutualCount: 4,
-                mutuals: [suggestionJson('m', 'Asha Menon')],
-              ),
-              suggestionJson(
-                'c',
-                'Nadia Qureshi',
-                headline: 'Head of Procurement · Meridian Properties',
-                signal: 'ACTIVE',
-              ),
-              suggestionJson(
-                'd',
-                'Daniel Brooks',
-                company: 'Bluestone FM',
-                signal: 'SCHOOL',
-                place: 'College of Engineering',
-              ),
-              suggestionJson('e', 'Farah Iqbal', headline: 'Sustainability Consultant', signal: 'FOLLOWS_YOU'),
-            ]
-          : const <Object>[],
-    });
-    final controller = await startedTimeline(tester, timelineRepositoryOn(api));
-    await tester.pumpWidget(
-      timelineApp(
-        controller,
-        NavSpy().nav,
-        const RepaintBoundary(key: ValueKey('frame'), child: PeopleYouMayKnowScreen()),
-      ),
-    );
-    await settleTimeline(tester);
-    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
-    late ui.Image image;
-    await tester.runAsync(() async => image = await boundary.toImage(pixelRatio: LiLook.refDpr));
-    await expectLater(image, matchesGoldenFile('goldens/timeline_people_list.png'));
-  });
+  // "People you may know" in full is My Network's (docs/network/NETWORK.md D15): Show all goes to its tab, and the
+  // whole list's golden (timeline_people_list.png) went with the page.
 }
 
 void _none() {}

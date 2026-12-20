@@ -73,7 +73,8 @@ Future<MartUnderTest> openProduct(WidgetTester tester, {SpyMarketplaceRepository
   final mart = await pumpMart(tester, repo: repo_ ?? repo(), size: const Size(390, 1000));
   await tester.tap(find.byType(SupplierCard).first);
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('tab-catalog')));
+  // Products have their own tab on the company page (P09); services keep `tab-catalog`.
+  await tester.tap(find.byKey(const ValueKey('tab-products')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('product-p1')));
   await tester.pumpAndSettle();

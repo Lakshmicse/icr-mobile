@@ -5,6 +5,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/util/links.dart';
 import '../../mentorship_my/mentoring_links.dart';
+import '../../mentorship_my/widgets/blocks.dart' show GroupLabel;
 import '../../mentorship_my/widgets/forms.dart';
 import '../../mentorship_my/widgets/kit.dart';
 import 'group_form.dart';
@@ -27,7 +28,8 @@ import 'session_sheets.dart';
 ///
 /// It draws inside a scrolling tab body (it brings no Scaffold) and owns its
 /// loading, error, empty and pull-to-refresh. [onChanged] is called after any
-/// write so the desk can read its overview again.
+/// write so the desk can read its overview again. [section] opens it where a
+/// link points (My Mentoring's `?tab=plans|mentoring`, `?section=`).
 class OfferingsPanel extends StatefulWidget {
   const OfferingsPanel({
     super.key,
@@ -36,11 +38,21 @@ class OfferingsPanel extends StatefulWidget {
     this.onChanged,
     this.pickFile = pickOfferingFile,
     this.onOpenSettings,
+    this.section,
+    this.focusRequest = 0,
   });
 
   final ApiClient api;
   final MentorshipLinks links;
   final VoidCallback? onChanged;
+
+  /// Where a link points: `groups` opens Group Mentoring, `resources` Resources, `plans` the 1:1 tab scrolled to
+  /// Ongoing Plans (once they have answered), `mentoring` or none the 1:1 tab at its top.
+  final String? section;
+
+  /// Bumped by the page each time it names [section] again while the panel is open: the panel, kept with what it
+  /// read, opens the section again.
+  final int focusRequest;
 
   /// Opens the desk's Settings tab (the composer's "Manage in Settings" and "Change in Settings").
   final VoidCallback? onOpenSettings;
@@ -57,14 +69,50 @@ class _OfferingsPanelState extends State<OfferingsPanel> {
 
   /// The tab open (owner, 7 Nov 2026: "Show tabs below under offerings: 1:1 mentoring | Group Mentoring |
   /// Resources"): 1:1 sessions, programmes and ongoing plans; the group sessions hosted; the files sold or given.
-  int _tab = 0;
+  late int _tab = _tabOf(widget.section);
   static const _tabs = ['1:1 Mentoring', 'Group Mentoring', 'Resources'];
+
+  /// Ongoing Plans' heading, and whether the panel still has to bring it into view ([OfferingsPanel.section] `plans`).
+  final _plansKey = GlobalKey(debugLabel: 'offerings-plans');
+  late bool _plansPending = widget.section == 'plans';
+  bool _plansScheduled = false;
+
+  static int _tabOf(String? section) => switch (section) {
+    'group' || 'groups' => 1,
+    'resources' => 2,
+    _ => 0,
+  };
 
   @override
   void initState() {
     super.initState();
     _c = OfferingsController(OfferingsRepository(api: widget.api), onChanged: widget.onChanged)..start();
   }
+
+  @override
+  void didUpdateWidget(OfferingsPanel old) {
+    super.didUpdateWidget(old);
+    if (old.section != widget.section || old.focusRequest != widget.focusRequest) {
+      _tab = _tabOf(widget.section);
+      _plansPending = widget.section == 'plans';
+    }
+  }
+
+  /// Brings Ongoing Plans into view once the storefront and the plans have answered (after the frame that drew them).
+  void _showPlansWhenRead() {
+    if (!_plansPending || _plansScheduled) return;
+    if (!_answered(_c.storefront.loaded, _c.storefront.error) || !_answered(_c.plans.loaded, _c.plans.error)) return;
+    _plansScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _plansScheduled = false;
+      if (!mounted || !_plansPending) return;
+      final head = _plansKey.currentContext;
+      if (head != null) Scrollable.ensureVisible(head, alignment: 0);
+      setState(() => _plansPending = false);
+    });
+  }
+
+  static bool _answered(bool loaded, String? error) => loaded || error != null;
 
   @override
   void dispose() {
@@ -77,30 +125,45 @@ class _OfferingsPanelState extends State<OfferingsPanel> {
     return ListenableBuilder(
       listenable: _c,
       builder: (context, _) {
-        return RefreshIndicator(
-          color: AppColors.primary,
-          onRefresh: _c.refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-            children: [
-              _gatesBlock(context),
-              Padding(
-                padding: const EdgeInsets.only(top: 10, bottom: 4),
-                child: SegmentTabs(
-                  key: const ValueKey('offerings-tabs'),
-                  labels: _tabs,
-                  selected: _tab,
-                  onSelect: (i) => setState(() => _tab = i),
+        _showPlansWhenRead();
+        // The three tabs stay where they are while the list under them scrolls (device check, 10 Dec 2026), as the
+        // two sides keep their sub-tabs (`MentoringSideFrame`): the tabs, a hairline, then the open tab's own list,
+        // which starts at its top (a list of its own for each tab).
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              child: SegmentTabs(
+                key: const ValueKey('offerings-tabs'),
+                labels: _tabs,
+                selected: _tab,
+                onSelect: (i) => setState(() => _tab = i),
+              ),
+            ),
+            const Divider(height: 1, thickness: 1, color: AppColors.outlineVariant),
+            Expanded(
+              child: RefreshIndicator(
+                color: AppColors.primary,
+                onRefresh: _c.refresh,
+                child: ListView(
+                  key: ValueKey('offerings-list-$_tab'),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  // Ongoing Plans is built off screen while the panel has to bring it into view.
+                  cacheExtent: _plansPending ? 6000 : null,
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                  children: [
+                    _gatesBlock(context),
+                    ...switch (_tab) {
+                      0 => [..._oneToOneSections(context), ..._plansSections(context)],
+                      1 => _sessionsSection(context),
+                      _ => _resourceSections(context),
+                    },
+                  ],
                 ),
               ),
-              ...switch (_tab) {
-                0 => [..._oneToOneSections(context), ..._plansSections(context)],
-                1 => _sessionsSection(context),
-                _ => _resourceSections(context),
-              },
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
@@ -112,7 +175,7 @@ class _OfferingsPanelState extends State<OfferingsPanel> {
     final l = _c.storefront;
     if (!l.loaded && l.loading) return const _Loading();
     if (!l.loaded && l.error != null) {
-      return _SectionError(title: 'Unable to Load Your Storefront', error: l.error!, onRetry: l.load);
+      return _SectionError(title: 'Unable to Load My Storefront', error: l.error!, onRetry: l.load);
     }
     final g = _c.gates;
     if (g == null) return const SizedBox.shrink();
@@ -202,8 +265,16 @@ class _OfferingsPanelState extends State<OfferingsPanel> {
               ? 'No 1:1 mentoring offerings yet. Offer a single session or a programme of up to 24 sessions.'
               : 'Available once your storefront is live.',
         ),
-      for (final s in _c.singles) _serviceRow(context, s),
-      for (final p in _c.programmes) _planRow(context, p),
+      // The programmes first, then the single sessions, each under a small heading with its count, as the website's
+      // 1:1 section has them ("Programmes · 1", "Single sessions · 4"; device check, 10 Dec 2026).
+      if (_c.programmes.isNotEmpty) ...[
+        GroupLabel('Programmes · ${_c.programmes.length}'),
+        for (final p in _c.programmes) _planRow(context, p),
+      ],
+      if (_c.singles.isNotEmpty) ...[
+        GroupLabel('Single Sessions · ${_c.singles.length}'),
+        for (final s in _c.singles) _serviceRow(context, s),
+      ],
     ];
   }
 
@@ -307,16 +378,19 @@ class _OfferingsPanelState extends State<OfferingsPanel> {
     final l = _c.plans;
     if (!l.loaded && l.loading) return const [_Loading()];
     if (!l.loaded && l.error != null) {
-      return [_SectionError(title: 'Unable to Load Your Plans', error: l.error!, onRetry: l.load)];
+      return [_SectionError(title: 'Unable to Load My Plans', error: l.error!, onRetry: l.load)];
     }
     return [
-      _SectionHead(
-        title: 'Ongoing Plans',
-        count: _c.ongoing.length,
-        description: 'A set number of sessions a month for a term, booked as needed.',
-        action: 'Create a Plan',
-        actionKey: 'add-plan',
-        onAction: () => _addPlan(context),
+      KeyedSubtree(
+        key: _plansKey,
+        child: _SectionHead(
+          title: 'Ongoing Plans',
+          count: _c.ongoing.length,
+          description: 'A set number of sessions a month for a term, booked as needed.',
+          action: 'Create a Plan',
+          actionKey: 'add-plan',
+          onAction: () => _addPlan(context),
+        ),
       ),
       if (_c.ongoing.isEmpty)
         const _Hint(
@@ -383,7 +457,7 @@ class _OfferingsPanelState extends State<OfferingsPanel> {
       ),
       if (!l.loaded && l.loading) const _Loading(),
       if (!l.loaded && l.error != null)
-        _SectionError(title: 'Unable to Load Your Group Sessions', error: l.error!, onRetry: l.load),
+        _SectionError(title: 'Unable to Load My Group Sessions', error: l.error!, onRetry: l.load),
       if (l.loaded && rows.isEmpty)
         const _Hint('No group sessions yet. Host a single clinic or a multi-day series, free or paid.'),
       for (final s in rows)

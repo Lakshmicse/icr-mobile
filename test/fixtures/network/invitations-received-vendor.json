@@ -1,0 +1,69 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/network/invitations?direction=received",
+    "viewer": "vendor",
+    "viewerId": "cmuwohhe7000gmyasu76joi1p",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:29Z",
+    "ms": 74,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "118",
+      "X-RateLimit-Reset": "43",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"34a-pqR1oNETAesjZQvQMCHriQ4CcoA\""
+    },
+    "state": "Two invitations waiting for Vivek, newest first: Hema (no note) and Rahul (with a note)",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmwvrfvkj00armyf0i8g8dfkq",
+        "direction": "received",
+        "person": {
+          "id": "cmuwohhv7000mmyasu7m55q7p",
+          "profileSlug": "hema-hiringmanager",
+          "firstName": "Hema",
+          "lastName": "HiringManager",
+          "avatarUrl": null,
+          "headline": null,
+          "company": "E2E Test Vendor Co",
+          "coverImage": null,
+          "nextRole": false
+        },
+        "note": null,
+        "sentAt": "2026-11-25T06:46:26.695Z",
+        "mutualCount": 0
+      },
+      {
+        "id": "cmwvrfvj000almyf0g23rwi6y",
+        "direction": "received",
+        "person": {
+          "id": "cmuwohhr2000kmyasfd7mdiss",
+          "profileSlug": "rahul-recruiter",
+          "firstName": "Rahul",
+          "lastName": "Recruiter",
+          "avatarUrl": null,
+          "headline": null,
+          "company": "E2E Test Vendor Co",
+          "coverImage": null,
+          "nextRole": false
+        },
+        "note": "We met at the Pune FM meet-up. Would be good to stay in touch.",
+        "sentAt": "2026-11-25T06:46:26.636Z",
+        "mutualCount": 0
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 20,
+      "total": 2,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

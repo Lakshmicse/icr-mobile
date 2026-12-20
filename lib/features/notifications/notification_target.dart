@@ -12,8 +12,8 @@
 /// Some pages stand for more than one kind on the API's side; they are read as
 /// the page they are (the opener sees the same page either way):
 /// `/mentorship/my?tab=purchases&purchase=X` is `mentorship.mine` (also a
-/// buyer's written consultation or resource), `/mentorship/mentor?tab=work&focus=X`
-/// is `mentor.desk` (also a sold service, seller side), `/mentorship/groups/X`
+/// buyer's written consultation or resource), `/mentorship/my?tab=work&focus=X` (and
+/// `/mentorship/mentor?tab=work&focus=X`) is `mentor.desk` (also a sold service, seller side), `/mentorship/groups/X`
 /// is `mentorship.groupSession` (also a bought group seat), and
 /// `/mentorship/my/sessions/X` is `mentor.purchase` (a bought 1:1).
 class NotificationTarget {
@@ -31,6 +31,9 @@ class NotificationTarget {
 
   /// The record the page shows (the API's `targetRef` id), when it is one record.
   String? get recordId => params[_idParam[kind] ?? ''];
+
+  /// The `/mentorship/my?tab=` words that are the mentor's own pages (the API's `mentor.desk`).
+  static const _deskTabs = {'work', 'sales', 'services', 'plans', 'cohorts', 'settings'};
 
   static const _idParam = {
     NotificationKinds.job: 'jobId',
@@ -58,15 +61,20 @@ class NotificationTarget {
     NotificationKinds.learningAssessment: 'courseCode',
     NotificationKinds.learningCourse: 'code',
     NotificationKinds.learningWorkspace: 'code',
+    NotificationKinds.learningLesson: 'lessonId',
     NotificationKinds.learningTeaching: 'batchId',
     NotificationKinds.event: 'eventId',
     NotificationKinds.forumThread: 'slug',
     NotificationKinds.blog: 'slug',
     NotificationKinds.member: 'userId',
+    NotificationKinds.network: 'invitationId',
     NotificationKinds.conversation: 'conversationId',
     NotificationKinds.supportTicket: 'ticketId',
     NotificationKinds.adminSupportTicket: 'ticketId',
     NotificationKinds.product: 'productId',
+    NotificationKinds.group: 'slug',
+    NotificationKinds.groupManage: 'slug',
+    NotificationKinds.groupMembers: 'slug',
   };
 
   @override
@@ -163,10 +171,23 @@ class NotificationTarget {
           });
         }
         if (n == 2 && s[1] == 'my') {
+          // The mentor's pages folded into `/mentorship/my` (8 Nov 2026), so the API's `mentor.desk` comes back as
+          // `?tab=work|sales|services|plans|cohorts|settings` (`&lane=`, `&focus=`): read as the desk, as
+          // `/mentorship/mentor?…` is (until 7 Dec 2026 a new request to be mentored opened the member's own overview).
+          if (_deskTabs.contains(q['tab'])) {
+            return t(NotificationKinds.mentorDesk, {
+              'tab': q['tab'],
+              'lane': q['lane'],
+              'focusId': q['focus'],
+              'sub': q['sub'],
+              'section': q['section'],
+            });
+          }
           return t(NotificationKinds.mentorshipMine, {
             'tab': q['tab'],
             'purchaseId': q['purchase'],
             'concernId': q['concern'],
+            'sub': q['sub'],
           });
         }
         if (n == 3 && s[1] == 'groups') return t(NotificationKinds.mentorshipGroupSession, {'sessionId': s[2]});
@@ -181,7 +202,13 @@ class NotificationTarget {
         if (n == 2 && s[1] == 'mentors') return t(NotificationKinds.mentorDirectory);
         if (n == 2 && s[1] == 'become-a-mentor') return t(NotificationKinds.mentorApplication);
         if (n == 2 && s[1] == 'mentor') {
-          return t(NotificationKinds.mentorDesk, {'tab': q['tab'], 'lane': q['lane'], 'focusId': q['focus']});
+          return t(NotificationKinds.mentorDesk, {
+            'tab': q['tab'],
+            'lane': q['lane'],
+            'focusId': q['focus'],
+            'sub': q['sub'],
+            'section': q['section'],
+          });
         }
       case 'learning':
         if (n >= 3 && n <= 4 && s[1] == 'assessment') {
@@ -189,6 +216,9 @@ class NotificationTarget {
         }
         if (n == 3 && s[1] == 'professional-development') return t(NotificationKinds.learningCourse, {'code': s[2]});
         if (n == 3 && s[1] == 'courses') return t(NotificationKinds.learningWorkspace, {'code': s[2], 'tab': q['tab']});
+        if (n == 5 && s[1] == 'courses' && s[3] == 'learn') {
+          return t(NotificationKinds.learningLesson, {'code': s[2], 'lessonId': s[4]});
+        }
         if (n == 2 && s[1] == 'partners') return t(NotificationKinds.learningPartners, {'apply': q['apply']});
         if (n == 2 && s[1] == 'teaching') return t(NotificationKinds.learningTeaching, {'batchId': q['batch']});
       case 'events':
@@ -201,8 +231,23 @@ class NotificationTarget {
         }
       case 'blogs':
         if (n == 2) return t(NotificationKinds.blog, {'slug': s[1]});
+      case 'groups':
+        // A member group (GROUPS.md §5.5): the Groups page, a group's page, its Manage page on a section, its members.
+        if (n == 1) return t(NotificationKinds.groups, {'tab': q['tab'], 'q': q['q']});
+        if (n == 2) return t(NotificationKinds.group, {'slug': s[1], 'tab': q['tab']});
+        if (n == 3 && s[2] == 'manage') return t(NotificationKinds.groupManage, {'slug': s[1], 'tab': q['tab']});
+        if (n == 3 && s[2] == 'members') return t(NotificationKinds.groupMembers, {'slug': s[1]});
       case 'members':
         if (n == 2) return t(NotificationKinds.member, {'userId': s[1]});
+      case 'network':
+        if (n == 1) {
+          return t(NotificationKinds.network, {
+            'tab': q['tab'],
+            'invitationId': q['focus'],
+            'direction': q['direction'],
+            'list': q['list'],
+          });
+        }
       case 'documents':
         if (n == 1) return t(NotificationKinds.documents);
       case 'messaging':
@@ -344,7 +389,8 @@ abstract final class NotificationKinds {
   /// `/mentorship/my/:mentorshipId?session=&task=` · mentorshipId, sessionId?, taskId?
   static const mentorshipPairing = 'mentorship.pairing';
 
-  /// `/mentorship/my?tab=&purchase=&concern=` · tab?, purchaseId?, concernId?
+  /// `/mentorship/my?tab=&purchase=&concern=&sub=` (any tab but the mentor's own pages) · tab?, purchaseId?,
+  /// concernId?, sub?
   static const mentorshipMine = 'mentorship.mine';
 
   /// `/mentorship/groups/:id` · sessionId
@@ -368,7 +414,8 @@ abstract final class NotificationKinds {
   /// `/mentorship/become-a-mentor`
   static const mentorApplication = 'mentor.application';
 
-  /// `/mentorship/mentor?tab=&lane=&focus=` · tab?, lane?, focusId?
+  /// `/mentorship/my?tab=work|sales|services|plans|cohorts|settings&lane=&focus=` and `/mentorship/mentor?tab=…` ·
+  /// tab?, lane?, focusId?, sub?, section?
   static const mentorDesk = 'mentor.desk';
 
   /// `/mentorship/my/sessions/:purchaseId` (a bought 1:1) · purchaseId, side, purchaseType
@@ -386,6 +433,9 @@ abstract final class NotificationKinds {
 
   /// `/learning/courses/:code?tab=` · code, tab?
   static const learningWorkspace = 'learning.workspace';
+
+  /// `/learning/courses/:code/learn/:lessonId` (a recorded course's lesson) · code, lessonId
+  static const learningLesson = 'learning.lesson';
 
   /// `/admin/learning/:section?` · section?, courseId?, leadId?, assignmentId?
   static const adminLearning = 'admin.learning';
@@ -416,11 +466,30 @@ abstract final class NotificationKinds {
   /// `/manage/articles?edit=` · articleId?
   static const articlesMine = 'articles.mine';
 
+  // Member groups (GROUPS.md §5.5)
+  /// `/groups/:slug?tab=` (a decision on a request to join, a role changed, a post declined, the welcome note) · slug,
+  /// tab? (`about`)
+  static const group = 'group';
+
+  /// `/groups/:slug/manage?tab=` (a request to join, a post held for review) · slug, tab? (`requests`, `pending`…)
+  static const groupManage = 'group.manage';
+
+  /// `/groups/:slug/members` (an invitation accepted) · slug
+  static const groupMembers = 'group.members';
+
+  /// `/groups?tab=` (an invitation to a group) · tab? (`invitations`, `discover`), q?
+  static const groups = 'groups';
+
   /// `/admin/blogs?review=` · articleId?
   static const adminBlogs = 'admin.blogs';
 
   /// `/members/:userId` · userId
   static const member = 'member';
+
+  /// `/network?tab=&focus=&direction=&list=` (an invitation to connect; any other My Network view) · tab?
+  /// (`invitations`, `connections`, `following`, `grow`), invitationId?, direction? (`sent`), list? (`followers`).
+  /// The API sends only invitations (`tab=invitations&focus=<id>`); an acceptance is a `member` notice.
+  static const network = 'network';
 
   /// `/documents`
   static const documents = 'documents';
@@ -492,9 +561,10 @@ abstract final class NotificationKinds {
     adminVerificationCompany, adminCompany, rfqOwner, rfqSupplier, rfqPublic, product, mentorshipPairing,
     mentorshipMine, mentorshipGroupSession, mentorshipProgramme, mentorshipCertificate, mentorshipCpd, mentorProfile,
     mentorDirectory, mentorApplication, mentorDesk, mentorPurchase, adminMentorshipConcern, learningAssessment,
-    learningCourse, learningWorkspace, adminLearning, learningPartners, learningTeaching, event, forumThread, forum,
-    adminForum, blog,
-    articlesMine, adminBlogs, member, documents, adminDocumentReports, conversation, messaging, notifications,
+    learningCourse, learningWorkspace, learningLesson, adminLearning, learningPartners, learningTeaching, event,
+    forumThread, forum, adminForum, blog,
+    articlesMine, group, groupManage, groupMembers, groups, //
+    adminBlogs, member, network, documents, adminDocumentReports, conversation, messaging, notifications,
     adminMessageReports, profile, supportTicket, adminSupportTicket, support, membershipPlans, membershipHistory,
     adminSubscriptions, refer, advertise, dashboard, adminMarketing, adminContact, path, none,
   ];

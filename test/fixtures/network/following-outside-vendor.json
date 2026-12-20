@@ -1,0 +1,32 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/members/me/following?outside=connections",
+    "viewer": "vendor",
+    "viewerId": "cmuwohhe7000gmyasu76joi1p",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:46Z",
+    "ms": 39,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "117",
+      "X-RateLimit-Reset": "60",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"61-GHnY2HlzRuEV5mubLTfrjqfqMjc\""
+    },
+    "state": "Vivek follows only his connections: empty",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": {
+    "data": [],
+    "meta": {
+      "page": 1,
+      "limit": 20,
+      "total": 0,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

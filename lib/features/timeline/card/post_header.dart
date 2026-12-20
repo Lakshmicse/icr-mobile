@@ -22,7 +22,15 @@ import 'card_look.dart';
 /// The rows are placed where Android places them (49 px and 86 px below the photo's top, [CardLook]); Flutter's own
 /// line boxes are a fraction of a dp taller and are not clipped to LinkedIn's.
 class PostHeader extends StatelessWidget {
-  const PostHeader({super.key, required this.item, required this.post, required this.now, this.more, this.hide});
+  const PostHeader({
+    super.key,
+    required this.item,
+    required this.post,
+    required this.now,
+    this.more,
+    this.hide,
+    this.showPlace = true,
+  });
 
   /// The timeline item (its id keys the header).
   final FeedPost item;
@@ -36,6 +44,9 @@ class PostHeader extends StatelessWidget {
   /// The ⋮ and the X, when the header holds them.
   final Widget? more;
   final Widget? hide;
+
+  /// The time row's ` • in <group>` ([TimeRow.showPlace]).
+  final bool showPlace;
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +102,7 @@ class PostHeader extends StatelessWidget {
               right: corners ? CardLook.textRightGap : CardLook.inset,
               top: CardLook.inset + timeTop,
               height: timeRow,
-              child: TimeRow(post: post, now: now),
+              child: TimeRow(post: post, now: now, showPlace: showPlace),
             ),
             if (more != null)
               Positioned(right: CardLook.moreRight, top: CardLook.inset - CardLook.moreRaise, child: more!),
@@ -137,10 +148,14 @@ class _NameRow extends StatelessWidget {
 /// only, one person for followers. A post written to a group, chapter or council adds ` • in <group>`, which opens
 /// its page; the reader's own post waiting for a moderator or for its group's managers says so after it.
 class TimeRow extends StatefulWidget {
-  const TimeRow({super.key, required this.post, required this.now});
+  const TimeRow({super.key, required this.post, required this.now, this.showPlace = true});
 
   final FeedPost post;
   final DateTime now;
+
+  /// Says ` • in <group>`: false only on the post page, under the group row that names the group already
+  /// (GROUPS.md §2.5).
+  final bool showPlace;
 
   /// What a screen reader hears for the audience (LinkedIn's "Visibility: Global").
   static String visibility(PostAudience? audience) => switch (audience) {
@@ -179,7 +194,7 @@ class _TimeRowState extends State<TimeRow> {
       PostAudience.followers => LiGlyph.followers,
       null => null,
     };
-    final group = post.group;
+    final group = widget.showPlace ? post.group : null;
     _group.onTap = group == null ? null : () => context.read<TimelineNav>().openPath(context, group.sitePath);
     final notes = [if (post.pending) 'Awaiting review', if (post.heldForGroup) 'Waiting for the group’s managers'];
     final label = [

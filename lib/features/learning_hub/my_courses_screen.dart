@@ -10,6 +10,7 @@ import '../learning_study/deck_study_screen.dart';
 import '../learning_study/demo_study_repository.dart';
 import '../learning_study/study_models.dart';
 import '../learning_study/study_repository.dart';
+import '../learning_workspace/course_workspace_screen.dart' show openLearnerCourse;
 import '../notifications/notification_scope.dart';
 import 'hub_controller.dart';
 import 'hub_factory.dart';
@@ -74,6 +75,16 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider<LearningController>.value(
     value: _hub.learning,
-    child: LearningScreen(onBack: widget.onBack, title: 'My Courses', routes: widget.routes, onOpenDeck: _openDeck),
+    child: LearningScreen(
+      onBack: widget.onBack,
+      title: 'My Courses',
+      routes: widget.routes,
+      onOpenDeck: _openDeck,
+      // A confirmed or finished place opens the learner's course page, anything else the course sheet, as the
+      // website's tile does (P13); what was done there is shown on the way back.
+      onOpenCourse: (course) => openLearnerCourse(context, course).then((changed) {
+        if (changed && mounted) _hub.learning.refresh();
+      }),
+    ),
   );
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/api/api_client.dart';
@@ -14,6 +15,9 @@ import 'package:icr_mobile/features/account/demo_account_repository.dart';
 import 'package:icr_mobile/features/account/widgets/account_kit.dart' show CoverBand;
 import 'package:icr_mobile/features/profile/profile_drawer.dart';
 import 'package:icr_mobile/features/profile/profile_drawer_data.dart';
+import 'package:icr_mobile/features/shell/app_shell.dart' show AppShell;
+import 'package:icr_mobile/features/workspaces/role_workspaces.dart' show accountMenuFor, startDoorsFor, workspacesFor;
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import 'helpers/feed_fixtures.dart';
@@ -130,10 +134,12 @@ void main() {
       expect(find.byType(ProfileDrawer), findsNothing, reason: 'the menu closes behind it');
     });
 
+    // The place line's connections are a link to My Network's Connections (NETWORK.md D16,
+    // `my_network_wiring_test.dart`); its place, at the start of the line, opens the profile with the rest.
     for (final text in ['Lead Operations Manager at TechCorp', 'Bengaluru, Karnataka · 500+ Connections']) {
       testWidgets('the line "$text" under the name opens the profile too', (tester) async {
         await pumpDrawer(tester, screens: {'/profile': (_) => const Scaffold(body: Text('my profile screen'))});
-        await tester.tap(find.text(text));
+        await tester.tapAt(tester.getTopLeft(find.text(text)) + const Offset(12, 6));
         await tester.pumpAndSettle();
         expect(find.text('my profile screen'), findsOneWidget);
         expect(find.byType(ProfileDrawer), findsNothing);
@@ -218,7 +224,9 @@ void main() {
       await pumpDrawer(tester, api: FakeForum(_memberRoutes()));
       expect(find.text('Bharat Buyer'), findsOneWidget);
       expect(find.text('Lead Operations Manager at TechCorp'), findsOneWidget);
-      expect(find.text('Bengaluru, Karnataka · 267 Connections'), findsOneWidget);
+      // The connections are My Network's count (its summary, NETWORK.md D16), never the follows the member read gives.
+      expect(find.text('Bengaluru, Karnataka'), findsOneWidget);
+      expect(find.textContaining('Connections'), findsNothing);
       expect(find.text('42'), findsOneWidget);
       expect(find.text('Profile Views'), findsOneWidget);
       expect(find.text('1,204'), findsOneWidget);
@@ -246,6 +254,30 @@ void main() {
       expect(find.text('Bengaluru, Mumbai, Delhi & more'), findsOneWidget);
       expect(find.text('Sustainability, ESG & Smart PropTech'), findsOneWidget);
       expect(find.textContaining('CPD'), findsOneWidget, reason: 'only the row\'s own "Earn certified CPD credits"');
+    });
+
+    // Device, 8 Dec 2026: with no place saved, "📍 6 Connections" read as a place. The pin leads a place (design 01:
+    // "Pune, Maharashtra · 312 Connections"), and the count alone stands without it, in line with the name.
+    testWidgets('the pin leads a place only: with no place saved, the connections stand alone', (tester) async {
+      await pumpDrawer(
+        tester,
+        api: FakeForum({}),
+        seed: const ProfileDrawerData(name: 'Pooja Professional', connections: 6),
+      );
+      expect(find.text('6 Connections'), findsOneWidget);
+      expect(find.byIcon(Symbols.location_on), findsNothing);
+      final name = tester.getTopLeft(find.text('Pooja Professional')).dx;
+      expect(tester.getTopLeft(find.text('6 Connections')).dx, name, reason: 'in line with the name above it');
+    });
+
+    testWidgets('a place keeps its pin, with the connections after it', (tester) async {
+      await pumpDrawer(
+        tester,
+        api: FakeForum({}),
+        seed: const ProfileDrawerData(name: 'Pooja Professional', location: 'Pune, Maharashtra', connections: 6),
+      );
+      expect(find.text('Pune, Maharashtra · 6 Connections'), findsOneWidget);
+      expect(find.byIcon(Symbols.location_on), findsOneWidget);
     });
 
     testWidgets('each read fails on its own: the rest of the menu still fills in', (tester) async {
@@ -499,6 +531,11 @@ void main() {
         'Bengaluru, Karnataka · 12 Connections',
       );
       expect(const ProfileDrawerData(name: 'A B', location: 'Pune').locationLine, 'Pune');
+      // A blank place is no place: no pin, and no " · " before the connections.
+      const blank = ProfileDrawerData(name: 'A B', location: ' ', connections: 6);
+      expect(blank.hasPlace, isFalse);
+      expect(blank.locationLine, '6 Connections');
+      expect(const ProfileDrawerData(name: 'A B', location: 'Pune').hasPlace, isTrue);
     });
 
     test('the chapters line is the cities, three at most and "& more" after; no chapter, no line', () {
@@ -542,6 +579,306 @@ void main() {
       expect(const ProfileDrawerData(name: 'Madonna').initials, 'M');
       expect(const ProfileDrawerData(name: '  ').initials, '?');
     });
+  });
+
+  // The owner, 15 Dec 2026, on the menu of members whose mentor profiles were listed: "even though the few profiles
+  // are mentor ... not showing the Mentor Engagements". The session was read at the start and after a few actions only,
+  // so the Mentorship row kept what the member was until a restart. The menu now asks the session to read the person
+  // again each time it opens (`AuthController.freshen`, at most every 30 seconds), and the open menu follows what it
+  // finds. The rows are built here as the app builds them: `_SessionGate` watches the session and builds the shell
+  // again, whose drawer takes its rows from `workspacesFor(user)` and its pill from `mentorStatus` (`lib/app.dart`).
+  // The menu sits in the real `AppShell`'s drawer slot and opens the way the header photo opens it
+  // (`AppShell.openDrawer`), so the shell's part is tested too: it hands the menu built again to the open drawer.
+  group('the session, read again each time the menu opens', () {
+    late DateTime now;
+    late FakeForum api;
+    late AuthController auth;
+    late ProfileDrawerController menu;
+    late Map<String, dynamic> me;
+    Completer<Object?>? held;
+
+    /// A place inside the shell's Home tab, where the header photo opens the menu from.
+    late BuildContext inShell;
+
+    /// Sam, a test persona acting for a company, whose mentor profile is in [mentorStatus] (none when null).
+    Map<String, dynamic> sam({String? mentorStatus}) => {
+      'id': 'me',
+      'email': 'sam@icr.test',
+      'firstName': 'Sam',
+      'lastName': 'Rao',
+      'role': 'PROFESSIONAL',
+      'companyId': 'c-greenleaf',
+      'mentorStatus': mentorStatus,
+    };
+
+    /// The shell with the menu in its drawer slot, signed in as [user] a moment ago, on the test's clock.
+    /// `GET /auth/me` answers [me], or waits for [held] while one is set; every other read of the menu finds nothing.
+    /// [width] is the phone's in physical pixels (1080 is 393 dp at the test phone's 2.75).
+    Future<void> pumpSession(WidgetTester tester, Map<String, dynamic> user, {double width = 1080}) async {
+      // Tall enough to hold the open Mentorship row whole.
+      tester.view.physicalSize = Size(width, 3850);
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.reset);
+      now = DateTime(2026, 12, 15, 14, 19);
+      me = user;
+      held = null;
+      api = FakeForum({'GET /auth/me': (_) => held?.future ?? me});
+      final tokens = MemoryTokens()
+        ..access = 'access'
+        ..refresh = 'refresh';
+      final client = ApiClient(tokens: tokens, baseUrl: 'http://api.test/api/v1')..dio.httpClientAdapter = api;
+      auth = AuthController(api: client, tokens: tokens, clock: () => now);
+      await tester.runAsync(() => auth.adoptSession(accessToken: 'access', refreshToken: 'refresh', user: me));
+      menu = ProfileDrawerController.forSession(api: clientOn(api), auth: auth);
+      addTearDown(menu.dispose);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthController>.value(value: auth),
+            ChangeNotifierProvider<ProfileDrawerController>.value(value: menu),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            home: Builder(
+              builder: (context) {
+                final user = context.watch<AuthController>().user!;
+                // As `_Home` does: a new menu for the session as it is now, handed to the same shell.
+                return AppShell(
+                  home: Builder(
+                    builder: (tab) {
+                      inShell = tab;
+                      return const Center(child: Text('the page'));
+                    },
+                  ),
+                  drawer: ProfileDrawer(
+                    workspaces: workspacesFor(user, opens: (_) => true),
+                    account: accountMenuFor(user),
+                    doors: startDoorsFor(user),
+                    mentorStatus: user.mentorStatus,
+                    onOpenSection: (_, _) {},
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+    }
+
+    /// How many times the person was read (`GET /auth/me`).
+    int reads() => api.to('GET', '/auth/me').length;
+
+    /// Lets the fake API's answers arrive, then draws.
+    Future<void> settleMenu(WidgetTester tester) async {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pumpAndSettle();
+    }
+
+    /// Opens the menu as the header photo does.
+    Future<void> openMenu(WidgetTester tester) async {
+      AppShell.openDrawer(inShell);
+      await settleMenu(tester);
+      expect(
+        find.descendant(of: find.byType(AppShell), matching: find.byType(ProfileDrawer)),
+        findsOneWidget,
+        reason: 'the menu is the shell\'s own drawer',
+      );
+    }
+
+    /// Closes the menu with Back, which the shell turns into closing its drawer.
+    Future<void> closeMenu(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await settleMenu(tester);
+      expect(find.byType(ProfileDrawer), findsNothing);
+    }
+
+    /// Opens the menu with the Mentorship row dropped down.
+    Future<void> openMentorship(WidgetTester tester) async {
+      await openMenu(tester);
+      await tester.tap(find.byKey(const ValueKey('workspace-mentorship')));
+      await settleMenu(tester);
+    }
+
+    /// The pages the Mentorship row lists, in order.
+    List<String> mentorshipPages(WidgetTester tester) => [
+      for (var j = 0; j < 6; j++)
+        if (find.byKey(ValueKey('workspace-mentorship-$j')).evaluate().isNotEmpty)
+          tester
+              .widget<Text>(
+                find.descendant(of: find.byKey(ValueKey('workspace-mentorship-$j')), matching: find.byType(Text)).first,
+              )
+              .data!,
+    ];
+
+    /// [text] beside the Mentorship row's name (the listing's pill).
+    Finder besideMentorship(String text) =>
+        find.descendant(of: find.byKey(const ValueKey('workspace-mentorship')), matching: find.text(text));
+
+    testWidgets('opening the menu reads the session again, at most every 30 seconds', (tester) async {
+      await pumpSession(tester, sam());
+      // Signed in a moment ago: the session is fresh.
+      await openMenu(tester);
+      expect(reads(), 0);
+      await closeMenu(tester);
+
+      now = now.add(const Duration(seconds: 31));
+      await openMenu(tester);
+      expect(reads(), 1);
+      await closeMenu(tester);
+
+      // Opened again at once: the person was read a moment ago.
+      await openMenu(tester);
+      expect(reads(), 1);
+      await closeMenu(tester);
+
+      now = now.add(const Duration(seconds: 31));
+      await openMenu(tester);
+      expect(reads(), 2);
+    });
+
+    testWidgets('a profile listed while the menu is open: My Mentor Engagements and Available, read as a mentor\'s', (
+      tester,
+    ) async {
+      await pumpSession(tester, sam(mentorStatus: 'DRAFT'));
+      held = Completer<Object?>();
+      now = now.add(const Duration(seconds: 31));
+      await openMentorship(tester);
+      expect(reads(), 1, reason: 'asked as the menu opened; the answer is on its way');
+      expect(mentorshipPages(tester), ['My Mentoring', 'My Mentoring Sessions', 'My Mentor Profile']);
+      expect(besideMentorship('Available'), findsNothing);
+      expect(menu.data.mentorAsks, isNull);
+
+      // Submitted on the website, and listed at once (since 30 Nov 2026).
+      held!.complete(sam(mentorStatus: 'APPROVED'));
+      await settleMenu(tester);
+      expect(mentorshipPages(tester), ['My Mentoring', 'My Mentor Engagements', 'My Mentoring Sessions']);
+      expect(besideMentorship('Available'), findsOneWidget);
+      // The menu read what it shows again, now with what waits on a mentor (My Mentor Engagements' count).
+      expect(menu.data.mentorAsks, isNotNull);
+    });
+
+    testWidgets('a mentor who pauses: the pill reads Paused, and the mentor\'s pages stay', (tester) async {
+      await pumpSession(tester, sam(mentorStatus: 'APPROVED'));
+      held = Completer<Object?>();
+      now = now.add(const Duration(seconds: 31));
+      await openMentorship(tester);
+      expect(besideMentorship('Available'), findsOneWidget);
+
+      held!.complete(sam(mentorStatus: 'PAUSED'));
+      await settleMenu(tester);
+      expect(besideMentorship('Paused'), findsOneWidget);
+      expect(besideMentorship('Available'), findsNothing);
+      expect(mentorshipPages(tester), ['My Mentoring', 'My Mentor Engagements', 'My Mentoring Sessions']);
+    });
+
+    testWidgets('the pill\'s word is 12 sp, and its row still fits a 360 dp phone with text at 1.3', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      // 360 dp at the test phone's 2.75. "Available" is the wider of the pill's two words.
+      await pumpSession(tester, sam(mentorStatus: 'APPROVED'), width: 990);
+      await openMenu(tester);
+
+      final pill = besideMentorship('Available');
+      // The design's 11 is drawn at the app's smallest step, 12 (`AppText.sp`; a 12 there would draw 13).
+      expect(tester.widget<Text>(pill).style!.fontSize, 12, reason: 'nothing in the app under 12 sp (owner)');
+      expect(tester.takeException(), isNull, reason: 'the row does not overflow');
+      // The row's name stays whole beside the pill: it would be cut short (ellipsised) before the row overflowed.
+      final name = find.descendant(
+        of: find.byKey(const ValueKey('workspace-mentorship')),
+        matching: find.text('Mentorship'),
+      );
+      expect(tester.renderObject<RenderParagraph>(name).didExceedMaxLines, isFalse);
+      expect(tester.getRect(pill).right, lessThanOrEqualTo(tester.getRect(find.byType(ProfileDrawer)).right));
+    });
+
+    testWidgets('a profile withdrawn: My Mentor Engagements and the pill go, and My Mentor Profile is back', (
+      tester,
+    ) async {
+      await pumpSession(tester, sam(mentorStatus: 'APPROVED'));
+      held = Completer<Object?>();
+      now = now.add(const Duration(seconds: 31));
+      await openMentorship(tester);
+      expect(mentorshipPages(tester), ['My Mentoring', 'My Mentor Engagements', 'My Mentoring Sessions']);
+      expect(menu.data.mentorAsks, isNotNull);
+
+      held!.complete(sam(mentorStatus: 'DRAFT'));
+      await settleMenu(tester);
+      expect(mentorshipPages(tester), ['My Mentoring', 'My Mentoring Sessions', 'My Mentor Profile']);
+      expect(besideMentorship('Available'), findsNothing);
+      expect(menu.data.mentorAsks, isNull);
+    });
+
+    testWidgets('an application started since (DRAFT): My Mentor Profile in place of Become a Mentor', (tester) async {
+      await pumpSession(tester, sam());
+      held = Completer<Object?>();
+      now = now.add(const Duration(seconds: 31));
+      await openMentorship(tester);
+      expect(mentorshipPages(tester), ['My Mentoring', 'My Mentoring Sessions', 'Become a Mentor']);
+
+      held!.complete(sam(mentorStatus: 'DRAFT'));
+      await settleMenu(tester);
+      expect(mentorshipPages(tester), ['My Mentoring', 'My Mentoring Sessions', 'My Mentor Profile']);
+    });
+
+    testWidgets('the same person read again, or a read that fails: nothing changes and the menu is not read again', (
+      tester,
+    ) async {
+      await pumpSession(tester, sam(mentorStatus: 'APPROVED'));
+      now = now.add(const Duration(seconds: 31));
+      await openMentorship(tester);
+      expect(reads(), 1);
+      expect(api.to('GET', '/users/me/profile'), hasLength(1), reason: 'the first open reads the menu, once');
+      final pages = mentorshipPages(tester);
+      expect(pages, ['My Mentoring', 'My Mentor Engagements', 'My Mentoring Sessions']);
+      await closeMenu(tester);
+
+      api.routes['GET /auth/me'] = (_) => (503, '{"statusCode":503,"message":"Busy"}');
+      now = now.add(const Duration(seconds: 31));
+      await openMentorship(tester);
+      expect(reads(), 2);
+      expect(mentorshipPages(tester), pages);
+      expect(besideMentorship('Available'), findsOneWidget);
+      expect(api.to('GET', '/users/me/profile'), hasLength(1), reason: 'nothing changed, so nothing is read again');
+      expect(tester.takeException(), isNull);
+    });
+
+    test(
+      'a session read anew while the menu is being read: the menu reads again once that read ends, as it is now',
+      () async {
+        final profile = Completer<Object?>();
+        var member = sam(mentorStatus: 'DRAFT');
+        final server = FakeForum({
+          'GET /auth/me': (_) => member,
+          // The menu's first read of the profile waits; later ones find nothing.
+          'GET /users/me/profile': (_) =>
+              profile.isCompleted ? (404, '{"statusCode":404,"message":"Not found"}') : profile.future,
+        });
+        final tokens = MemoryTokens()
+          ..access = 'access'
+          ..refresh = 'refresh';
+        final client = ApiClient(tokens: tokens, baseUrl: 'http://api.test/api/v1')..dio.httpClientAdapter = server;
+        final session = AuthController(api: client, tokens: tokens);
+        addTearDown(session.dispose);
+        await session.adoptSession(accessToken: 'access', refreshToken: 'refresh', user: member);
+        final drawer = ProfileDrawerController.forSession(api: clientOn(server), auth: session);
+        addTearDown(drawer.dispose);
+
+        // The menu's first read, as an applicant: nothing is read for a mentor.
+        final reading = drawer.refresh();
+        for (var i = 0; i < 100 && server.to('GET', '/users/me/profile').isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        // Meanwhile the person is read again and found listed (as the menu's own `freshen`, or Become a Mentor, finds).
+        member = sam(mentorStatus: 'APPROVED');
+        await session.refreshUser();
+        expect(drawer.data.mentorAsks, isNull, reason: 'the read under way asked as an applicant');
+
+        profile.complete(null);
+        await reading;
+        expect(server.to('GET', '/users/me/profile'), hasLength(2), reason: 'read again once the first read ended');
+        expect(drawer.data.mentorAsks, isNotNull, reason: 'the second read asked as a mentor');
+      },
+    );
   });
 }
 

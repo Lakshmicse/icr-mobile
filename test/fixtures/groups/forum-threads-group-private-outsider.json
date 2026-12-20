@@ -1,0 +1,21 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/forum/threads?groupSlug=facility-heads-check-mwswohea&sort=newest&page=1&limit=10",
+    "viewer": "companyadmin@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:18:30.370Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "data": [],
+    "meta": {
+      "page": 1,
+      "limit": 10,
+      "total": 0,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

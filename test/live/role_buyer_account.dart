@@ -25,9 +25,9 @@ import 'package:icr_mobile/features/contact/contact_models.dart';
 import 'package:icr_mobile/features/contact/contact_screen.dart';
 import 'package:icr_mobile/features/marketplace/api_marketplace_repository.dart';
 import 'package:icr_mobile/features/marketplace/marketplace_filters.dart';
-import 'package:icr_mobile/features/network/api_network_repository.dart';
-import 'package:icr_mobile/features/network/network_controller.dart';
-import 'package:icr_mobile/features/network/network_screen.dart';
+import 'package:icr_mobile/features/network/connections/api_connections_repository.dart';
+import 'package:icr_mobile/features/network/my_network/landing/my_network_screen.dart';
+import 'package:icr_mobile/features/network/my_network/my_network_controller.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/fonts.dart';
@@ -229,17 +229,18 @@ void roleBuyerAccount() {
       },
     );
 
-    liveTest('Network: the feed, suggestions, following and followers read, and a follow is put back', () async {
+    // My Network's source (NETWORK.md D14: the follow-only network package is retired).
+    liveTest('Network: the summary, suggestions, following and followers read, and a follow is put back', () async {
       for (final w in await everyone()) {
-        final repo = ApiNetworkRepository(api: w.api);
-        await repo.feed();
-        final suggestions = await repo.suggestions();
-        await repo.following();
-        await repo.followers(w.id);
+        final repo = ApiConnectionsRepository(api: w.api);
+        await repo.summary();
+        final suggestions = (await repo.suggestions()).people;
+        await repo.myFollowing();
+        await repo.myFollowers(w.id);
         final target = suggestions.firstWhere((p) => p.id != w.id, orElse: () => throw StateError('no one to follow'));
         await repo.follow(target.id);
         await repo.unfollow(target.id);
-        record('Network: feed, suggestions, following, followers, follow', w.person, 'works');
+        record('Network: summary, suggestions, following, followers, follow', w.person, 'works');
       }
     });
 
@@ -349,11 +350,11 @@ void roleBuyerAccount() {
           expect(text, contains('Jobs'));
           await unmount(tester);
 
-          final network = NetworkController(ApiNetworkRepository(api: w.api));
+          final network = MyNetworkController(repository: ApiConnectionsRepository(api: w.api));
           await loadScreen(
             tester,
-            NetworkScreen(),
-            providers: [ChangeNotifierProvider<NetworkController>.value(value: network)],
+            const MyNetworkScreen(),
+            providers: [ChangeNotifierProvider<MyNetworkController>.value(value: network)],
             appProviders: client,
             size: size,
           );

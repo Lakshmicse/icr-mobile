@@ -74,7 +74,9 @@ class StatsCard extends StatelessWidget {
                     Text(s.menteesCaption, style: MentorText.statCaption),
                     if (s.menteesNote != null) ...[
                       const SizedBox(height: 9.5),
-                      Text(s.menteesNote!, style: MentorText.statCaption, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      // Two lines: beside the languages the cell is too narrow for "Taking new mentees" on one, and
+                      // the 12 sp floor keeps the words from shrinking (design 16 reads it whole).
+                      Text(s.menteesNote!, style: MentorText.statCaption, maxLines: 2, overflow: TextOverflow.ellipsis),
                     ],
                   ],
                 ),

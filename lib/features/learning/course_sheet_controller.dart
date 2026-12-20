@@ -1,20 +1,49 @@
+import 'dart:async' show unawaited;
+
+import 'package:dio/dio.dart' show DioException;
 import 'package:flutter/foundation.dart';
 
 import '../../core/api/api_error.dart';
 import '../../core/store_rules.dart';
+import '../payments/checkout_start.dart';
+import 'enrol/course_offer.dart';
+import 'enrol/course_sales.dart';
 import 'learning_models.dart';
 import 'learning_repository.dart';
 import 'notify_safely.dart';
+import 'related_courses.dart';
 
 /// One course's sheet: the course in full, the tab and run the person is
 /// looking at, what a past learner said, and the person's actions on it.
+///
+/// A place is taken as the website's enrolment panel takes it (`EnrollPanel.tsx`): a priced place is quoted first
+/// ([quote]), which says whether it is bought here ([payable]) and whether a plan place covers it ([covered]); the
+/// quote is asked again whenever the run, the code or the plan place changes, and a late answer to an older question
+/// is dropped.
 class CourseSheetController extends ChangeNotifier with NotifySafely {
-  CourseSheetController({required this.repository, required Course seed, this.onChanged}) : _course = seed;
+  CourseSheetController({
+    required this.repository,
+    required Course seed,
+    this.onChanged,
+    CourseSales? sales,
+    List<Course> catalogue = const [],
+    DateTime Function()? now,
+  }) : _course = seed,
+       sales = sales ?? (repository is CourseSales ? repository as CourseSales : null),
+       _catalogue = catalogue,
+       _now = now ?? DateTime.now;
 
   final LearningRepository repository;
 
+  /// Prices and sells a place; null on a source that cannot, where a place is requested, as the website requests
+  /// one while payments are not configured.
+  final CourseSales? sales;
+
   /// Tells the list when the course's enrolment changes.
   final ValueChanged<Course>? onChanged;
+
+  /// The clock a run's closing time and offer are read against; a test sets it.
+  final DateTime Function() _now;
 
   /// Runs shown under a tab before "See More Dates".
   static const previewRuns = 3;
@@ -24,12 +53,27 @@ class CourseSheetController extends ChangeNotifier with NotifySafely {
   bool _allReviews = false;
   bool _loading = true;
   bool _enrolling = false;
+  bool _busy = false;
   bool _withdrawing = false;
   String? _withdrawError;
   String? _error;
   DeliveryMode _mode = DeliveryMode.inPerson;
   String? _runId;
   bool _allDates = false;
+
+  CourseQuote? _quote;
+  String? _quoteError;
+  bool _quoting = false;
+  bool _quoteAsked = false;
+  int _quoteSeq = 0;
+  String _couponCode = '';
+  bool _usePlace = true;
+  bool _checkingOut = false;
+  String? _checkoutError;
+  bool _simulated = false;
+  bool _modeAsked = false;
+  List<Course> _catalogue;
+  bool _catalogueLoading = false;
 
   Course get course => _course;
 
@@ -68,6 +112,9 @@ class CourseSheetController extends ChangeNotifier with NotifySafely {
   bool get enrolling => _enrolling;
   bool get withdrawing => _withdrawing;
 
+  /// A paid place is being taken: the payment, then the places read again.
+  bool get busy => _busy;
+
   /// The API's sentence when it refused to take a place back (a paid one is withdrawn by ICR).
   String? get withdrawError => _withdrawError;
 
@@ -98,22 +145,103 @@ class CourseSheetController extends ChangeNotifier with NotifySafely {
     return null;
   }
 
-  /// A place on what is selected costs money, so it is bought on the website.
-  /// A full run's waitlist stays free.
-  bool get paidPlace {
+  // --- the place and its price ---------------------------------------------------------------------------------
+
+  /// A place on what is selected costs money (website: `access === 'PAID'` and a price above 0).
+  bool get priced => _course.paidAccess && (_course.priceFor(selectedRun) ?? 0) > 0;
+
+  /// The selected run (or the course, with none) has no seat left.
+  bool get full => selectedRun?.full ?? _course.full;
+
+  /// A full run takes waitlist places.
+  bool get waitlistOn => selectedRun?.waitlistEnabled ?? _course.waitlistEnabled;
+
+  /// A priced place that is not full; [payable] says whether it is bought here.
+  bool get paidPlace => priced && !full;
+
+  /// Enrolment has closed: on the whole course; with nothing to join (no run and no cohort date, unless the course
+  /// is recorded, which is enrolled on as a whole); or once the selected run's own closing time has passed (strictly
+  /// before now, as the website's panel and the API compare it), or with no run the course's. Unlike the website, a
+  /// run with no closing time of its own is not closed here at its start (the owner's call under B5, 11 Dec 2026):
+  /// the public list holds only runs still to come, and the API's refusal ("Enrolment for this batch has closed.")
+  /// is shown if one has begun.
+  bool get closed {
+    if (!_course.enrollmentOpen) return true;
     final run = selectedRun;
-    final full = run?.full ?? _course.full;
-    return _course.isPaid(run) && !full;
+    if (run == null && !_course.recorded && _course.runs.isEmpty && _course.batchStartsAt == null) return true;
+    final closes = run == null ? _course.enrollmentClosesAt : run.enrollmentClosesAt;
+    return closes != null && closes.isBefore(_now());
   }
 
-  /// What the big button says.
+  /// The quote is asked for only when this member could take a priced place now (website `:298`).
+  bool get wantsQuote => sales != null && priced && !_course.enrolled && !closed && !full;
+
+  /// The last answer to the quote, kept on screen while the next is asked; null while none is wanted.
+  CourseQuote? get quote => wantsQuote ? _quote : null;
+
+  /// A quote is out.
+  bool get quoting => _quoting;
+
+  /// Why the last quote was refused ("Insufficient role permissions", no connection); null after one that came
+  /// back. The place is then not taken: the button asks once more and says this if it is refused again (B5).
+  String? get quoteError => wantsQuote ? _quoteError : null;
+
+  /// A priced place whose first quote has not come back: the button cannot yet say what it does.
+  bool get firstQuotePending => wantsQuote && !_quoteAsked;
+
+  /// The place is bought here (a checkout), not requested.
+  bool get payable => wantsQuote && _quote?.payable == true;
+
+  /// A course place from the member's plan pays for the whole place.
+  bool get covered => payable && _quote!.coveredByPlace;
+
+  /// The code the member applied, upper case; empty when none.
+  String get couponCode => _couponCode;
+
+  /// Spend a plan place on this one (on unless the member turns it off).
+  bool get usePlace => _usePlace;
+
+  /// A checkout is being started.
+  bool get checkingOut => _checkingOut;
+
+  /// Why the checkout could not start, said in the enrol sheet.
+  String? get checkoutError => _checkoutError;
+
+  /// The server takes no real payment, so the enrol sheet says so (`TestModeNote`).
+  bool get simulated => _simulated;
+
+  /// The price on the sheet, for every member (website `shownPrice`): the quote's figures when there is one,
+  /// else the selected run's price and its offer by the rule checkout prices by.
+  ShownPrice get shownPrice {
+    final q = quote;
+    if (q != null && q.listPaisa > 0) {
+      return ShownPrice(
+        listPaisa: q.listPaisa,
+        offerPaisa: q.offerPaisa,
+        percent: q.offerPercent,
+        endsOn: q.offerEndsOn,
+      );
+    }
+    final list = priced ? (_course.priceFor(selectedRun) ?? 0) : 0;
+    if (list <= 0) return ShownPrice.none;
+    final offer = runOffer(selectedRun, now: _now());
+    return ShownPrice(
+      listPaisa: list,
+      offerPaisa: offer == null ? 0 : offerPaisa(list, offer.percent),
+      percent: offer?.percent ?? 0,
+      endsOn: offer?.endsOn,
+    );
+  }
+
+  /// What the big button says, in this order: a place held, enrolment closed, a full run, a place the plan covers,
+  /// a place bought here (not in an App Store build), else a requested or free place.
   String get ctaLabel {
     final mine = _course.enrolment;
     if (mine != null && mine.status.active) return mine.status.label.toUpperCase();
-    if (_course.closed) return 'ENROLMENT CLOSED';
-    final run = selectedRun;
-    if (run?.full ?? _course.full) return (run?.waitlistEnabled ?? _course.waitlistEnabled) ? 'JOIN WAITLIST' : 'FULL';
-    if (paidPlace && !StoreRules.sellsDigitalGoods) return notSoldLabel;
+    if (closed) return 'REGISTER INTEREST';
+    if (full) return waitlistOn ? 'JOIN THE WAITLIST' : 'FULL';
+    if (covered) return 'BOOK WITH MY PLAN';
+    if (payable) return StoreRules.sellsDigitalGoods ? 'ADD TO CART' : notSoldLabel;
     return 'ENROL NOW';
   }
 
@@ -121,8 +249,61 @@ class CourseSheetController extends ChangeNotifier with NotifySafely {
   static const notSoldLabel = 'NOT AVAILABLE IN THE APP';
 
   bool get canAct =>
-      !_course.enrolled && !_course.closed && !_enrolling && ctaLabel != 'FULL' && ctaLabel != notSoldLabel;
+      !_course.enrolled &&
+      !_enrolling &&
+      !_busy &&
+      !_checkingOut &&
+      !firstQuotePending &&
+      ctaLabel != 'FULL' &&
+      ctaLabel != notSoldLabel;
 
+  // --- the catalogue -------------------------------------------------------------------------------------------
+
+  /// The courses the cart and the sheet's foot suggest from.
+  List<Course> get catalogue => _catalogue;
+
+  /// The catalogue is being read, for a sheet opened without it.
+  bool get catalogueLoading => _catalogueLoading;
+
+  /// Up to [limit] other taught courses, best first (`rankRelatedCourses`).
+  List<Course> related(int limit) => rankRelatedCourses(_catalogue, _course, limit);
+
+  // --- actions -------------------------------------------------------------------------------------------------
+
+  /// Runs [work] as one action on the place (the payment, then the reload): the buttons are faded and a second tap
+  /// does nothing until it is over.
+  Future<void> whileBusy(Future<void> Function() work) async {
+    if (_busy) return;
+    _busy = true;
+    notifyListeners();
+    try {
+      await work();
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Reads the member's places afresh, then the course, and tells the list. After a checkout, whatever its outcome:
+  /// the course is otherwise read against the places the repository read when the sheet opened, which do not hold a
+  /// place the payment has just confirmed.
+  Future<void> reloadPlaces() async {
+    try {
+      await repository.myEnrolments();
+    } on Object catch (_) {
+      // The course is read again all the same; it says what it can.
+    }
+    await load();
+    onChanged?.call(_course);
+  }
+
+  /// After a payment, whatever came of it: the places read afresh (the website's `useCourseCheckout` invalidates
+  /// `my-enrollments`).
+  Future<void> afterPayment() => reloadPlaces();
+
+  /// Reads the course in full; for a priced place, the first quote and the payments mode before the button is drawn
+  /// (so it says the right thing on its first frame); then the reviews; then, for a sheet opened without the
+  /// catalogue, the catalogue the cart and the foot suggest from.
   Future<void> load() async {
     _loading = true;
     _error = null;
@@ -131,6 +312,12 @@ class CourseSheetController extends ChangeNotifier with NotifySafely {
       final full = await repository.detail(_course);
       _course = _course.copyWith(detail: full);
       _pickDefaults();
+      if (wantsQuote) {
+        // The course is drawn at once, its buttons faded until the quote says what they do ([firstQuotePending]).
+        notifyListeners();
+        await _ask();
+        if (isDisposed) return;
+      }
       _loading = false;
       notifyListeners();
       _reviews = await repository.reviews(_course);
@@ -139,6 +326,79 @@ class CourseSheetController extends ChangeNotifier with NotifySafely {
       _loading = false;
     }
     notifyListeners();
+    if (_catalogue.isEmpty && !_catalogueLoading && !isDisposed) unawaited(_loadCatalogue());
+  }
+
+  Future<void> _loadCatalogue() async {
+    _catalogueLoading = true;
+    notifyListeners();
+    try {
+      _catalogue = await repository.courses();
+    } on Object catch (_) {
+      // Nothing to suggest; the sections that would are not drawn.
+    }
+    _catalogueLoading = false;
+    notifyListeners();
+  }
+
+  Future<void> _readMode() async {
+    final source = sales;
+    if (source == null) return;
+    try {
+      _simulated = await source.paymentsSimulated();
+    } on Object catch (_) {
+      _simulated = false;
+    }
+  }
+
+  /// Asks the quote again when one is wanted; the old one stays on screen until the answer comes.
+  Future<void> requote() async {
+    if (!wantsQuote) return;
+    final asking = _ask();
+    notifyListeners();
+    await asking;
+    notifyListeners();
+  }
+
+  /// One question to the quote; the first one, wherever it is asked from (the sheet opening, a run picked after a
+  /// full one, a withdrawal), also reads the payments mode, as the website's `TestModeNote` reads it whenever the
+  /// breakdown shows.
+  Future<void> _ask() async {
+    if (sales == null) return;
+    if (_modeAsked) return _askQuote();
+    _modeAsked = true;
+    await Future.wait([_askQuote(), _readMode()]);
+  }
+
+  /// The quote itself. A failed one leaves no quote, so the place is requested and the API's sentence explains if it
+  /// refuses (as on the website). An answer to an older question is dropped.
+  Future<void> _askQuote() async {
+    final source = sales;
+    if (source == null) return;
+    final seq = ++_quoteSeq;
+    _quoting = true;
+    try {
+      final answer = await source.quote(
+        _course,
+        run: selectedRun,
+        couponCode: _couponCode.isEmpty ? null : _couponCode,
+        usePlace: _usePlace,
+      );
+      if (seq == _quoteSeq) {
+        _quote = answer;
+        _quoteError = null;
+      }
+    } on Object catch (e) {
+      if (seq == _quoteSeq) {
+        _quote = null;
+        _quoteError = ApiError.from(e).message;
+      }
+    } finally {
+      if (seq == _quoteSeq) {
+        _quoting = false;
+        _quoteAsked = true;
+      }
+    }
   }
 
   void _pickDefaults() {
@@ -167,11 +427,14 @@ class CourseSheetController extends ChangeNotifier with NotifySafely {
     final inMode = runsInMode;
     _runId = inMode.isEmpty ? null : inMode.first.id;
     notifyListeners();
+    unawaited(requote());
   }
 
   void selectRun(CourseRun run) {
+    final changed = run.id != _runId;
     _runId = run.id;
     notifyListeners();
+    if (changed) unawaited(requote());
   }
 
   void toggleAllDates() {
@@ -179,12 +442,67 @@ class CourseSheetController extends ChangeNotifier with NotifySafely {
     notifyListeners();
   }
 
-  /// Takes the place at once; a sentence when the API refuses, after taking
-  /// it back.
-  Future<String?> enrol() async {
+  /// Applies a discount code as typed: trimmed and upper case (website `onApply`).
+  Future<void> applyCode(String code) async {
+    final clean = code.trim().toUpperCase();
+    if (clean.isEmpty || clean == _couponCode) return;
+    _couponCode = clean;
+    await requote();
+  }
+
+  Future<void> removeCode() async {
+    if (_couponCode.isEmpty) return;
+    _couponCode = '';
+    await requote();
+  }
+
+  /// Spends a plan place on this one, or pays instead.
+  Future<void> setUsePlace(bool use) async {
+    if (use == _usePlace) return;
+    _usePlace = use;
+    await requote();
+  }
+
+  /// Starts buying the place: the gateway's form, or `devActivated`. Null when it could not start; the sentence is
+  /// then in [checkoutError] and the quote is asked again (a plan place may have been spent meanwhile, website 409).
+  Future<CheckoutStart?> startCheckout() async {
+    final source = sales;
+    if (source == null || _checkingOut) return null;
+    _checkingOut = true;
+    _checkoutError = null;
+    notifyListeners();
+    try {
+      return await source.checkout(
+        _course,
+        run: selectedRun,
+        couponCode: covered || _couponCode.isEmpty ? null : _couponCode,
+        usePlace: _usePlace,
+      );
+    } on Object catch (e) {
+      _checkoutError = _sentence(e, 'Could not start the payment.');
+      unawaited(requote());
+      return null;
+    } finally {
+      _checkingOut = false;
+      notifyListeners();
+    }
+  }
+
+  /// Forgets what the enrol sheet said last, as it opens again.
+  void clearCheckoutError() {
+    if (_checkoutError == null) return;
+    _checkoutError = null;
+    notifyListeners();
+  }
+
+  /// Takes the place at once; a sentence when the API refuses, after taking it back. [note] is what the member wants
+  /// the institute to know, sent only when there is one, through [sales] (with no note the place is requested as
+  /// before).
+  Future<String?> enrol({String? note}) async {
     final run = selectedRun;
     final before = _course.enrolment;
-    final status = (run?.full ?? _course.full) ? EnrolmentStatus.waitlisted : EnrolmentStatus.pending;
+    final status = full ? EnrolmentStatus.waitlisted : EnrolmentStatus.pending;
+    final said = note?.trim() ?? '';
     _enrolling = true;
     _set(
       _course.copyWith(
@@ -192,17 +510,24 @@ class CourseSheetController extends ChangeNotifier with NotifySafely {
       ),
     );
     try {
-      final mine = await repository.enrol(_course, run: run);
+      final source = sales;
+      final mine = said.isNotEmpty && source != null
+          ? await source.enrolWithNote(_course, run: run, note: said)
+          : await repository.enrol(_course, run: run);
       _set(_course.copyWith(enrolment: mine));
       return null;
     } catch (e) {
       _set(before == null ? _course.copyWith(clearEnrolment: true) : _course.copyWith(enrolment: before));
-      return ApiError.from(e).message;
+      return _sentence(e, 'Could not complete your enrolment.');
     } finally {
       _enrolling = false;
       notifyListeners();
     }
   }
+
+  /// The API's sentence for a refusal or a lost connection, else the website's own words for what failed.
+  static String _sentence(Object error, String otherwise) =>
+      error is ApiError || error is DioException ? ApiError.from(error).message : otherwise;
 
   /// Takes the place back, as the website's Withdraw does: the sheet offers "add to cart" again at once. A
   /// sentence when the API refuses (a paid place is withdrawn by ICR), kept in [withdrawError] for the sheet to show.
@@ -218,6 +543,8 @@ class CourseSheetController extends ChangeNotifier with NotifySafely {
       try {
         _course = _course.copyWith(detail: await repository.detail(_course));
       } catch (_) {}
+      // The place is open again, so its price is asked again.
+      if (wantsQuote) await _ask();
       return null;
     } catch (e) {
       _withdrawError = ApiError.from(e).message;

@@ -262,7 +262,7 @@ class _SessionTimeFormState extends State<SessionTimeForm> {
                 final slots = snap.data ?? const <Slot>[];
                 final own = _at != null && !slots.any((s) => s.at.isAtSameMomentAs(_at!));
                 return FieldBlock(
-                  label: slots.isEmpty ? 'Date and Time' : 'Free Times in ${mentor ? 'Your' : 'Their'} Hours',
+                  label: slots.isEmpty ? 'Date and Time' : 'Free Times in ${mentor ? 'My' : 'Their'} Hours',
                   help: slots.isEmpty
                       ? 'No open times in the next two weeks. Select a day and time.'
                       : 'Times are shown in your phone\'s time zone. A time outside the mentor\'s hours or overlapping another session is not accepted.',
@@ -626,9 +626,13 @@ class _MeetingLinkFormState extends State<MeetingLinkForm> {
 // ---------------------------------------------------------------------------
 
 class GoalForm extends StatefulWidget {
-  const GoalForm({super.key, required this.controller});
+  const GoalForm({super.key, required this.controller, this.withName});
 
   final PairingController controller;
+
+  /// The first name of the person the goal is with, when the screen behind the form does not show them (a side's
+  /// Goals tab): "A goal you and Rahul agree to work towards."
+  final String? withName;
 
   @override
   State<GoalForm> createState() => _GoalFormState();
@@ -671,9 +675,12 @@ class _GoalFormState extends State<GoalForm> {
 
   @override
   Widget build(BuildContext context) {
+    final name = widget.withName?.trim() ?? '';
     return MentoringForm(
       title: 'Add a Goal',
-      subtitle: 'A goal you both agree to work towards. Either of you can update it.',
+      subtitle: name.isEmpty
+          ? 'A goal you both agree to work towards. Either of you can update it.'
+          : 'A goal you and $name agree to work towards. Either of you can update it.',
       submitLabel: 'Add Goal',
       busy: _busy,
       problem: _problem,
@@ -686,7 +693,9 @@ class _GoalFormState extends State<GoalForm> {
             controller: _title,
             maxLength: 200,
             style: MentoringText.formInput,
-            decoration: fieldDecoration('Lead a site audit on my own'),
+            // Either side may add the goal, so the example is in no one's voice (the website's: "Lead a full RFQ
+            // cycle end to end").
+            decoration: fieldDecoration('Lead a site audit end to end'),
           ),
         ),
         FieldBlock(

@@ -40,7 +40,8 @@ import 'helpers/community_fakes.dart';
 import 'helpers/fonts.dart';
 import 'package:icr_mobile/features/payments/payment_screen.dart';
 import 'package:icr_mobile/features/payments/checkout_start.dart';
-import 'package:icr_mobile/features/learning/course_checkout.dart';
+
+import 'learning_enrol_fakes.dart';
 
 class _NoTokens extends TokenStore {
   @override
@@ -165,6 +166,7 @@ CourseRun _run(
   int capacity = 20,
   int remaining = 20,
   bool full = false,
+  DateTime? closes,
 }) => CourseRun(
   id: id,
   courseId: 'c-RICH',
@@ -172,6 +174,7 @@ CourseRun _run(
   mode: mode,
   startsAt: start,
   endsAt: start.add(const Duration(days: 4)),
+  enrollmentClosesAt: closes,
   location: location,
   seatsCapacity: capacity,
   seatsRemaining: remaining,
@@ -229,6 +232,17 @@ Course _plain(String code, String title, {CourseKind kind = CourseKind.developme
   kind: kind,
   level: 'Foundation',
   enrolment: enrolment,
+  detailLoaded: true,
+);
+
+/// A course with one face-to-face run (Riyadh, from Aug 23, 2027) whose enrolment closes at [closes].
+Course _closing(DateTime? closes, {int? price}) => Course(
+  id: 'c-SHUT',
+  code: 'SHUT',
+  title: 'Closing course',
+  provider: _provider,
+  priceAmount: price,
+  runs: [_run('r1', DeliveryMode.inPerson, DateTime(2027, 8, 23), location: 'Riyadh, KSA', closes: closes)],
   detailLoaded: true,
 );
 
@@ -480,6 +494,28 @@ void main() {
       expect(aboutCertificateText(provider: _provider), isNull, reason: 'no certificate and no CPD: nothing to say');
     });
 
+    test('the certificate paragraph words a delivery key, as the website does (useDeliveryModeText)', () {
+      String? about(String mode) =>
+          aboutCertificateText(certificateEnabled: true, provider: _provider, deliveryMode: mode);
+      expect(
+        about('VIRTUAL'),
+        startsWith('This programme is delivered through ICR as virtual — live online and awarded'),
+      );
+      expect(about('IN_PERSON'), startsWith('This programme is delivered through ICR as in person and awarded'));
+      expect(about('ONLINE'), contains(' as online — self-paced '));
+      expect(about('HYBRID'), contains(' as hybrid '));
+      expect(about('VIRTUAL'), isNot(contains('VIRTUAL')));
+      expect(about('Classroom'), contains(' as classroom '), reason: 'anything typed is shown as typed');
+    });
+
+    test('a row with no runs words a delivery key, never the raw key', () {
+      Course keyed(String mode) =>
+          Course(id: 'k', code: 'K', title: 'Keyed', durationLabel: '4 days · 32 hours', deliveryMode: mode);
+      expect(courseMeta(keyed('IN_PERSON')), '4 days · 32 hours • In person');
+      expect(courseMeta(keyed('VIRTUAL')), '4 days · 32 hours • Virtual — live online');
+      expect(courseMeta(keyed('Online / weekends')), '4 days · 32 hours • Online / weekends');
+    });
+
     test('a row says when and how long, or what the course is', () {
       expect(courseMeta(_rich()), '5 days · 35 hours • In person');
       final programme = _plain('CP', 'Capital Planning', kind: CourseKind.assessment);
@@ -591,6 +627,23 @@ void main() {
       expect(course.aboutCertificate, contains('as face to face and live virtual training'));
       expect(plainText(course.description!), 'Leadership can be learnt.\n\nSecond paragraph.');
       expect(course.isPaid(course.runs.single), isTrue);
+    });
+
+    test("a batch's own enrolment closing time is read; a batch with none has none", () async {
+      final api = _Api({
+        'GET /learning/me/enrollments': (_) => [],
+        'GET /learning/courses/CALS': (_) => {
+          ..._courseRow,
+          'batches': [
+            {..._batch, 'enrollmentClosesAt': '2024-08-20T12:00:00.000Z'},
+            {..._batch, 'id': 'b2', 'code': 'CALS-202409', 'enrollmentClosesAt': null},
+          ],
+        },
+      });
+      final course = await _repo(api).detail(_plain('CALS', 'CALS'));
+      CourseRun run(String id) => course.runs.firstWhere((r) => r.id == id);
+      expect(run('b1').enrollmentClosesAt, DateTime.utc(2024, 8, 20, 12));
+      expect(run('b2').enrollmentClosesAt, isNull, reason: 'never guessed from the start date');
     });
 
     test('a course that issues no certificate and logs no CPD has no certificate section', () async {
@@ -729,7 +782,7 @@ void main() {
       expect(api.bodies.last, isNot(contains('company')));
     });
 
-    test('a paid place opens the website, and a full run is a free waitlist place', () {
+    test('a priced place is a paid place, and a full run joins the waitlist', () {
       final repo = DemoLearningRepository();
       final paid = Course(id: 'p', code: 'P', title: 'Paid', priceAmount: 500000, runs: repo.course.runs);
       final sheet = CourseSheetController(repository: repo, seed: paid);
@@ -746,7 +799,7 @@ void main() {
       final withFull = Course(id: 'p', code: 'P', title: 'Paid', priceAmount: 500000, runs: [fullRun]);
       final full = CourseSheetController(repository: repo, seed: withFull)..selectRun(fullRun);
       expect(full.paidPlace, isFalse);
-      expect(full.ctaLabel, 'JOIN WAITLIST');
+      expect(full.ctaLabel, 'JOIN THE WAITLIST');
     });
   });
 
@@ -912,6 +965,40 @@ void main() {
       expect(sheet.allReviews, isFalse);
       sheet.toggleAllReviews();
       expect(sheet.allReviews, isTrue);
+    });
+
+    group("a run's own enrolment closing time, on the sheet's clock", () {
+      final now = DateTime(2027, 8, 1, 9);
+
+      Future<CourseSheetController> sheetFor(Course course, {DateTime? at}) async {
+        final sheet = CourseSheetController(
+          repository: _Fake(catalogue: [course]),
+          seed: course,
+          now: () => at ?? now,
+        );
+        await sheet.load();
+        expect(sheet.selectedRun?.id, 'r1');
+        return sheet;
+      }
+
+      test('closed a minute ago: REGISTER INTEREST, which asks to hear of the next batch', () async {
+        final sheet = await sheetFor(_closing(now.subtract(const Duration(minutes: 1))));
+        expect(sheet.closed, isTrue);
+        expect(sheet.ctaLabel, 'REGISTER INTEREST');
+        expect(sheet.canAct, isTrue, reason: 'it opens the contact page; no place is taken');
+      });
+
+      test('closing in a minute: ENROL NOW', () async {
+        final sheet = await sheetFor(_closing(now.add(const Duration(minutes: 1))));
+        expect(sheet.ctaLabel, 'ENROL NOW');
+        expect(sheet.canAct, isTrue);
+      });
+
+      test('no closing time: ENROL NOW, even once the run has started (the API decides that)', () async {
+        final sheet = await sheetFor(_closing(null), at: DateTime(2027, 8, 24));
+        expect(sheet.ctaLabel, 'ENROL NOW', reason: 'the start date is never taken for a closing time here');
+        expect(sheet.canAct, isTrue);
+      });
     });
 
     test('the sheet puts a refused place back', () async {
@@ -1503,15 +1590,22 @@ void main() {
     });
     tearDown(() => launches.remove());
 
-    Future<(_Fake, CourseSheetController)> pumpSheet(WidgetTester tester, _Fake fake, {Course? seed}) async {
+    // Any source: a `_Fake`, or a `SellingFake` that also quotes and sells places.
+    Future<CourseSheetController> pumpOn(
+      WidgetTester tester,
+      LearningRepository repository,
+      Course seed, {
+      DateTime Function()? now,
+    }) async {
       tester.view.physicalSize = const Size(780, 6400);
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
-      final learning = LearningController(fake);
+      final learning = LearningController(repository);
       final controller = CourseSheetController(
-        repository: fake,
-        seed: seed ?? fake.catalogue.first,
+        repository: repository,
+        seed: seed,
         onChanged: learning.update,
+        now: now,
       );
       await tester.runAsync(controller.load);
       await tester.pumpWidget(
@@ -1528,8 +1622,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      return (fake, controller);
+      return controller;
     }
+
+    Future<(_Fake, CourseSheetController)> pumpSheet(
+      WidgetTester tester,
+      _Fake fake, {
+      Course? seed,
+      DateTime Function()? now,
+    }) async => (fake, await pumpOn(tester, fake, seed ?? fake.catalogue.first, now: now));
 
     CourseReviews three() => CourseReviews(
       items: [
@@ -1560,10 +1661,66 @@ void main() {
       final normal = await button('add to cart');
       expect(normal.width, closeTo(123, 0.01));
       expect(normal.height, closeTo(35, 0.01));
-      final long = await button('enrolment closed');
-      expect(long.width, greaterThan(123));
-      expect(long.height, closeTo(35, 0.01));
-      expect(tester.takeException(), isNull, reason: 'a long word widens the button, it never overflows it');
+      for (final label in [
+        'Register Interest',
+        'Add to Cart',
+        'Book with My Plan',
+        'Join the Waitlist',
+        'Not Available in the App',
+      ]) {
+        final long = await button(label);
+        expect(long.width, greaterThanOrEqualTo(123), reason: label);
+        expect(long.height, closeTo(35, 0.01), reason: label);
+        expect(tester.takeException(), isNull, reason: '"$label" widens the button, it never overflows it');
+      }
+      expect((await button('Not Available in the App')).width, greaterThan(123));
+    });
+
+    testWidgets("the pinned bar's brochure glyph is drawn only when it opens something", (tester) async {
+      Future<void> bar({VoidCallback? onBrochure}) => tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: CourseBottomBar(label: 'Enrol Now', onAction: () {}, onBrochure: onBrochure),
+            ),
+          ),
+        ),
+      );
+
+      var opened = 0;
+      await bar(onBrochure: () => opened++);
+      final withGlyph = tester.getRect(find.text('Enrol Now'));
+      expect(find.byIcon(Symbols.download), findsOneWidget);
+      await tester.tap(find.byIcon(Symbols.download));
+      expect(opened, 1);
+
+      await bar();
+      expect(find.byIcon(Symbols.download), findsNothing);
+      expect(find.bySemanticsLabel('Download brochure'), findsNothing);
+      expect(tester.getRect(find.text('Enrol Now')), withGlyph, reason: 'the button stays where it was');
+    });
+
+    testWidgets('a run whose enrolment has closed registers interest, from the body or the bar, and buys nothing', (
+      tester,
+    ) async {
+      final now = DateTime(2027, 8, 1, 9);
+      final shut = _closing(now.subtract(const Duration(minutes: 1)), price: 100);
+      final fake = SellingFake(catalogue: [shut], quote: (_) => paidQuote(list: 100));
+      await pumpOn(tester, fake, shut, now: () => now);
+      expect(find.text('REGISTER INTEREST'), findsOneWidget);
+      expect(find.text('Register Interest'), findsOneWidget, reason: 'the pinned bar says so too');
+      expect(find.byKey(const ValueKey('enrolment-closed')), findsOneWidget, reason: 'the callout says why');
+      await tester.tap(find.text('REGISTER INTEREST'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Register Interest'));
+      await tester.pumpAndSettle();
+      const contact =
+          'https://icr.org.in/contact?topic=LEARNING&subject=Register+interest%3A+Closing+course+%28SHUT%29';
+      expect(launches.urls, [contact, contact], reason: 'the contact page on Learning, with the course in its subject');
+      expect(fake.quotes, isEmpty, reason: 'no quote');
+      expect(fake.checkouts, isEmpty, reason: 'and no checkout');
+      expect(fake.enrols, isEmpty);
     });
 
     testWidgets('draws the pill from the course, over the cover', (tester) async {
@@ -1669,46 +1826,84 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('ENROL NOW'));
       await tester.pumpAndSettle();
+      expect(find.text('Added to Cart'), findsOneWidget, reason: "the website's drawer comes first");
+      await tester.tap(find.byKey(const ValueKey('cart-checkout')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm Enrolment'));
+      await tester.pumpAndSettle();
       expect(fake.enrols, [('RICH', 'r2')]);
+      expect(sheet.course.enrolment?.status, EnrolmentStatus.pending);
+      expect(
+        find.text('You are pending on London, UK, Sep 14 - 18, 2027. Vinfraa Institute will confirm your place.'),
+        findsOneWidget,
+        reason: "the institute confirms a partner course's place, as the website says",
+      );
+      expect(find.byKey(const ValueKey('withdraw')), findsOneWidget, reason: 'a request can be taken back');
+      expect(find.text('REQUESTED'), findsOneWidget, reason: 'London reads REQUESTED on its tile');
+      expect(find.text('Place requested. Vinfraa Institute will confirm it.'), findsOneWidget);
+      expect(launches.urls, isEmpty);
+    });
+
+    testWidgets("ENROL NOW on ICR's own free course says ICR will confirm the place", (tester) async {
+      final (fake, sheet) = await pumpSheet(tester, _Fake(catalogue: [_rich(code: 'OWN', provider: null)]));
+      await tester.tap(find.text('London, UK'));
+      await tester.pump();
+      await tester.tap(find.text('ENROL NOW'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('cart-checkout')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm Enrolment'));
+      await tester.pumpAndSettle();
+      expect(fake.enrols, [('OWN', 'r2')]);
       expect(sheet.course.enrolment?.status, EnrolmentStatus.pending);
       expect(
         find.text('You are pending on London, UK, Sep 14 - 18, 2027. The ICR team will confirm your place.'),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('withdraw')), findsOneWidget, reason: 'a request can be taken back');
-      expect(find.text('REQUESTED'), findsOneWidget, reason: 'London reads REQUESTED on its tile');
       expect(find.text('Place requested. ICR will confirm it by email.'), findsOneWidget);
-      expect(launches.urls, isEmpty);
     });
 
-    testWidgets('ENROL NOW on a paid course pays for the place in the app, never on the website', (tester) async {
-      final bought = <String>[];
-      CourseCheckout.start = (context, course, run) async {
-        bought.add(course.code);
-        return const CheckoutStart(action: 'https://test.payu.in/_payment', fields: {'txnid': 't1'});
-      };
+    testWidgets('ADD TO CART on a paid course pays for the place in the app, never on the website', (tester) async {
+      // The server takes payment online (the quote says `payable`).
+      final paid = _rich(code: 'PAID', price: 1180000);
+      final fake = SellingFake(
+        catalogue: [paid],
+        quote: (ask) => paidQuote(courseId: paid.id, batchId: ask.batchId, percent: 0),
+        start: const CheckoutStart(action: 'https://test.payu.in/_payment', fields: {'txnid': 't1'}),
+      );
       final posted = <String>[];
       PaymentServices.pay = (context, {required action, required fields, String title = ''}) async {
         posted.add(action);
         return PaymentOutcome.success;
       };
-      addTearDown(CourseCheckout.reset);
       addTearDown(PaymentServices.reset);
-      final (fake, _) = await pumpSheet(tester, _Fake(catalogue: [_rich(code: 'PAID', price: 1180000)]));
-      await tester.tap(find.text('ENROL NOW'));
+      await pumpOn(tester, fake, paid);
+      await tester.tap(find.text('ADD TO CART'));
       await tester.pumpAndSettle();
-      expect(bought, ['PAID']);
+      await tester.tap(find.byKey(const ValueKey('cart-checkout')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('enrol-pay')));
+      await tester.pumpAndSettle();
+      expect(fake.checkouts.map((c) => c.code), ['PAID']);
       expect(posted, ['https://test.payu.in/_payment'], reason: "the gateway's form, in the app's payment view");
       expect(launches.urls, isEmpty);
       expect(fake.enrols, isEmpty, reason: 'a paid place is bought, not asked for');
+      expect(find.text('Payment received. Your place is confirmed.'), findsOneWidget);
     });
 
-    testWidgets("a refused place is put back and the API's sentence shown", (tester) async {
+    testWidgets("a refused place is put back and the API's sentence shown in the enrol sheet", (tester) async {
       final (_, sheet) = await pumpSheet(tester, _Fake(catalogue: [_rich()], enrolError: 'This batch is full.'));
       await tester.tap(find.text('ENROL NOW'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('cart-checkout')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm Enrolment'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('enrol-error')), findsOneWidget, reason: 'said where the member is looking');
       expect(find.text('This batch is full.'), findsOneWidget);
       expect(sheet.course.enrolled, isFalse);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
       expect(find.text('ENROL NOW'), findsOneWidget);
     });
 
@@ -1792,7 +1987,7 @@ void main() {
 
       testWidgets('a place on no run names none', (tester) async {
         await pumpHeld(tester, held(EnrolmentStatus.pending, runId: null));
-        expect(find.text('You are pending. The ICR team will confirm your place.'), findsOneWidget);
+        expect(find.text('You are pending. Vinfraa Institute will confirm your place.'), findsOneWidget);
       });
     });
 

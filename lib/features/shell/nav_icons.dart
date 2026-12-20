@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
-/// The two tab icons the design draws itself (traced from it): a house with a
-/// slot in its front, and a briefcase crossed by a curved band, in the tab's
-/// colour. Each is filled, or drawn as its outline ([filled] false): the bar
-/// shows a tab's outline until it is the open one (owner, 13 Nov 2026).
+/// The bottom bar's six glyphs, one painted family (owner, 17 Dec 2026: "Redesign the icons in the bottom bar like the
+/// premium way possible looking odd"; Codex drew them that day): a house, an open book, a person with a star, two
+/// people, a briefcase and a compass. They share a 24 dp canvas, 1.7 dp round strokes and one optical centre, and the
+/// filled and outlined states keep the same shapes. A tab draws its outline until it is the open one, then the filled
+/// glyph (owner, 13 Nov 2026: "before selection it should be outlined icons once selected convert it to filled").
+///
+/// They are painted here, never taken from `material_symbols_icons`: a release build tree-shakes every icon font, and
+/// the subset it cut from that package drew `school` and `group` as nothing on a phone (27 Oct 2026).
+enum NavGlyph { home, learning, mentorship, network, jobs, discover }
 
 /// The outline's line: the weight of Material's outlined glyphs at this size.
 const _line = 1.7;
@@ -12,130 +17,196 @@ Paint _stroke(Color color) => Paint()
   ..color = color
   ..style = PaintingStyle.stroke
   ..strokeWidth = _line
-  ..strokeJoin = StrokeJoin.round
-  ..strokeCap = StrokeCap.round;
+  ..strokeCap = StrokeCap.round
+  ..strokeJoin = StrokeJoin.round;
 
-/// 22.5 × 20.75 dp, the house as the design draws it.
-class HouseIcon extends StatelessWidget {
-  const HouseIcon({super.key, required this.color, this.filled = true});
-
-  final Color color;
-  final bool filled;
-
-  @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: const Size(22.5, 20.75), painter: _HousePainter(color, filled));
+/// Paints a glyph made of several shapes in one coat of [color]: [draw] paints them opaque in a layer that is laid
+/// down at [color]'s alpha, so where two shapes meet the bar's translucent grey stays one flat grey. Painted one over
+/// the other they doubled it (60 % black became 84 %, #292929 specks at every join; LinkedIn's glyph has none). An
+/// opaque ink (ICR blue) needs no layer: a shape over another is the same colour.
+void _oneCoat(Canvas canvas, Size size, Color color, void Function(Color opaque) draw) {
+  if (color.a == 1) {
+    draw(color);
+    return;
+  }
+  // The bounds reach past the box by a line, for the edges' smoothing.
+  canvas.saveLayer((Offset.zero & size).inflate(2 * _line), Paint()..color = Color.fromRGBO(0, 0, 0, color.a));
+  draw(color.withValues(alpha: 1));
+  canvas.restore();
 }
 
-class _HousePainter extends CustomPainter {
-  _HousePainter(this.color, this.filled);
+/// One of the bar's glyphs ([NavGlyph]), [extent] square, in [color].
+class NavIcon extends StatelessWidget {
+  const NavIcon(this.glyph, {super.key, required this.color, this.filled = true, this.accent});
 
+  /// The glyph's square box.
+  static const extent = 24.0;
+
+  final NavGlyph glyph;
+
+  /// The ink. A translucent one (LinkedIn's greys) is laid down as one flat coat.
   final Color color;
+
+  /// The filled glyph, or its outline.
   final bool filled;
 
+  /// A filled glyph's second tone: the open book's right page, the mentor's star, the second person. It is drawn in the
+  /// glyph's one coat, opaque, so on the white bar it shows at [color]'s alpha like the rest. Null: [blueAccentOf],
+  /// Codex's tone for ICR blue. The bar passes its ink's own (`NavInk.accentOf` in `icr_bottom_nav.dart`).
+  final Color? accent;
+
+  /// The second tone for ICR blue (Codex, 17 Dec 2026): the ink 54 % of the way to light blue.
+  static Color blueAccentOf(Color ink) => Color.lerp(ink, Colors.lightBlue, .54)!;
+
+  /// The second tone for a grey ink (LinkedIn's): the same black, opaque, 46 % of the way to white. Laid down at the
+  /// ink's alpha it is a lighter grey of the ink (#838383 for the open tab's 90 % black), as far from the white bar
+  /// as [blueAccentOf]'s light blue is (3.8 : 1).
+  static Color greyAccentOf(Color ink) => Color.lerp(ink.withValues(alpha: 1), const Color(0xFFFFFFFF), .46)!;
+
   @override
-  void paint(Canvas canvas, Size size) {
-    if (!filled) {
-      // The same house, as its line: the roof's eaves, the walls, and the slot as a short bar.
-      const h = _line / 2;
-      final outline = Path()
-        ..moveTo(11.25, h + 0.3)
-        ..lineTo(22.5 - h - 0.6, 10.1)
-        ..lineTo(20.25 - h, 10.1)
-        ..lineTo(20.25 - h, 20.75 - h)
-        ..lineTo(3.25 + h, 20.75 - h)
-        ..lineTo(3.25 + h, 10.1)
-        ..lineTo(h + 0.6, 10.1)
-        ..close();
-      canvas.drawPath(outline, _stroke(color));
-      canvas.drawLine(const Offset(8.4, 15.4), const Offset(15.1, 15.4), _stroke(color));
-      return;
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size.square(extent),
+    painter: _NavPainter(glyph, color, filled, accent ?? blueAccentOf(color)),
+  );
+}
+
+class _NavPainter extends CustomPainter {
+  const _NavPainter(this.glyph, this.color, this.filled, this.accent);
+
+  final NavGlyph glyph;
+  final Color color;
+  final bool filled;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) => _oneCoat(canvas, size, color, (ink) => _draw(canvas, ink));
+
+  /// The glyph's shapes in [ink], opaque; [paint] lays them down in one coat.
+  void _draw(Canvas canvas, Color ink) {
+    final stroke = _stroke(ink);
+    final solid = Paint()..color = ink;
+    final body = filled ? solid : stroke;
+    final detail = filled ? _stroke(Colors.white) : stroke;
+    final second = filled ? (Paint()..color = accent.withValues(alpha: 1)) : stroke;
+    switch (glyph) {
+      case NavGlyph.home:
+        final home = Path()
+          ..moveTo(3, 10.7)
+          ..quadraticBezierTo(3, 9, 4.4, 7.9)
+          ..lineTo(10.15, 3.3)
+          ..quadraticBezierTo(12, 1.85, 13.85, 3.3)
+          ..lineTo(19.6, 7.9)
+          ..quadraticBezierTo(21, 9, 21, 10.7)
+          ..lineTo(21, 17.7)
+          ..quadraticBezierTo(21, 21, 17.7, 21)
+          ..lineTo(6.3, 21)
+          ..quadraticBezierTo(3, 21, 3, 17.7)
+          ..close();
+        canvas.drawPath(home, body);
+        canvas.drawLine(const Offset(9.3, 16.9), const Offset(14.7, 16.9), detail);
+
+      case NavGlyph.learning:
+        // A soft spine and swept top edges give each page a separate silhouette.
+        final page = Path()
+          ..moveTo(12, 6)
+          ..quadraticBezierTo(8.8, 3.5, 3.7, 3.9)
+          ..quadraticBezierTo(2, 4, 2, 5.65)
+          ..lineTo(2, 16.4)
+          ..quadraticBezierTo(2, 18.1, 3.7, 18.05)
+          ..quadraticBezierTo(8.3, 17.85, 12, 20.35);
+        canvas.drawPath(page, body);
+        canvas.save();
+        canvas.translate(24, 0);
+        canvas.scale(-1, 1);
+        canvas.drawPath(page, second);
+        canvas.restore();
+        canvas.drawLine(const Offset(12, 6), const Offset(12, 20.35), detail);
+
+      case NavGlyph.mentorship:
+        canvas.drawCircle(const Offset(9.2, 7.6), 3.95, body);
+        final shoulders = Path()
+          ..moveTo(2, 19.8)
+          ..cubicTo(2, 15.9, 5.1, 14.2, 9.2, 14.2)
+          ..cubicTo(13.3, 14.2, 16.4, 15.9, 16.4, 19.8)
+          ..quadraticBezierTo(16.4, 21, 15.2, 21)
+          ..lineTo(3.2, 21)
+          ..quadraticBezierTo(2, 21, 2, 19.8)
+          ..close();
+        canvas.drawPath(shoulders, body);
+        final star = Path()
+          ..moveTo(18.75, 2)
+          ..quadraticBezierTo(19.45, 5.65, 22.9, 6.45)
+          ..quadraticBezierTo(19.45, 7.25, 18.75, 10.9)
+          ..quadraticBezierTo(18.05, 7.25, 14.6, 6.45)
+          ..quadraticBezierTo(18.05, 5.65, 18.75, 2)
+          ..close();
+        canvas.drawPath(star, filled ? second : solid);
+
+      case NavGlyph.network:
+        // The second shoulder ends before the first. The top right stays
+        // open for the invitation count.
+        canvas.drawCircle(const Offset(8.5, 7.7), 3.65, body);
+        final front = Path()
+          ..moveTo(1.65, 19.1)
+          ..cubicTo(1.65, 15.9, 4.45, 14.1, 8.5, 14.1)
+          ..cubicTo(12.55, 14.1, 15.35, 15.9, 15.35, 19.1)
+          ..quadraticBezierTo(15.35, 20.6, 13.85, 20.6)
+          ..lineTo(3.15, 20.6)
+          ..quadraticBezierTo(1.65, 20.6, 1.65, 19.1)
+          ..close();
+        canvas.drawPath(front, body);
+        final back = Path()
+          ..moveTo(16.5, 14.45)
+          ..quadraticBezierTo(22.35, 14.85, 22.35, 19.1)
+          ..quadraticBezierTo(22.35, 20.6, 20.85, 20.6)
+          ..lineTo(18.35, 20.6);
+        if (filled) {
+          canvas.drawCircle(const Offset(17.15, 9.15), 3.1, second);
+          back.quadraticBezierTo(18.9, 17.25, 16.5, 14.45);
+        } else {
+          canvas.drawPath(
+            Path()
+              ..moveTo(15.15, 6.2)
+              ..cubicTo(20.25, 5.15, 21.3, 12.6, 15.15, 12.1),
+            stroke,
+          );
+        }
+        canvas.drawPath(back, second);
+
+      case NavGlyph.jobs:
+        final handle = Path()
+          ..moveTo(8.2, 6.2)
+          ..lineTo(8.2, 4.95)
+          ..quadraticBezierTo(8.2, 2.65, 10.5, 2.65)
+          ..lineTo(13.5, 2.65)
+          ..quadraticBezierTo(15.8, 2.65, 15.8, 4.95)
+          ..lineTo(15.8, 6.2);
+        canvas.drawPath(handle, stroke);
+        canvas.drawRRect(RRect.fromLTRBR(2.2, 6.2, 21.8, 20.8, const Radius.circular(3.4)), body);
+        canvas.drawPath(
+          Path()
+            ..moveTo(2.3, 11.35)
+            ..quadraticBezierTo(6.55, 13.05, 9.25, 13.05)
+            ..moveTo(14.75, 13.05)
+            ..quadraticBezierTo(17.45, 13.05, 21.7, 11.35),
+          detail,
+        );
+        canvas.drawLine(const Offset(12, 12.2), const Offset(12, 14.5), detail);
+
+      case NavGlyph.discover:
+        canvas.drawCircle(const Offset(12, 12), 9.55, body);
+        final needle = Path()
+          ..moveTo(16.75, 7.25)
+          ..lineTo(13.75, 13.75)
+          ..lineTo(7.25, 16.75)
+          ..lineTo(10.25, 10.25)
+          ..close();
+        canvas.drawPath(needle, filled ? (Paint()..color = Colors.white) : solid);
+        canvas.drawCircle(const Offset(12, 12), 1, Paint()..color = filled ? ink : Colors.white);
     }
-    final roof = Path()
-      ..moveTo(11.25, 0)
-      ..lineTo(22.5, 10.25)
-      ..lineTo(0, 10.25)
-      ..close();
-    final body = Path()
-      ..addRRect(
-        RRect.fromLTRBAndCorners(
-          3.25,
-          10,
-          20.25,
-          20.75,
-          bottomLeft: const Radius.circular(1),
-          bottomRight: const Radius.circular(1),
-        ),
-      );
-    final slot = Path()..addRRect(RRect.fromLTRBR(7.75, 14.25, 15.75, 16.25, const Radius.circular(0.4)));
-    final house = Path.combine(PathOperation.difference, Path.combine(PathOperation.union, roof, body), slot);
-    canvas.drawPath(house, Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(_HousePainter old) => old.color != color || old.filled != filled;
-}
-
-/// 20 × 20.5 dp, the briefcase as the design draws it.
-class BriefcaseIcon extends StatelessWidget {
-  const BriefcaseIcon({super.key, required this.color, this.filled = true});
-
-  final Color color;
-  final bool filled;
-
-  @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: const Size(20, 20.5), painter: _BriefcasePainter(color, filled));
-}
-
-class _BriefcasePainter extends CustomPainter {
-  _BriefcasePainter(this.color, this.filled);
-
-  final Color color;
-  final bool filled;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (!filled) {
-      // The same case, as its line: the body, the handle over it, and the band dipping across.
-      const h = _line / 2;
-      final paint = _stroke(color);
-      canvas.drawRRect(RRect.fromLTRBR(h, 3 + h, 20 - h, 20.5 - h, const Radius.circular(2.5)), paint);
-      canvas.drawPath(
-        Path()
-          ..moveTo(7.2, 3.6)
-          ..lineTo(7.2, 2.4)
-          ..quadraticBezierTo(7.2, h, 8.9, h)
-          ..lineTo(11.6, h)
-          ..quadraticBezierTo(13.3, h, 13.3, 2.4)
-          ..lineTo(13.3, 3.6),
-        paint,
-      );
-      canvas.drawPath(
-        Path()
-          ..moveTo(h + 0.2, 10.4)
-          ..quadraticBezierTo(10, 14.9, 20 - h - 0.2, 10.4),
-        paint,
-      );
-      return;
-    }
-    final handle = Path.combine(
-      PathOperation.difference,
-      Path()..addRRect(RRect.fromLTRBR(6.5, 0, 14, 4, const Radius.circular(2))),
-      Path()..addRect(const Rect.fromLTRB(8.5, 2, 12, 4)),
-    );
-    final body = Path()..addRRect(RRect.fromLTRBR(0, 3, 20, 20.5, const Radius.circular(2.5)));
-    // The band dips from the sides to the middle, like the case's flap.
-    final band = Path()
-      ..moveTo(-1, 9.75)
-      ..quadraticBezierTo(10, 13.75 + 0.2, 21, 9.75)
-      ..lineTo(21, 11.25)
-      ..quadraticBezierTo(10, 15.75 + 0.2, -1, 11.25)
-      ..close();
-    final briefcase = Path.combine(PathOperation.difference, Path.combine(PathOperation.union, handle, body), band);
-    canvas.drawPath(briefcase, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_BriefcasePainter old) => old.color != color || old.filled != filled;
+  bool shouldRepaint(_NavPainter old) =>
+      glyph != old.glyph || color != old.color || filled != old.filled || accent != old.accent;
 }

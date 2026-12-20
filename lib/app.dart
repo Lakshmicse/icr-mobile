@@ -8,9 +8,13 @@ import 'core/auth/auth_controller.dart';
 import 'core/auth/session_user.dart';
 import 'core/auth/token_store.dart';
 import 'core/config.dart';
+import 'core/links/incoming_link_host.dart';
+import 'core/links/incoming_link_notice.dart';
+import 'core/links/incoming_links.dart';
 import 'core/theme/app_theme.dart';
+import 'app_network.dart';
 import 'app_notifications.dart';
-import 'app_search.dart' show appSearchEnvironment;
+import 'app_search.dart' show ShellInboxHost, appSearchEnvironment;
 import 'app_workspaces.dart';
 import 'core/util/app_actions.dart';
 import 'core/util/links.dart' show SiteRoutes, openSitePage;
@@ -26,8 +30,13 @@ import 'features/feed/session_viewer.dart';
 import 'features/forum/forum_callbacks.dart';
 import 'features/forum/forums_controller.dart';
 import 'features/forum/forums_screen.dart';
+import 'features/groups/data/api_groups_repository.dart';
+import 'features/groups/data/demo_groups_repository.dart';
+import 'features/groups/data/post_places.dart';
+import 'features/groups/group_tips_store.dart';
+import 'features/groups/groups_controller.dart';
+import 'features/groups/groups_nav.dart';
 import 'features/jobs/api_jobs_repository.dart';
-import 'features/jobs/jobs_navigation.dart';
 import 'features/jobs/demo_jobs_repository.dart';
 import 'features/jobs/jobs_controller.dart';
 import 'features/jobs/jobs_screen.dart';
@@ -36,12 +45,11 @@ import 'features/marketplace/api_marketplace_repository.dart';
 import 'features/marketplace/demo_marketplace_repository.dart';
 import 'features/marketplace/marketplace_controller.dart';
 import 'features/marketplace/marketplace_screen.dart';
-import 'features/account/companies/create_company_screen.dart';
 import 'features/assistant/assistant_controller.dart';
 import 'features/assistant/open_assistant.dart' show assistantControllerFor;
 import 'features/become_mentor/become_mentor_screen.dart';
+import 'features/become_mentor/pitch/become_mentor_pitch_screen.dart' show openBecomeMentorPitch;
 import 'features/career/company_insights_screen.dart' show openCompanyInsightsById;
-import 'features/shell/icr_bottom_nav.dart' show AppTab;
 import 'features/mentorship_my/mentoring_links.dart' show MentorshipLinks;
 import 'features/mentorship_my/programmes_screen.dart';
 import 'features/mentorship_my/session_join_source.dart';
@@ -52,12 +60,12 @@ import 'features/mentorship/api_mentorship_repository.dart';
 import 'features/mentorship/demo_mentorship_repository.dart';
 import 'features/mentorship/mentorship_controller.dart';
 import 'features/mentorship/find_mentors_screen.dart' show FindMentorsScreen;
+import 'features/network/my_network/my_network_controller.dart';
 import 'features/notifications/notification_router.dart';
-import 'features/notifications/notifications_bell.dart';
 import 'features/notifications/notifications_screen.dart' show openNotifications;
 import 'features/profile/profile_drawer.dart';
 import 'features/profile/profile_drawer_data.dart';
-import 'features/search/search_screen.dart' show SearchEnvironment, openGlobalSearch;
+import 'features/search/search_screen.dart' show SearchEnvironment;
 import 'features/shell/app_shell.dart';
 import 'features/timeline/composer/composer_environment.dart' show ComposerDrafts;
 import 'features/timeline/composer/post_composer.dart' show openPostComposer;
@@ -119,17 +127,25 @@ class _SessionGate extends StatelessWidget {
       // A post left half-written in the post box is the member's own; the next person to sign in on this phone must
       // not find it (drafts are kept in memory per member until the app closes).
       ComposerDrafts.clearAll();
+      // A page of the website opened from outside waits for the next sign-in's app to be on screen, not under a
+      // sign-up step (`IncomingLinkHost`).
+      IncomingLinks.instance.signedOut();
     }
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       child: switch (auth.status) {
         SessionStatus.unknown => const _Splash(),
-        SessionStatus.signedOut => const SignInScreen(key: ValueKey('sign-in')),
+        // A page of the website opened from outside waits here for the sign-in; the line over the screen says so and
+        // offers the browser (`IncomingLinkNotice`).
+        SessionStatus.signedOut => const IncomingLinkNotice(child: SignInScreen(key: ValueKey('sign-in'))),
         // Keyed on the company too: switching company (the profile menu, My companies) builds the whole app again,
-        // so no tab keeps the previous company's feed, jobs or requirements.
-        SessionStatus.signedIn => _Home(
-          key: ValueKey('home-${auth.user?.id}-${auth.user?.companyId}'),
-          user: auth.user,
+        // so no tab keeps the previous company's feed, jobs or requirements. A page of the website opened from outside
+        // the app (a link in Chrome, WhatsApp, an email) opens over it once it is up: one that came while signed out,
+        // right after the sign-in, or after the last sign-up step (`IncomingLinkHost`, docs/WEBSITE_HANDOFFS.md "Links
+        // from outside the app").
+        SessionStatus.signedIn => IncomingLinkHost(
+          key: ValueKey('links-${auth.user?.id}-${auth.user?.companyId}'),
+          child: _Home(key: ValueKey('home-${auth.user?.id}-${auth.user?.companyId}'), user: auth.user),
         ),
       },
     );
@@ -150,8 +166,9 @@ class _Home extends StatelessWidget {
     switch (path) {
       case '/notifications':
         return openNotifications(context);
+      // The website's page about mentoring on ICR (P01); its Become a Mentor opens the form.
       case '/become-a-mentor':
-        return openBecomeMentor(context);
+        return openBecomeMentorPitch(context);
       case '/mentorship/programmes':
         return openProgrammes(context, onBecomeMentor: (c) => openBecomeMentor(c));
       default:
@@ -193,16 +210,15 @@ class _Home extends StatelessWidget {
     // Every hand-off to the website asks this first, so "See plans" or a bell
     // deep in a feature opens the app's own screen for that page.
     SiteRoutes.resolver = (uri) => inAppSiteRoute(uri, viewer: _viewer);
-    // The shared header's Messages (Home, Learning and Mentorship all show it); its "+" is set below the timeline's
-    // scope, which it opens the post box in.
+    // The shared header's Messages (Home, Learning and Mentorship all show it); its "+" and its search are set below
+    // the timeline's scope, which the post box opens in and the search's hits read from.
     AppActions.openMessages = (ctx) => MessagingLauncher.openInbox(ctx);
     // A thread's Join reads its session's call from the mentoring record (the booking, the pairing, the group).
     MessagingLauncher.sessionJoin = (ctx, about) => loadSessionJoin(ctx, about);
     // A page the app has no screen for opens in its web view, signed in, rather than the browser.
     SiteRoutes.webView = (ctx, uri) => openInAppWeb(ctx, uri);
-    // The header's search field opens the global search: people, jobs, courses, mentors, suppliers, events,
+    // The header's search field opens the global search: people, jobs, courses, mentors, suppliers, events, groups,
     // discussions, documents and the app's own features.
-    AppActions.openSearch = openGlobalSearch;
     SearchEnvironment.current = appSearchEnvironment(viewer: _viewer);
 
     // One controller per tab, above the shell, so a sheet opened from a tab can
@@ -235,6 +251,30 @@ class _Home extends StatelessWidget {
                 ..setVisible(false)
                 ..start(),
         ),
+        // Member groups (GROUPS.md §5.2): one controller per signed-in member and company, made only when a group
+        // screen, the post box's places or a notification first asks (nothing is read at sign-in). Its posts live in
+        // the timeline's controller, whose list of whom the reader follows it shares. The demo's groups keep what the
+        // reader writes to a group through the timeline's demo, as the API's group lists do (§3.4).
+        ChangeNotifierProvider<GroupsController>(
+          create: (c) => GroupsController(
+            AppConfig.demo
+                ? DemoGroupsRepository(timeline: c.read<TimelineController>().repository)
+                : ApiGroupsRepository(
+                    api: c.read<ApiClient>(),
+                    viewerId: user?.id,
+                    following: c.read<TimelineController>().repository.followingIds,
+                  ),
+            timeline: c.read<TimelineController>(),
+            tips: AppConfig.demo
+                ? MemoryGroupTipsStore(DemoGroupsRepository.tips)
+                : SecureGroupTipsStore(userId: user?.id ?? ''),
+          ),
+        ),
+        Provider<PostPlaces>(create: (c) => GroupPostPlaces(c.read<GroupsController>())),
+        Provider<GroupsNav>.value(value: GroupsNav.app()),
+        // My Network (docs/network/NETWORK.md D1, D11): one controller per signed-in member and company, started at
+        // once for the tab's badge (the summary), disposed with the session; the landing is read when the tab opens.
+        ChangeNotifierProvider<MyNetworkController>(create: startMyNetwork),
         // The Forums tab's list, held here above the tabs. Held, not
         // listened to (an InheritedProvider, not a ChangeNotifierProvider): the tab listens to it itself, and starts
         // it while it is being built, when a provider's own listener must not be told.
@@ -245,16 +285,7 @@ class _Home extends StatelessWidget {
         ChangeNotifierProvider<ProfileDrawerController>(
           create: (c) => AppConfig.demoFeed
               ? ProfileDrawerController.demo()
-              : ProfileDrawerController.live(
-                  api: c.read<ApiClient>(),
-                  session: c.read<AuthController>(),
-                  userId: user?.id ?? '',
-                  seed: ProfileDrawerData(
-                    name: user?.fullName ?? 'You',
-                    photoUrl: AppConfig.absoluteUrl(user?.avatarUrl),
-                    verified: user?.emailVerified ?? false,
-                  ),
-                ),
+              : ProfileDrawerController.forSession(api: c.read<ApiClient>(), auth: c.read<AuthController>()),
         ),
         ChangeNotifierProvider<MentorshipController>(
           create: (c) => MentorshipController(
@@ -283,7 +314,10 @@ class _Home extends StatelessWidget {
             // from here, because the notifications list is a pushed route and sits above them.
             builder: (shellContext) {
               AppActions.composePost = (ctx) => _composePost(ctx, shellContext);
-              return InboxHost(
+              // The bell's host, with the app's search bound under it, wherever the search is opened from: a group's
+              // "Search all of ICR" sits on a page pushed above the tabs' controllers that its hits and places read
+              // (GROUPS.md §2.8), and Notifications and Messages carry the bell's counts from there as from the header.
+              return ShellInboxHost(
                 api: context.read<ApiClient>(),
                 router: NotificationRouter(openers: _wireShell(shellContext)),
                 child: AppShell(
@@ -337,20 +371,9 @@ class _Home extends StatelessWidget {
                   jobs: Builder(
                     builder: (ctx) => JobsScreen(
                       onBack: () => AppShell.selectHome(ctx),
-                      navigation: JobsNavigation(
-                        onBell: () => openNotifications(ctx),
-                        onOpenConversation: (id) => MessagingLauncher.openConversation(ctx, id),
-                        onOpenProfile: (id) => openMemberProfile(ctx, id),
-                        onEditProfile: () => openMyProfile(ctx),
-                        onOpenCompany: (id) =>
-                            openCompanyInsightsById(ctx, companyId: id, jobs: ctx.read<JobsController>().repository),
-                        onFindJobs: (query) {
-                          AppShell.goToTab(ctx, AppTab.jobs);
-                          if (query != null) ctx.read<JobsController>().setSearch(query);
-                        },
-                        onCreateCompany: () => AppShell.push<void>(ctx, (c) => CreateCompanyScreen.routed(c)),
-                        onDemonstrateSkills: () => AppShell.goToTab(ctx, AppTab.learning),
-                      ),
+                      // Made here, so the bell keeps this tab's counts; each opens from the app on screen when it is
+                      // used, which is another after a company switch under a page the tab opened (My Applications).
+                      navigation: appJobsNavigation(ctx),
                     ),
                   ),
                   forums: SessionViewer(
@@ -358,18 +381,24 @@ class _Home extends StatelessWidget {
                       viewer: viewer,
                       controller: ctx.read<ForumsController>(),
                       onBack: () => AppShell.selectHome(ctx),
+                      // They ride on every discussion the tab opens, so each opens from the app on screen when it is
+                      // used ([appOnScreen]), which is another after a company switch under such a page.
                       callbacks: ForumCallbacks(
-                        onBell: () => openNotifications(ctx),
-                        onOpenMember: (id) => openMemberProfile(ctx, id),
-                        onOpenCompany: (id) =>
-                            openCompanyInsightsById(ctx, companyId: id, jobs: ctx.read<JobsController>().repository),
+                        onBell: () => openNotifications(appOnScreen(ctx)),
+                        onOpenMember: (id) => openMemberProfile(appOnScreen(ctx), id),
+                        onOpenCompany: (id) {
+                          final app = appOnScreen(ctx);
+                          openCompanyInsightsById(app, companyId: id, jobs: app.read<JobsController>().repository);
+                        },
                       ),
                     ),
                   ),
                   marketplace: Builder(
                     builder: (ctx) => MarketplaceScreen(
                       onBack: () => AppShell.selectHome(ctx),
-                      onBell: () => openNotifications(ctx),
+                      // The bell rides on every page the tab opens (a supplier's, a product's, a category's), so it
+                      // opens from the app on screen when it is used ([appOnScreen]), as the Forums tab's do.
+                      onBell: () => openNotifications(appOnScreen(ctx)),
                       onPostRfq: () => pushComposer(ctx, appRfqHooks(ctx)),
                       onMyRfqs: () => pushMyRfqs(ctx, appRfqHooks(ctx)),
                       onRfqAlerts: () => pushAlerts(ctx, appRfqHooks(ctx)),
@@ -378,6 +407,9 @@ class _Home extends StatelessWidget {
                     ),
                   ),
                   doors: screens,
+                  // LinkedIn's My Network, the bar's fourth tab, with the count of invitations waiting on its glyph.
+                  network: const MyNetworkTabHost(),
+                  networkBadge: shellContext.read<MyNetworkController>().badge,
                 ),
               );
             },

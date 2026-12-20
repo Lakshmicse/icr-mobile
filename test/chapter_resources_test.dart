@@ -397,6 +397,25 @@ void main() {
       await tester.pump();
       expect(opened, [page]);
     });
+
+    // Tester report B1 (11 Dec 2026): since Flutter 3.38 a bar with an action stays over every screen until it is
+    // pressed, unless it says otherwise. This one keeps the usual 4 s.
+    testWidgets('the web-page line and its Open Page go by themselves after 4 s', (tester) async {
+      final fake = FakeResourceDownloader()
+        ..answers['r1'] = ResourcePageOutcome(Uri.parse('https://drive.test/folder/9'));
+      await pump(tester, downloader: fake);
+      await tester.tap(find.text('Download'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Open Page'), findsOneWidget);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 3900));
+      expect(find.text('Open Page'), findsOneWidget, reason: 'still up just before its 4 s');
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(find.text('"Benchmark 2026" is a web page, not a file you can save.'), findsNothing);
+      expect(find.text('Open Page'), findsNothing);
+    });
   });
 
   group('sponsors', () {

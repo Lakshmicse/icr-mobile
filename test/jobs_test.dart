@@ -1,10 +1,13 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/api/api_client.dart';
 import 'package:icr_mobile/core/api/api_error.dart';
 import 'package:icr_mobile/core/auth/token_store.dart';
+import 'package:icr_mobile/features/career/application_logic.dart' show AppStatus, statusOf;
+import 'package:icr_mobile/features/career/career_models.dart' show CareerApplication, CareerOffer;
 import 'package:icr_mobile/features/jobs/apply_rules.dart';
 import 'package:icr_mobile/features/jobs/api_jobs_repository.dart';
 import 'package:icr_mobile/features/jobs/demo_jobs_repository.dart';
@@ -13,6 +16,10 @@ import 'package:icr_mobile/features/jobs/job_format.dart';
 import 'package:icr_mobile/features/jobs/job_models.dart';
 import 'package:icr_mobile/features/jobs/job_requirements.dart';
 import 'package:icr_mobile/features/jobs/jobs_controller.dart';
+import 'package:icr_mobile/features/jobs/widgets/job_row.dart';
+import 'package:icr_mobile/features/jobs/widgets/my_jobs_sheet.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 import 'jobs_fakes.dart';
 
@@ -59,6 +66,13 @@ class _Api implements HttpClientAdapter {
   @override
   void close({bool force = false}) {}
 }
+
+const _companyBlock = {
+  'id': 'c1',
+  'name': 'CBRE South Asia',
+  'logoUrl': '/uploads/cbre.png',
+  'verificationLevel': 'VERIFIED',
+};
 
 const _jobRow = {
   'id': 'j1',
@@ -730,10 +744,90 @@ void main() {
       expect(app.job.title, 'Energy Lead');
       expect(app.job.company.name, 'Global Infra');
       expect(app.job.place, 'Pune, India');
-      expect(app.stageLabel, 'Interview');
+      expect(app.stage, 'INTERVIEW');
+      expect(app.viewedAt, isNull);
+      expect(app.offerStatus, isNull);
+      expect(seekerStatus(app.stage, viewedAt: app.viewedAt, offerStatus: app.offerStatus).label, 'Interviewing');
       expect(app.appliedAt, DateTime.utc(2026, 10, 20, 8));
       expect(mine.saved.single.id, 'j1');
       expect(mine.saved.single.saved, isTrue);
+    });
+
+    testWidgets('My Jobs words each application as My Applications does, from the same rows', (tester) async {
+      // `GET /applications/mine` is what both read. An application the hiring team opened reads "Viewed" though its
+      // stage is still APPLIED, and an offer the member turned down "Offer Declined" though the stage stays OFFER
+      // (the tracker's `statusOf`, the website's `ApplicationListRow.statuses`).
+      Map<String, dynamic> row(String id, String stage, {String? viewedAt, List<Map<String, dynamic>>? offers}) => {
+        'id': id,
+        'jobId': 'j-$id',
+        'stage': stage,
+        'createdAt': '2026-10-20T08:00:00.000Z',
+        'viewedAt': ?viewedAt,
+        'offers': ?offers,
+        'job': {
+          'id': 'j-$id',
+          'title': 'Role $id',
+          'companyId': 'c2',
+          'company': {'name': 'Global Infra'},
+        },
+      };
+      final api = _Api({
+        'GET /jobs/actions': (_) => {'savedIds': [], 'hiddenIds': []},
+        'GET /applications/mine': (_) => [
+          row('a1', 'APPLIED', viewedAt: '2026-10-21T09:00:00.000Z'),
+          // The newest offer first, as the API sends them: the one that counts.
+          row(
+            'a2',
+            'OFFER',
+            offers: [
+              {'id': 'o2b', 'status': 'DECLINED'},
+              {'id': 'o2a', 'status': 'SENT'},
+            ],
+          ),
+          // The employer sent another after one was turned down.
+          row(
+            'a3',
+            'OFFER',
+            offers: [
+              {'id': 'o3b', 'status': 'SENT'},
+              {'id': 'o3a', 'status': 'DECLINED'},
+            ],
+          ),
+          row('a4', 'INTERVIEW'),
+          row('a5', 'APPLIED'),
+        ],
+        'GET /jobs/saved': (_) => {
+          'data': [],
+          'meta': {'hasNext': false},
+        },
+        'POST /jobs/j-a1/save': (_) => <String, dynamic>{},
+      });
+      final jobs = JobsController(_repo(api));
+      addTearDown(jobs.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChangeNotifierProvider.value(value: jobs, child: const MyJobsSheet()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      String captionOf(String id) =>
+          tester.widget<JobRow>(find.byKey(ValueKey('applied-$id'))).caption!.split(' • ').first;
+      expect(captionOf('a1'), 'Viewed');
+      expect(captionOf('a2'), 'Offer Declined');
+      expect(captionOf('a3'), AppStatus.offer.label);
+      expect(captionOf('a4'), 'Interviewing');
+      expect(captionOf('a5'), 'Applied');
+
+      // A bookmark keeps what the row says.
+      await tester.tap(
+        find.descendant(of: find.byKey(const ValueKey('applied-a1')), matching: find.byIcon(LucideIcons.bookmark)),
+      );
+      await tester.pumpAndSettle();
+      expect(api.calls, contains('POST /jobs/j-a1/save'));
+      expect(captionOf('a1'), 'Viewed');
     });
 
     test('without Career Pro the match is what the job asks for, held against the profile', () async {
@@ -1194,7 +1288,10 @@ void main() {
       expect(genderRequiredBy('MALE'), 'MAN');
       expect(genderRequiredBy('OTHER'), 'NON_BINARY');
       expect(genderRequiredBy('ANY'), isNull);
-      expect(genderOnlySentence('MALE'), 'This role accepts applications only from men.');
+      // The API's words (`validation.gender.onlyFor.*`), so the form and a refusal say the same thing.
+      expect(genderOnlySentence('MALE'), 'This role accepts applications only from male candidates.');
+      expect(genderOnlySentence('FEMALE'), 'This role accepts applications only from female candidates.');
+      expect(genderOnlySentence('OTHER'), 'This role accepts applications only from non-binary people.');
       expect(genderOnlySentence(null), isNull);
     });
 
@@ -1272,6 +1369,308 @@ void main() {
     test('memberships that cannot be read leave the job open (the API still refuses)', () async {
       final seat = await _repo(_Api({})).hiringTeamSeatAt(const JobCompany(id: 'moon', name: 'Moon studio'));
       expect(seat, HiringTeamSeat.none);
+    });
+  });
+
+  group('the job page and applying, from the API', () {
+    final fullJob = {
+      ..._jobRow,
+      'status': 'OPEN',
+      'shift': 'DAY',
+      'seniority': 'SENIOR',
+      'benefits': ['Health insurance', 'Cab facility'],
+      'relocationRequired': true,
+      'relocationAssistance': true,
+      'preferredIndustries': ['FM_SERVICES'],
+      'disabilityTypes': ['Locomotor'],
+      'diversityPerks': ['Accessible workspace'],
+      'educationLevel': 'BACHELORS',
+      'company': {..._companyBlock, 'ratingAvg': 4.24, 'ratingCount': 12},
+    };
+
+    test('a job carries its shift, seniority, perks, relocation, industries, disability types and education', () async {
+      final api = _Api({
+        ..._board(),
+        'GET /jobs/j1': (_) => fullJob,
+        'GET /companies/c1': (_) => {..._companyBlock, 'ratingAvg': 4.24, 'ratingCount': 12},
+      });
+      final job = await _repo(api).detail('j1');
+      expect(job.shift, 'DAY');
+      expect(job.seniority, 'SENIOR');
+      expect(job.benefits, ['Health insurance', 'Cab facility']);
+      expect(job.relocationRequired, isTrue);
+      expect(job.relocationAssistance, isTrue);
+      expect(job.preferredIndustries, ['FM_SERVICES']);
+      expect(job.disabilityTypes, ['Locomotor']);
+      expect(job.diversityPerks, ['Accessible workspace']);
+      expect(job.educationLevel, 'BACHELORS');
+      expect(job.company.rating, closeTo(4.24, 0.001));
+      expect(job.company.ratingCount, 12);
+      expect(job.company.rated, isTrue);
+    });
+
+    test('a company with no reviews is not rated', () {
+      expect(const JobCompany(id: 'c', name: 'C', rating: 4, ratingCount: 0).rated, isFalse);
+      expect(const JobCompany(id: 'c', name: 'C').rated, isFalse);
+    });
+
+    test('the member\'s application on the job: its id and stage, from GET /applications/mine', () async {
+      final api = _Api({
+        ..._board(),
+        'GET /applications/mine': (_) => [
+          {'id': 'a1', 'jobId': 'j1', 'stage': 'INTERVIEW'},
+        ],
+        'GET /jobs/j1': (_) => _jobRow,
+      });
+      final job = await _repo(api).detail('j1');
+      expect(job.applied, isTrue);
+      expect(job.applicationId, 'a1');
+      expect(job.applicationStage, 'INTERVIEW');
+    });
+
+    test('similar jobs: GET /jobs/:id/similar, the job itself left out, four at most', () async {
+      final api = _Api({
+        ..._board(),
+        'GET /jobs/j1/similar': (_) => [
+          for (final id in ['j1', 's1', 's2', 's3', 's4', 's5']) {..._jobRow, 'id': id, 'title': 'Role $id'},
+        ],
+      });
+      final similar = await _repo(api).similar(fakeJob('j1'));
+      expect([for (final j in similar) j.id], ['s1', 's2', 's3', 's4']);
+      expect(similar.first.title, 'Role s1');
+    });
+
+    test('what the profile holds for applying: the groups declared, the gender, the expected salary', () async {
+      final api = _Api({
+        'GET /users/me/profile': (_) => {
+          'user': {
+            'diversityIdentities': ['WOMEN'],
+            'gender': 'WOMAN',
+          },
+          'resume': {'desiredSalaryMin': '1200000'},
+        },
+      });
+      final facts = await _repo(api).applicantFacts();
+      expect(facts.identities, ['WOMEN']);
+      expect(facts.gender, 'WOMAN');
+      expect(facts.desiredSalaryMin, 1200000);
+      final empty = await _repo(_Api({'GET /users/me/profile': (_) => <String, dynamic>{}})).applicantFacts();
+      expect(empty.identities, isEmpty);
+      expect(empty.gender, isNull);
+      expect(empty.desiredSalaryMin, isNull);
+    });
+
+    test('a new résumé: the file to POST /uploads?purpose=resume, then the library row named after it', () async {
+      final api = _Api({
+        'POST /uploads': (_) => {'url': '/uploads/abc.pdf'},
+        'POST /users/me/resumes': (o) => {
+          'id': 'r9',
+          'title': (o.data as Map)['title'],
+          'fileUrl': (o.data as Map)['fileUrl'],
+          'isDefault': false,
+        },
+      });
+      final made = await _repo(api).uploadResume(ResumeFile(bytes: List.filled(64, 1), name: 'Facilities CV.pdf'));
+      expect(api.calls, ['POST /uploads', 'POST /users/me/resumes']);
+      final upload = api.requests.first;
+      expect(upload.queryParameters, {'purpose': 'resume'});
+      expect(upload.data, isA<FormData>());
+      final part = (upload.data as FormData).files.single;
+      expect(part.key, 'file');
+      expect(part.value.filename, 'Facilities CV.pdf');
+      expect(part.value.contentType.toString(), 'application/pdf');
+      expect(api.requests.last.data, {'title': 'Facilities CV', 'fileUrl': '/uploads/abc.pdf'});
+      expect(made.id, 'r9');
+      expect(made.title, 'Facilities CV');
+      expect(made.format, 'PDF');
+      expect(made.hasFile, isTrue);
+    });
+
+    test('a refused upload says the API\'s sentence, and no library row is written', () async {
+      final api = _Api({'POST /uploads': (_) => (400, '{"message":"That file type is not allowed."}')});
+      await expectLater(
+        _repo(api).uploadResume(ResumeFile(bytes: const [1], name: 'cv.pdf')),
+        throwsA(isA<ApiError>().having((e) => e.message, 'message', 'That file type is not allowed.')),
+      );
+      expect(api.calls, ['POST /uploads']);
+    });
+
+    test('the résumé library says what each file is', () async {
+      final api = _Api({
+        'GET /users/me/resumes': (_) => [
+          {'id': 'r1', 'title': 'CV', 'fileUrl': '/uploads/x.docx', 'isDefault': false},
+          {'id': 'r2', 'title': 'ICR résumé', 'fileUrl': null, 'isDefault': true},
+        ],
+      });
+      final rows = await _repo(api).resumes();
+      expect([for (final r in rows) (r.id, r.format)], [('r2', null), ('r1', 'DOCX')]);
+    });
+
+    test('a mentor\'s recommendation rides with the application as referredById', () {
+      expect(ApiJobsRepository.applyBody(referredById: ' m1 '), {'referredById': 'm1'});
+      expect(ApiJobsRepository.applyBody(referredById: '  '), isEmpty);
+    });
+
+    test('an application answers its id and stage', () async {
+      final api = _Api({
+        ..._board(),
+        'POST /jobs/j1/apply': (o) => {'id': 'a7', 'stage': 'APPLIED'},
+      });
+      final made = await _repo(api).apply(fakeJob('j1'), referredById: 'm1');
+      expect(made?.id, 'a7');
+      expect(made?.stage, 'APPLIED');
+      expect(api.requests.last.data, {'referredById': 'm1'});
+    });
+  });
+
+  group('the job page\'s words, as the website\'s', () {
+    Job years({int? min, int? max}) => Job(
+      id: 'y',
+      title: 'Y',
+      company: const JobCompany(id: 'c', name: 'C'),
+      experienceMin: min,
+      experienceMax: max,
+    );
+
+    test('years of experience as a chip', () {
+      expect(experienceChip(years(min: 3, max: 7)), '3–7 Yrs Exp');
+      expect(experienceChip(years(min: 8)), '8+ Yrs Exp');
+      expect(experienceChip(years(max: 5)), 'Up to 5 Yrs Exp');
+      expect(experienceChip(years(min: 0)), 'Freshers Welcome');
+      expect(experienceChip(years(min: 0, max: 0)), 'Freshers Welcome');
+      expect(experienceChip(years(min: 0, max: 2)), '0–2 Yrs Exp');
+      expect(experienceChip(years()), isNull);
+    });
+
+    test('shift, seniority, the closing date and the application\'s stage', () {
+      expect(shiftLabel('ROTATIONAL'), 'Rotational Shifts');
+      expect(shiftLabel(null), isNull);
+      expect(seniorityLabel('MID'), 'Mid-Level');
+      final now = DateTime(2026, 12, 11);
+      final closing = Job(
+        id: 'd',
+        title: 'D',
+        company: const JobCompany(id: 'c', name: 'C'),
+        applyDeadline: DateTime(2027, 1, 12),
+      );
+      expect(applyByLabel(closing, now), 'Apply by 12 Jan 2027');
+      expect(applyByLabel(closing, DateTime(2027, 2, 1)), isNull, reason: 'once it has passed');
+      expect(appliedLabel(null), 'Applied');
+      expect(appliedLabel('APPLIED'), 'Applied');
+      // The stage itself, as the website's job page words the member's own application (`JobDetailPane.stageWords`,
+      // "Applied — interview"), in the hiring team's names for the stages; My Jobs and My Applications word it in the
+      // tracker's ("Interviewing", `seekerStatus`).
+      expect(appliedLabel('INTERVIEW'), 'Applied • Interview');
+      expect(appliedLabel('REJECTED'), 'Applied • Rejected');
+      expect(appliedLabel('SCREENING'), 'Applied • Screening');
+      expect(appliedLabel('OFFER'), 'Applied • Offer');
+      expect(
+        appliedLabel('SOMETHING_NEW'),
+        'Applied • SOMETHING_NEW',
+        reason: 'as the hiring team sees a stage with no word',
+      );
+    });
+
+    test('My Jobs words an application as the career tracker does, for every stage, view and offer', () {
+      // My Jobs and My Applications read the same `GET /applications/mine` rows; with the tracker's rule (`statusOf`,
+      // the website's `ApplicationListRow.statuses`) on the same facts they word each application alike. The job
+      // page's chip says the stage itself (`appliedLabel`), as the website's job page does.
+      for (final stage in ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED', 'REJECTED', 'WITHDRAWN', 'NEW']) {
+        for (final viewedAt in [null, DateTime(2026, 12, 2)]) {
+          for (final offerStatus in [null, 'DRAFT', 'SENT', 'ACCEPTED', 'DECLINED', 'WITHDRAWN', 'EXPIRED']) {
+            final app = CareerApplication(
+              id: 'a1',
+              jobId: 'j1',
+              jobTitle: 'Facilities Manager',
+              stage: stage,
+              createdAt: DateTime(2026, 12, 1),
+              viewedAt: viewedAt,
+              offers: [if (offerStatus != null) CareerOffer(id: 'o1', status: offerStatus, salaryAmount: 1200000)],
+            );
+            expect(
+              seekerStatus(stage, viewedAt: viewedAt, offerStatus: offerStatus),
+              statusOf(app),
+              reason: '$stage, viewed: ${viewedAt != null}, offer: $offerStatus',
+            );
+          }
+        }
+      }
+      expect(seekerStatus('APPLIED', viewedAt: DateTime(2026, 12, 2)).label, 'Viewed');
+      expect(seekerStatus('OFFER', offerStatus: 'DECLINED').label, 'Offer Declined');
+      expect(seekerStatus('REJECTED').label, 'Not Selected');
+      expect(seekerStatus('SCREENING').label, 'In Review');
+    });
+
+    test('education as chips: degrees with their specialisations, "any" levels, not required', () {
+      expect(educationChips(['UG_BTECH_MECHANICAL', 'UG_BTECH_CIVIL']), [
+        'B.Tech / B.E. · Civil, Mechanical',
+      ], reason: 'the taxonomy\'s order, as the website');
+      expect(educationChips(['UG_BTECH', 'UG_BTECH_CIVIL']), ['B.Tech / B.E.'], reason: 'the whole degree wins');
+      expect(educationChips(['UG_ANY', 'UG_BTECH_CIVIL', 'PG_MBA']), ['Any Graduate', 'MBA / PGDM']);
+      expect(educationChips(['NOT_REQUIRED', 'UG_ANY']), ['Graduation Not Required']);
+      expect(educationChips(['NOPE']), isEmpty);
+      expect(educationLevelKeys('BACHELORS'), ['UG_ANY']);
+      expect(educationLevelKeys('MASTERS'), ['PG_ANY']);
+      expect(educationLevelKeys(null), isEmpty);
+    });
+
+    test('the disability types are named only for a job opened to persons with disabilities alone', () {
+      expect(showsDisabilityTypes(['DIFFERENTLY_ABLED']), isTrue);
+      expect(showsDisabilityTypes(['DIFFERENTLY_ABLED', 'WOMEN']), isFalse);
+      expect(showsDisabilityTypes(const []), isFalse);
+      expect(diversityLabels['DIFFERENTLY_ABLED'], 'Persons with Disabilities');
+    });
+
+    test('diversity perks grouped under the one group that suggests each', () {
+      final groups = groupDiversityPerks(
+        ['Maternity leaves', 'Flexi working', 'Free lunch', 'Veteran hiring program'],
+        ['WOMEN', 'EX_DEFENCE'],
+      );
+      String words(List<({String? category, List<String> perks})> groups) =>
+          [for (final g in groups) '${g.category}: ${g.perks.join(', ')}'].join(' | ');
+      expect(
+        words(groups),
+        'WOMEN: Maternity leaves | EX_DEFENCE: Veteran hiring program | null: Flexi working, Free lunch',
+      );
+      expect(words(groupDiversityPerks(['A'], ['WOMEN'])), 'null: A');
+      expect(groupDiversityPerks(const [], ['WOMEN', 'LGBTQ']), isEmpty);
+    });
+
+    test('a résumé file: its type and size, its format, its title', () {
+      expect(resumeFileProblem('cv.pdf', 1000), isNull);
+      expect(resumeFileProblem('CV.DOCX', 1000), isNull);
+      expect(resumeFileProblem('notes.txt', 1000), 'wrongType');
+      expect(resumeFileProblem('cv', 1000), 'wrongType');
+      expect(resumeFileProblem('cv.pdf', 11 * 1024 * 1024), 'tooBig');
+      expect(resumeFormat('/uploads/a.pdf'), 'PDF');
+      expect(resumeFormat('/uploads/a.jpeg?w=1'), 'JPEG');
+      expect(resumeFormat('/uploads/noext'), 'FILE');
+      expect(resumeTitleFrom('Facilities CV.pdf'), 'Facilities CV');
+      expect(resumeTitleFrom('a.pdf'), 'Résumé');
+      expect(resumeTitleFrom('${'x' * 130}.pdf').length, 120);
+    });
+
+    test('a gender-only role and the gender on file', () {
+      expect(genderIsLocked('WOMAN'), isTrue);
+      expect(genderIsLocked('PREFER_NOT_TO_SAY'), isFalse);
+      expect(genderIsLocked(null), isFalse);
+      expect(genderMeetsPreference('FEMALE', 'WOMAN'), isTrue);
+      expect(genderMeetsPreference('FEMALE', 'MAN'), isFalse);
+      expect(genderMeetsPreference('ANY', 'MAN'), isTrue);
+      expect(jobGenderOnlyChip('FEMALE'), 'Female Only');
+      expect(jobGenderOnlyChip('ANY'), isNull);
+      expect(addsWomenGroup(['WOMEN'], const []), isTrue);
+      expect(addsWomenGroup(['WOMEN'], ['WOMEN']), isFalse);
+      expect(
+        womenGroupProblem('MAN', ['WOMEN']),
+        '“Women” and “Women Returning to Work” do not go with the gender Male. Change one of them.',
+      );
+      expect(womenGroupProblem('WOMAN', ['WOMEN']), isNull);
+      expect(womenGroupProblem('NON_BINARY', ['WOMEN']), isNull);
+      expect(
+        womenGroupProblem('PREFER_NOT_TO_SAY', ['WOMEN']),
+        'To declare “Women” or “Women Returning to Work”, first set your gender to Female or Non-Binary.',
+      );
     });
   });
 }

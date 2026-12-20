@@ -3,14 +3,17 @@ import 'package:dio/dio.dart' show Options, ResponseType;
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/config.dart';
+import '../payments/checkout_start.dart';
+import 'enrol/course_sales.dart';
 import 'learning_format.dart';
 import 'learning_models.dart';
 import 'learning_repository.dart';
 
 /// The Learning screens from the API: the catalogue (`GET /learning/courses`),
 /// a course (`GET /learning/courses/:code`, runs and syllabus included), the
-/// member's enrolments, a course's reviews, and enrolment and enquiries.
-class ApiLearningRepository implements LearningRepository {
+/// member's enrolments, a course's reviews, and enrolment and enquiries; and a place's price, its checkout and the
+/// payments mode (`CourseSales`).
+class ApiLearningRepository implements LearningRepository, CourseSales {
   ApiLearningRepository({required this.api});
 
   final ApiClient api;
@@ -73,10 +76,14 @@ class ApiLearningRepository implements LearningRepository {
     );
   }
 
+  /// Requests the place; [note] (what the member wants the institute to know) goes trimmed, and not at all when
+  /// blank, as the website's enrol dialog sends it.
   @override
-  Future<MyEnrolment> enrol(Course course, {CourseRun? run}) async {
+  Future<MyEnrolment> enrol(Course course, {CourseRun? run, String? note}) async {
+    final said = note?.trim() ?? '';
     final res = await _send('POST', '/learning/courses/${Uri.encodeComponent(course.code)}/enroll', {
       if (run != null) 'batchId': run.id,
+      if (said.isNotEmpty) 'note': said,
     });
     final json = (res as Map<String, dynamic>?)?['enrollment'] as Map<String, dynamic>? ?? const {};
     final mine = MyEnrolment(
@@ -90,6 +97,50 @@ class ApiLearningRepository implements LearningRepository {
     );
     (_mine ??= {})[mine.courseId] = mine;
     return mine;
+  }
+
+  @override
+  Future<MyEnrolment> enrolWithNote(Course course, {CourseRun? run, String? note}) =>
+      enrol(course, run: run, note: note);
+
+  @override
+  Future<CourseQuote> quote(Course course, {CourseRun? run, String? couponCode, bool usePlace = true}) async {
+    final code = couponCode?.trim() ?? '';
+    final json = await _get('/learning/courses/${Uri.encodeComponent(course.code)}/quote', {
+      if (run != null) 'batchId': run.id,
+      if (code.isNotEmpty) 'couponCode': code,
+      // The API reads the raw value: only "false" turns the plan place off, so it is sent only then.
+      if (!usePlace) 'usePlace': 'false',
+    });
+    return CourseQuote.fromJson(json);
+  }
+
+  /// Buys the place. The member's places are read afresh by the next [detail], so a place the payment confirmed
+  /// shows (`useCourseCheckout` invalidates `my-enrollments` on the website).
+  @override
+  Future<CheckoutStart> checkout(Course course, {CourseRun? run, String? couponCode, bool usePlace = true}) async {
+    final code = couponCode?.trim() ?? '';
+    final res = await _send('POST', '/learning/courses/${Uri.encodeComponent(course.code)}/checkout', {
+      if (run != null) 'batchId': run.id,
+      if (code.isNotEmpty) 'couponCode': code,
+      'usePlace': usePlace,
+    });
+    _mine = null;
+    return CheckoutStart.fromJson(res is Map<String, dynamic> ? res : const {});
+  }
+
+  bool? _simulated;
+
+  @override
+  Future<bool> paymentsSimulated() async {
+    final known = _simulated;
+    if (known != null) return known;
+    try {
+      final json = await _get('/payments/mode');
+      return _simulated = json['mode'] == 'simulated';
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
@@ -190,6 +241,7 @@ class ApiLearningRepository implements LearningRepository {
     final cpd = (json['cpdCredits'] as num?)?.toInt() ?? 0;
     final certificateEnabled = json['certificateEnabled'] == true;
     final contact = runs.map((r) => r.specialist).firstWhere((c) => c != null, orElse: () => null);
+    final rating = json['rating'] as Map<String, dynamic>?;
     return Course(
       id: id,
       code: json['code'] as String? ?? json['slug'] as String? ?? id,
@@ -239,6 +291,14 @@ class ApiLearningRepository implements LearningRepository {
       contact: contact,
       enrolment: _mine?[id],
       detailLoaded: detail,
+      access: _text(json['access']),
+      recorded: json['delivery'] == 'RECORDED',
+      formats: _strings(json['formats']),
+      domains: _strings(json['domains']),
+      competencies: _strings(json['competencies']),
+      ratingAverage: (rating?['average'] as num?)?.toDouble(),
+      ratingCount: (rating?['count'] as num?)?.toInt() ?? 0,
+      enrollmentClosesAt: _date(json['enrollmentClosesAt']),
     );
   }
 
@@ -260,8 +320,10 @@ class ApiLearningRepository implements LearningRepository {
       code: json['code'] as String? ?? '',
       title: _text(json['title']),
       mode: DeliveryMode.fromApi(json['mode'] as String?),
+      apiMode: _text(json['mode']),
       startsAt: _date(json['startsAt']) ?? DateTime.now(),
       endsAt: _date(json['endsAt']),
+      enrollmentClosesAt: _date(json['enrollmentClosesAt']),
       location: _text(json['location']),
       seatsCapacity: (json['seatsCapacity'] as num?)?.toInt(),
       seatsRemaining: (json['seatsRemaining'] as num?)?.toInt(),
@@ -269,6 +331,8 @@ class ApiLearningRepository implements LearningRepository {
       waitlistEnabled: json['waitlistEnabled'] != false,
       priceAmount: (json['priceAmount'] as num?)?.toInt(),
       priceCurrency: json['priceCurrency'] as String? ?? 'INR',
+      discountPercent: _number(json['discountPercent']),
+      discountEndsOn: _text(json['discountEndsOn']),
       durationLabel: _text(json['durationLabel']),
       schedule: _text(json['schedule']),
       instructor: trainer?['name'] as String? ?? _text(json['instructor']),
@@ -289,6 +353,8 @@ class ApiLearningRepository implements LearningRepository {
   }
 
   static DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;
+
+  static num? _number(Object? v) => v is num ? v : (v is String ? num.tryParse(v) : null);
 
   static List<String> _strings(Object? v) =>
       (v as List? ?? const []).map((e) => e.toString().trim()).where((s) => s.isNotEmpty).toList();

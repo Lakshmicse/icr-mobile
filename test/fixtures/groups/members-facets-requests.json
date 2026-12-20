@@ -1,0 +1,17 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/members/facets?status=REQUESTED",
+    "viewer": "branchadmin@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:17:55.471Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "location": [],
+    "company": [],
+    "industry": [],
+    "school": [],
+    "title": []
+  }
+}

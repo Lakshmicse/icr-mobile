@@ -10,12 +10,14 @@ import '../timeline_scope.dart';
 import 'action_bar.dart' show offeredReactions;
 import 'card_bits.dart';
 import 'card_sheets.dart';
+import 'group_card_context.dart';
 import 'reaction_picker.dart';
 
 /// Opens a timeline post's photos full screen at [index] (spec §6.1, HOME_TIMELINE.md §1.8), inside the timeline's
 /// scope so the viewer's buttons act as the card's do: Like and its reactions through the [TimelineController], the
 /// comments in their sheet over the photos, Repost (on a post that may be reposted) and Send through their sheets, the
-/// three dots the post's menu. The timeline hears that a photo was opened (`notePhotoOpened`).
+/// three dots the post's menu. The timeline hears that a photo was opened (`notePhotoOpened`), except from a group's
+/// list ([GroupCardContext] above [context]): a group's page sends the timeline no signals (GROUPS.md decision 31).
 ///
 /// [item] is the post as the feed lists it; a wordless repost's photos are its original's, and the viewer follows
 /// the original's latest copy as the reader acts on it. Every button reads the post as it is when it is pressed, not
@@ -31,7 +33,7 @@ Future<void> openTimelinePhotos(BuildContext context, FeedPost item, int index) 
   // Read now: the viewer is pushed beside the post page, not inside it, so its menu cannot reach the page itself.
   final page = TimelinePostPageScope.of(context);
   final shown = item.actionTarget;
-  controller.notePhotoOpened(item);
+  if (context.getInheritedWidgetOfExactType<GroupCardContext>() == null) controller.notePhotoOpened(item);
   final host = PhotoViewerHost(
     listenable: controller,
     post: () => controller.postById(shown.id) ?? shown,

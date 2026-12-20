@@ -1,0 +1,103 @@
+{
+  "_request": {
+    "method": "POST",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/join",
+    "viewer": "companyadmin@icr.test",
+    "status": 200,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §6.1 (row 5), §6.5"
+  },
+  "body": {
+    "outcome": "JOINED",
+    "group": {
+      "id": "cmwswohec0001myt0j0l1o8nn",
+      "slug": "facility-heads-check-mwswohea",
+      "name": "Facility Heads Bengaluru",
+      "description": "For people who run facilities across Bengaluru: hard and soft services, vendors, audits and the odd 2 a.m. chiller call.",
+      "logoUrl": null,
+      "coverUrl": null,
+      "visibility": "PRIVATE",
+      "listed": true,
+      "topics": [
+        "hvac",
+        "audits"
+      ],
+      "industries": [
+        "FM_SERVICES"
+      ],
+      "location": "Bengaluru, India",
+      "memberCount": 6,
+      "joinApproval": "ADMIN",
+      "viewerRole": "MEMBER",
+      "viewerStatus": "ACTIVE",
+      "rules": "Be kind. No selling in posts. Share what worked and what did not.",
+      "postApproval": true,
+      "memberInvites": true,
+      "createdAt": "2026-11-03T06:49:47.794Z",
+      "owner": {
+        "id": "cmuwohh9p000emyasx14j5xth",
+        "profileSlug": "bina-branchadmin",
+        "firstName": "Bina",
+        "lastName": "BranchAdmin",
+        "avatarUrl": null,
+        "headline": null,
+        "company": "E2E Test Vendor Co"
+      },
+      "admins": [
+        {
+          "id": "cmuwohh9p000emyasx14j5xth",
+          "profileSlug": "bina-branchadmin",
+          "firstName": "Bina",
+          "lastName": "BranchAdmin",
+          "avatarUrl": null,
+          "headline": null,
+          "company": "E2E Test Vendor Co",
+          "role": "OWNER",
+          "status": "ACTIVE",
+          "note": null,
+          "since": "2026-11-03T06:49:47.794Z"
+        },
+        {
+          "id": "cmuwohhe7000gmyasu76joi1p",
+          "profileSlug": "vivek-vendor",
+          "firstName": "Vivek",
+          "lastName": "Vendor",
+          "avatarUrl": null,
+          "headline": "Hard services and vendor management across mixed-use portfolios",
+          "company": "E2E Test Vendor Co",
+          "role": "MANAGER",
+          "status": "ACTIVE",
+          "note": null,
+          "since": "2026-11-13T06:49:47.794Z"
+        }
+      ],
+      "viewer": {
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "canReadPosts": true,
+        "canPost": true,
+        "canSeeMembers": true,
+        "canInvite": true,
+        "canManage": false,
+        "canAdminister": false,
+        "postsHeld": true,
+        "postNotices": true
+      },
+      "waiting": null,
+      "connections": {
+        "count": 0,
+        "people": []
+      },
+      "joinRules": null,
+      "welcomeNote": null,
+      "activity": {
+        "earned": false,
+        "posts": 3,
+        "contributors": 3,
+        "days": 30,
+        "targetPosts": 5,
+        "targetContributors": 3
+      }
+    }
+  }
+}

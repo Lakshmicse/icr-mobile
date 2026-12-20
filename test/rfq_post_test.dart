@@ -13,12 +13,15 @@ import 'package:icr_mobile/features/rfq/rfq_models.dart';
 import 'package:icr_mobile/features/rfq/rfq_rules.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/core/widgets/buttons.dart' show PrimaryButton;
+import 'package:icr_mobile/features/work_email/work_email_repository.dart';
 
 import 'helpers/fonts.dart';
 import 'rfq_fakes.dart';
+import 'work_email_fakes.dart';
 
 /// Every control of the composer ("Post Requirement", the website's `/rfq/new` since 3 Nov 2026), tapped: the
-/// kind, "Posting for", the details, the places, the service, the description and its checklist, the files, the
+/// kind, "Posting for", the details, the places, the service, the description and its Key Requirement Details
+/// (`test/rfq_post_details_test.dart` has the rest of them), the files, the
 /// supplier criteria, the dates, the progress card, the review, the send, the refusal that keeps what was typed, the
 /// edit (where a draft, a title and a budget still show) and the copy. What the API does with the body is proved in
 /// `test/live/rfq_live_test.dart`.
@@ -43,6 +46,7 @@ void main() {
     String? copyFrom,
     RfqKind? kind,
     VoidCallback? onCreateCompany,
+    WorkEmailRepository? workEmail,
     double height = 3600,
   }) async {
     tester.view.physicalSize = Size(390, height);
@@ -59,6 +63,8 @@ void main() {
           initialKind: kind,
           onPosted: posted.add,
           onCreateCompany: onCreateCompany,
+          // Someone acting for no company has a proven work email here; `rfq_post_work_email_test.dart` has the rest.
+          workEmail: workEmail ?? FakeWorkEmailRepository(personalVerified),
         ),
       ),
     );
@@ -220,7 +226,7 @@ void main() {
     expect(find.text('Select a facility type'), findsWidgets);
     expect(find.text('Select at least one place'), findsWidgets);
     expect(find.text('Select a service category'), findsWidgets);
-    expect(find.text('Describe what you need'), findsWidgets);
+    expect(find.text('Add a detailed description of your requirement'), findsWidgets);
     expect(repo.created, isEmpty);
     expect(repo.calls, isNot(contains('create')));
     // A problem line is a link to its section; fixing the field takes it off the list.
@@ -347,29 +353,20 @@ void main() {
   });
 
   group('the description', () {
-    testWidgets('the checklist ticks what the text already says and adds a labelled line for the rest', (tester) async {
-      await open(tester);
-      expect(find.text('0 of 6 covered'), findsOneWidget);
-      await tapKey(tester, 'check-add-frequency');
-      expect(tester.widget<TextField>(key('text')).controller!.text, 'Service frequency: ');
-      expect(find.text('0 of 6 covered'), findsOneWidget, reason: 'an empty prompt line does not tick its own item');
-      await type(tester, 'text', 'Frequency: daily, 24x7 across 3 sites');
-      expect(find.text('3 of 6 covered'), findsOneWidget);
-      await tapKey(tester, 'check-add-start');
-      expect(
-        tester.widget<TextField>(key('text')).controller!.text,
-        'Frequency: daily, 24x7 across 3 sites\nExpected start date: ',
-      );
-    });
-
-    testWidgets('a prompt line nobody answered is not sent', (tester) async {
+    testWidgets('a detail answered and then cleared adds nothing to the description', (tester) async {
       await open(tester);
       await fillEnquiry(tester);
-      await tapKey(tester, 'check-add-start');
+      await tapKey(tester, 'detail-start', frames: 10);
+      await tester.tap(find.text('OK'));
+      await settle(tester, 10);
+      expect(find.text('1 of 6 answered'), findsOneWidget);
+      await tester.tap(find.byTooltip('Clear Expected Start Date'));
+      await settle(tester);
+      expect(find.text('0 of 6 answered'), findsOneWidget);
       await send(tester);
       await tester.tap(key('review-confirm'));
       await settle(tester, 12);
-      expect(repo.created.single['description'], isNot(contains('Expected start date')));
+      expect(repo.created.single['description'], isNot(contains('Start date')));
     });
 
     testWidgets('too short a description is refused with the count, and the API\'s limit is shown', (tester) async {
@@ -551,7 +548,11 @@ void main() {
       await tester.tap(find.text('OK'));
       await settle(tester, 10);
       expect(find.text('31 Oct 2026'), findsOneWidget);
-      expect(find.text('Select a date'), findsOneWidget, reason: 'the quote deadline went with it');
+      expect(
+        find.descendant(of: key('due-date'), matching: find.text('Select a date')),
+        findsOneWidget,
+        reason: 'the quote deadline went with it',
+      );
     });
 
     testWidgets('a complete RFQ is sent with its scope, criteria and deadlines as the API takes them', (tester) async {
@@ -944,7 +945,13 @@ void main() {
       expect(find.text('Post Requirement'), findsOneWidget);
       expect(find.text('Scope of Services'), findsOneWidget);
       expect(tester.widget<TextField>(key('text')).controller!.text, startsWith('Integrated facility management'));
-      expect(find.text('Select a date'), findsNWidgets(2), reason: 'dates are picked anew');
+      for (final deadline in ['prequal-date', 'due-date']) {
+        expect(
+          find.descendant(of: key(deadline), matching: find.text('Select a date')),
+          findsOneWidget,
+          reason: 'dates are picked anew',
+        );
+      }
       expect(
         find.text('Hide Supplier Criteria'),
         findsOneWidget,

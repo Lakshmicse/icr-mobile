@@ -4,23 +4,32 @@ import '../mentoring_models.dart';
 import 'forms.dart';
 import 'kit.dart';
 
+/// A field of the intent sheet that a line of My Matching Profile opens it at.
+enum IntentField { careerStage, mentoringGoals, objective, certification, frequency }
+
 /// "What do you want out of mentoring?": the mentee profile a request needs
 /// first (`PUT /mentorship/mentees/me`). Only the career stage is required;
 /// the rest is what mentors read before they answer. Resolves true once saved;
-/// stays open, with what was typed, when the API refuses.
+/// stays open, with what was typed, when the API refuses. With [focus], the
+/// sheet opens scrolled to that field.
 Future<bool> showIntentSheet(
   BuildContext context, {
   required MenteeIntent? current,
   required List<String> focusOptions,
   required Future<String?> Function(MenteeIntent intent) onSave,
-}) => showFormSheet(context, (_) => IntentForm(current: current, focusOptions: focusOptions, onSave: onSave));
+  IntentField? focus,
+}) => showFormSheet(
+  context,
+  (_) => IntentForm(current: current, focusOptions: focusOptions, onSave: onSave, focus: focus),
+);
 
 class IntentForm extends StatefulWidget {
-  const IntentForm({super.key, required this.current, required this.focusOptions, required this.onSave});
+  const IntentForm({super.key, required this.current, required this.focusOptions, required this.onSave, this.focus});
 
   final MenteeIntent? current;
   final List<String> focusOptions;
   final Future<String?> Function(MenteeIntent intent) onSave;
+  final IntentField? focus;
 
   @override
   State<IntentForm> createState() => _IntentFormState();
@@ -34,8 +43,30 @@ class _IntentFormState extends State<IntentForm> {
   late final Set<String> _modes = {...?widget.current?.preferredModes};
   late String? _cadence = widget.current?.cadence;
   late bool _discoverable = widget.current?.discoverable ?? true;
+
+  /// One of ICR's codes, as the website's goals form allows; a value the website saved that the list does not hold
+  /// is kept as it is (and offered beside the list) until the member chooses another.
+  late String? _certification = widget.current?.targetCertification;
+  late final String? _unlistedCertification = switch (widget.current?.targetCertification) {
+    final saved? when !icrCertifications.containsKey(saved) => saved,
+    _ => null,
+  };
+  final _blocks = {for (final f in IntentField.values) f: GlobalKey()};
   String? _problem;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final focus = widget.focus;
+    if (focus != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = _blocks[focus]?.currentContext;
+        if (!mounted || target == null) return;
+        Scrollable.ensureVisible(target, alignment: 0.1, duration: const Duration(milliseconds: 300));
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -67,6 +98,7 @@ class _IntentFormState extends State<IntentForm> {
         cadence: _cadence,
         timezone: widget.current?.timezone ?? 'Asia/Kolkata',
         discoverable: _discoverable,
+        targetCertification: _certification,
       ),
     );
     if (!mounted) return;
@@ -91,6 +123,7 @@ class _IntentFormState extends State<IntentForm> {
       onSubmit: _submit,
       children: [
         FieldBlock(
+          key: _blocks[IntentField.careerStage],
           label: 'Career Stage',
           child: Wrap(
             spacing: 6,
@@ -106,6 +139,7 @@ class _IntentFormState extends State<IntentForm> {
           ),
         ),
         FieldBlock(
+          key: _blocks[IntentField.mentoringGoals],
           label: 'Mentoring Goals',
           help: _focus.length >= _maxFocus ? 'You have selected the maximum ($_maxFocus).' : 'Select up to $_maxFocus.',
           child: Wrap(
@@ -128,7 +162,8 @@ class _IntentFormState extends State<IntentForm> {
           ),
         ),
         FieldBlock(
-          label: 'Your Objective (Optional)',
+          key: _blocks[IntentField.objective],
+          label: 'My Objective (Optional)',
           child: TextField(
             key: const ValueKey('intent-goal'),
             controller: _goal,
@@ -137,6 +172,33 @@ class _IntentFormState extends State<IntentForm> {
             maxLength: 2000,
             style: MentoringText.formInput,
             decoration: fieldDecoration('The next step I want to take, and what is in the way'),
+          ),
+        ),
+        // The website's goals form asks it too, from ICR's codes only; mentors who hold it are matched first.
+        FieldBlock(
+          key: _blocks[IntentField.certification],
+          label: 'Target Certification (Optional)',
+          help: 'We prioritise mentors who already hold it.',
+          child: DropdownButtonFormField<String?>(
+            key: const ValueKey('intent-certification'),
+            initialValue: _certification,
+            isExpanded: true,
+            style: MentoringText.formInput,
+            decoration: fieldDecoration('None'),
+            items: [
+              const DropdownMenuItem<String?>(value: null, child: Text('None')),
+              if (_unlistedCertification case final saved?)
+                DropdownMenuItem<String?>(
+                  value: saved,
+                  child: Text(saved, overflow: TextOverflow.ellipsis),
+                ),
+              for (final MapEntry(key: code, value: name) in icrCertifications.entries)
+                DropdownMenuItem<String?>(
+                  value: code,
+                  child: Text('$code · $name', overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (v) => setState(() => _certification = v),
           ),
         ),
         FieldBlock(
@@ -155,6 +217,7 @@ class _IntentFormState extends State<IntentForm> {
           ),
         ),
         FieldBlock(
+          key: _blocks[IntentField.frequency],
           label: 'Meeting Frequency',
           child: Wrap(
             spacing: 6,

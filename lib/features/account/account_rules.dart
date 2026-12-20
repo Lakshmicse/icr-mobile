@@ -501,3 +501,108 @@ List<CareerGap> careerGaps(
 
 /// The years a role can start in, newest first: this year in India back to 1950.
 List<int> careerYearOptions([DateTime? now]) => [for (var y = indiaYearMonth(now).year; y >= 1950; y--) y];
+
+// --- the person's own sections: résumés, job preferences, the declaration (P07) -------------------------------
+
+/// The roles that act as a person on ICR (`PERSON_ROLES`): every role but a guest and ICR's staff (Super Admin,
+/// Learning Administrator, Partner Administrator). Only they have résumés, job preferences and a declaration; the
+/// API refuses those routes to anyone else.
+const personRoles = {'COMPANY_ADMIN', 'BRANCH_ADMIN', 'VENDOR', 'BUYER', 'PROFESSIONAL', 'RECRUITER', 'HIRING_MANAGER'};
+
+/// `actsAsAPerson`: whether someone is acting as a person, whatever hat they wear at a company.
+bool actsAsAPerson(String? role) => role != null && personRoles.contains(role);
+
+/// `MAX_RESUMES_PER_USER`: the library holds five, the file-less one included.
+const maxResumes = 5;
+
+/// What a résumé file may be: a PDF, a Word document or a picture (`RESUME_ACCEPT`).
+const resumeExtensions = ['pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg', 'webp'];
+
+/// Ten megabytes, the API's limit for a résumé upload.
+const maxResumeBytes = 10 * 1024 * 1024;
+
+/// `UpsertLibraryResumeDto`: a title of 2 to 120 characters.
+const minResumeTitle = 2;
+const maxResumeTitle = 120;
+
+/// A résumé's title from its file (agreed with the apply sheet): the name without its extension, trimmed and cut
+/// to 120 characters; "Résumé" when that leaves under two.
+String resumeTitleFromFile(String name) {
+  final bare = name.replaceFirst(RegExp(r'\.[^./\\]+$'), '').trim();
+  final cut = bare.length > maxResumeTitle ? bare.substring(0, maxResumeTitle).trim() : bare;
+  return cut.length < minResumeTitle ? 'Résumé' : cut;
+}
+
+/// Why [file] cannot be a résumé, as the website's library says it, or null.
+String? resumeFileProblem(PickedPhoto file) {
+  final dot = file.name.lastIndexOf('.');
+  final ext = dot < 0 ? '' : file.name.substring(dot + 1).toLowerCase();
+  if (!resumeExtensions.contains(ext)) {
+    return '${file.name} cannot be added. Use a PDF, Word document (.doc, .docx) or image (.png, .jpg, .webp).';
+  }
+  if (file.bytes.length > maxResumeBytes) {
+    return '${file.name} is larger than 10 MB. Save a smaller copy and try again.';
+  }
+  return null;
+}
+
+/// `LAST_WORKING_DAY_MAX_DAYS`: a last working day at most this many days ahead.
+const lastWorkingDayMaxDays = 90;
+
+/// `EXPECTED_SALARY_MAX`: one hundred crore rupees.
+const expectedSalaryMax = 1000000000;
+
+/// `PROFILE_LIMITS.person`: desired roles and locations, ten each of 150 characters; five industries, three
+/// functions.
+const maxPreferences = 10;
+const maxPreferenceLength = 150;
+const maxDesiredIndustries = 5;
+const maxDesiredFunctions = 3;
+
+/// The expected salary typed: null when blank, the number, or -1 when it is not an amount in rupees.
+int? salaryOf(String text) {
+  final t = text.trim().replaceAll(',', '');
+  if (t.isEmpty) return null;
+  if (!RegExp(r'^\d+$').hasMatch(t)) return -1;
+  final n = int.tryParse(t);
+  return n == null || n > expectedSalaryMax ? -1 : n;
+}
+
+/// What stops the job preferences from saving: the expected salary, and the last working day when serving notice.
+({String? salary, String? lastDay}) preferenceProblems({
+  required String salary,
+  required bool serving,
+  DateTime? lastDay,
+  DateTime? today,
+}) {
+  final now = today ?? DateTime.now();
+  final day0 = DateTime(now.year, now.month, now.day);
+  String? last;
+  if (serving) {
+    if (lastDay == null) {
+      last = 'Pick your last working day.';
+    } else if (DateTime(lastDay.year, lastDay.month, lastDay.day).difference(day0).inDays > lastWorkingDayMaxDays) {
+      last = 'Your last working day can be at most $lastWorkingDayMaxDays days from today.';
+    }
+  }
+  return (salary: salaryOf(salary) == -1 ? 'Enter an amount in rupees.' : null, lastDay: last);
+}
+
+/// Whether a gender on file is locked: one a posting can match (Female, Male, Non-Binary) is changed only by ICR
+/// support. "Prefer not to say" and none stay open.
+bool genderIsLocked(String? gender) => lockableGenders.contains(gender);
+
+const _womenGroups = {'WOMEN', 'WOMEN_RETURNING'};
+
+/// `diversityProblems`: Male with a women's group, or a women's group added while the gender is still open (a
+/// declaration saved before that rule never blocks an unrelated save).
+String? diversityProblem(String? gender, List<String> groups, List<String> previousGroups) {
+  if (gender == 'MAN' && groups.any(_womenGroups.contains)) {
+    return '“Women” and “Women Returning to Work” do not go with the gender Male. Change one of them.';
+  }
+  final adds = groups.any((g) => _womenGroups.contains(g) && !previousGroups.contains(g));
+  if (!genderIsLocked(gender) && adds) {
+    return 'To declare “Women” or “Women Returning to Work”, first set your gender to Female or Non-Binary.';
+  }
+  return null;
+}

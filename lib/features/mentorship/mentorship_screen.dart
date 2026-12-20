@@ -13,9 +13,16 @@ import 'mentorship_controller.dart';
 import 'mentorship_models.dart';
 import 'mentorship_styles.dart';
 import 'widgets/category_chips.dart';
+import 'widgets/featured_sessions.dart';
 import 'widgets/landing_blocks.dart';
 import 'widgets/mentor_card.dart';
+import 'widgets/mentorship_numbers.dart';
 import 'widgets/notice.dart';
+import 'widgets/programmes_row.dart';
+
+/// The become-a-mentor form, where every "Apply as Mentor" inside the app goes (the website's `useBecomeMentorHref`).
+/// The page about mentoring on ICR, `/become-a-mentor`, is for a link from outside the app.
+const becomeMentorFormPath = '/mentorship/become-a-mentor';
 
 /// The Mentorship tab: the landing from the Mentorship design. Reads its
 /// [MentorshipController] from Provider; the mentor cards call [onOpenMentor]
@@ -82,8 +89,16 @@ class _MentorshipScreenState extends State<MentorshipScreen> {
     showDomainsSheet(context, o.domains, onPick: (label) => _find(category: label));
   }
 
-  void _find({String? category, String search = '', String? company, bool companyOnAccount = false}) => openFindMentors(
+  /// Find Mentors in [category]; [sort] is what a grid's View More orders it by (Most Sessions, Newest).
+  void _find({
+    String? category,
+    String search = '',
+    String? company,
+    bool companyOnAccount = false,
+    MentorSort? sort,
+  }) => openFindMentors(
     context,
+    filters: sort == null ? null : MentorFilters(sort: sort),
     category: category,
     search: search,
     company: company,
@@ -168,7 +183,7 @@ class _MentorshipScreenState extends State<MentorshipScreen> {
             title: 'No Mentors Listed Yet',
             body: 'Apply to guide the next generation of facility and real estate leaders.',
             action: widget.offerMentoring ? 'Apply as Mentor' : null,
-            onAction: widget.offerMentoring ? () => widget.openSite(context, '/become-a-mentor') : null,
+            onAction: widget.offerMentoring ? () => widget.openSite(context, becomeMentorFormPath) : null,
           ),
         ),
       ];
@@ -178,7 +193,9 @@ class _MentorshipScreenState extends State<MentorshipScreen> {
 
   Widget _content(BuildContext context, MentorshipController mentorship, MentorshipOverview o) {
     final selected = mentorship.selectedCategory;
-    final shelves = o.shelves.where((s) => s.mentors.isNotEmpty).toList();
+    final shelves = o.shelves.where((s) => s.mentors.isNotEmpty && s.key != 'newest').toList();
+    final newest = o.newest?.mentors.isNotEmpty == true ? o.newest : null;
+    final numbers = o.numbers?.shown.isNotEmpty == true ? o.numbers : null;
     void openMentor(Mentor m) => widget.onOpenMentor(context, m.id);
 
     final pill = o.domainsBadge.isEmpty ? null : DomainsPill(o.domainsBadge, onTap: () => _browseDomains(o));
@@ -205,10 +222,15 @@ class _MentorshipScreenState extends State<MentorshipScreen> {
         LandingHeading(
           title: s.title,
           right: 27,
-          trailing: ViewMore(onTap: () => _find(category: selected)),
+          trailing: ViewMore(
+            key: ValueKey('view-more-${s.key}'),
+            onTap: () => _find(category: selected, sort: s.sort),
+          ),
         ),
+        if (s.lead != null) ...[const SizedBox(height: 4), lead(s.lead!)],
         // The design's first grid hangs 1.3 dp nearer its heading than the second.
         SizedBox(height: i == 0 ? 12.2 : 12.5),
+        // The website's ribbon and standing line on every card; no heart here (the website's shelves have none).
         MentorGrid(
           mentors: s.mentors,
           padding: 16,
@@ -217,6 +239,7 @@ class _MentorshipScreenState extends State<MentorshipScreen> {
           onOpen: openMentor,
           onMessage: (m) => MessagingLauncher.withPerson(context, m.userId!),
           viewerId: MessagingLauncher.viewerIdOf(context),
+          showStanding: true,
         ),
         SizedBox(height: i == 0 ? 18.6 : 20.9),
       ],
@@ -262,27 +285,31 @@ class _MentorshipScreenState extends State<MentorshipScreen> {
         const SizedBox(height: 21.3),
         const Hairline(color: AppColors.blockRule),
 
+        // The second grid (Most Sessions), the numbers line, then New to ICR (the website's order).
         for (final (i, s) in shelves.indexed.skip(1)) shelf(i, s),
         if (shelves.length < 2) const SizedBox(height: 20.5),
+        if (numbers != null)
+          MentorshipNumbersLine(numbers: numbers)
+        else if (newest != null)
+          const Hairline(color: AppColors.blockRule),
+        if (newest != null) shelf(2, newest),
 
         if (o.banner != null && widget.offerMentoring)
           BecomeMentorBanner(
             banner: o.banner!,
-            onApply: () => widget.openSite(context, o.banner!.link ?? '/become-a-mentor'),
+            onApply: () => widget.openSite(context, o.banner!.link ?? becomeMentorFormPath),
           ),
-        if (o.cohort != null)
-          CohortCard(
-            cohort: o.cohort!,
-            onOpen: () => widget.openSite(context, o.cohort!.link ?? '/mentorship/programmes'),
-          ),
-        if (o.services.isNotEmpty) ...[
-          const SizedBox(height: 8.2),
-          const LandingHeading(title: 'Featured Advisory Sessions', left: 15.2),
-          const SizedBox(height: 16.5),
-          AdvisorySessions(services: o.services, onOpen: (s) => widget.onOpenMentor(context, s.mentorId)),
-          const SizedBox(height: 11.7),
-        ] else
-          const SizedBox(height: 24),
+        FeaturedSessions(
+          sessions: o.sessions,
+          onOpen: (s) => widget.openSite(context, s.path),
+          onViewMore: () => widget.openSite(context, featuredSessionsPath),
+        ),
+        ProgrammesRow(
+          cohorts: o.cohorts,
+          onOpen: (c) => widget.openSite(context, c.link ?? programmesPath),
+          onViewMore: () => widget.openSite(context, programmesPath),
+        ),
+        if (o.cohorts.isEmpty) SizedBox(height: o.sessions.isEmpty ? 24 : 16),
       ],
     );
   }

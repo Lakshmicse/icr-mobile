@@ -181,6 +181,7 @@ class ComposerDraft {
     this.poll,
     this.audience = PostAudience.anyone,
     this.commentScope = CommentScope.anyone,
+    this.place,
   });
 
   final String text;
@@ -194,26 +195,38 @@ class ComposerDraft {
   final PostAudience audience;
   final CommentScope commentScope;
 
+  /// The group, chapter or council chosen under "Post to … Group" in Home's box (GROUPS.md §2.21), as the website's
+  /// draft keeps it in its audience; null for the timeline. A box fixed to a place keeps its draft under that place
+  /// instead ([ComposerDrafts]).
+  final FeedGroupRef? place;
+
   /// Nothing worth keeping: no words, no media, no document and no poll.
   bool get isEmpty => text.trim().isEmpty && photos.isEmpty && video == null && document == null && poll == null;
 }
 
-/// The member's drafts, one per member, for as long as the app runs (HOME_TIMELINE.md §1.12: kept on the phone; with
-/// no `shared_preferences` in the app they are not kept across a restart).
+/// The member's drafts, for as long as the app runs (HOME_TIMELINE.md §1.12: kept on the phone; with no
+/// `shared_preferences` in the app they are not kept across a restart): one for Home's box, and one per place a box is
+/// fixed to (a group's own box, GROUPS.md §2.21), as the website keeps one per member and one per group's box
+/// (`postDraftKey`). Home's is kept under the member's id alone, as before; a place's under `<member>@<place id>`.
 abstract final class ComposerDrafts {
   static final _kept = <String, ComposerDraft>{};
 
-  static ComposerDraft? read(String memberId) => _kept[memberId];
+  /// Where the draft of [memberId]'s box (fixed to [placeId], when one is given) is kept.
+  static String keyOf(String memberId, {String? placeId}) =>
+      placeId == null || placeId.isEmpty ? memberId : '$memberId@$placeId';
 
-  static void write(String memberId, ComposerDraft draft) {
+  static ComposerDraft? read(String memberId, {String? placeId}) => _kept[keyOf(memberId, placeId: placeId)];
+
+  static void write(String memberId, ComposerDraft draft, {String? placeId}) {
+    final key = keyOf(memberId, placeId: placeId);
     if (draft.isEmpty) {
-      _kept.remove(memberId);
+      _kept.remove(key);
     } else {
-      _kept[memberId] = draft;
+      _kept[key] = draft;
     }
   }
 
-  static void clear(String memberId) => _kept.remove(memberId);
+  static void clear(String memberId, {String? placeId}) => _kept.remove(keyOf(memberId, placeId: placeId));
 
   /// Forgets every draft (a test's tear-down; signing out).
   static void clearAll() => _kept.clear();

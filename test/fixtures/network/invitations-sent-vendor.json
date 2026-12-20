@@ -1,0 +1,69 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/network/invitations?direction=sent",
+    "viewer": "vendor",
+    "viewerId": "cmuwohhe7000gmyasu76joi1p",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:29Z",
+    "ms": 45,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "116",
+      "X-RateLimit-Reset": "42",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"30a-lAbCWPt5tpS/rHancy2OouaRKsM\""
+    },
+    "state": "Vivek's two open invitations: to Chetan (5 Dec) and Bina (25 Nov)",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmx9vjfhg00w8mya0i1zcr20w",
+        "direction": "sent",
+        "person": {
+          "id": "cmuwohh48000cmyas7c9xsqb9",
+          "profileSlug": "chetan-companyadmin",
+          "firstName": "Chetan",
+          "lastName": "CompanyAdmin",
+          "avatarUrl": null,
+          "headline": null,
+          "company": "E2E Test Vendor Co",
+          "coverImage": null,
+          "nextRole": false
+        },
+        "note": null,
+        "sentAt": "2026-12-05T03:49:57.396Z",
+        "mutualCount": 0
+      },
+      {
+        "id": "cmwvrfvm300axmyf0l4obewd2",
+        "direction": "sent",
+        "person": {
+          "id": "cmuwohh9p000emyasx14j5xth",
+          "profileSlug": "bina-branchadmin",
+          "firstName": "Bina",
+          "lastName": "BranchAdmin",
+          "avatarUrl": null,
+          "headline": null,
+          "company": "E2E Test Vendor Co",
+          "coverImage": null,
+          "nextRole": false
+        },
+        "note": null,
+        "sentAt": "2026-11-25T06:46:26.753Z",
+        "mutualCount": 0
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 20,
+      "total": 2,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

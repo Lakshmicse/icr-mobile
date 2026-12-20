@@ -1,0 +1,22 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/network/suggestions?limit=24&page=15",
+    "viewer": "vendor",
+    "viewerId": "cmuwohhe7000gmyasu76joi1p",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:33Z",
+    "ms": 71,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "112",
+      "X-RateLimit-Reset": "39",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"2-l9Fw4VUO7kr8CvBlt4zaMCqXZ0w\""
+    },
+    "state": "A page past the end is an empty array, not an error",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": []
+}

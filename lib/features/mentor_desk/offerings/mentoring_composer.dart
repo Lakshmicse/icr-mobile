@@ -1012,7 +1012,7 @@ class _MentoringComposerState extends State<MentoringComposer> {
               key: const ValueKey('composer-delivery-error'),
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Unable to Load Your Meeting Formats', style: ComposerText.label),
+                Text('Unable to Load My Meeting Formats', style: ComposerText.label),
                 const SizedBox(height: 2),
                 Text(_settingsProblem ?? '', style: ComposerText.help),
                 TextButton(

@@ -6,6 +6,7 @@ import '../look/li_look.dart';
 import '../timeline_controller.dart';
 import 'card_bits.dart';
 import 'clamped_words.dart';
+import 'group_bits.dart' show GroupLines, groupNotice;
 import 'post_text.dart';
 
 /// The runs a post's words are drawn from (HOME_TIMELINE.md §1.8): a timeline post's `postHtml` (its title is never
@@ -35,7 +36,14 @@ bool wordsAreExcerpt(FeedPost post) => !post.hasWholeText && post.body.trimRight
 /// the whole words (`loadWholeText`). Links, mentions and hashtags keep their own taps. Opened, the words stay open
 /// while the card is scrolled away and back (the scrollable's [PageStorage]); on the post page they are always open.
 class PostBody extends StatefulWidget {
-  const PostBody({super.key, required this.item, required this.post, required this.bottom, this.alwaysOpen = false});
+  const PostBody({
+    super.key,
+    required this.item,
+    required this.post,
+    required this.bottom,
+    this.alwaysOpen = false,
+    this.group = false,
+  });
 
   /// The timeline item (its id keys the words and remembers that they were opened).
   final FeedPost item;
@@ -43,11 +51,17 @@ class PostBody extends StatefulWidget {
   /// The post whose words are drawn: the item, or a wordless repost's original.
   final FeedPost post;
 
-  /// The space under the words.
+  /// The space under the words; in the [group] look, from their last baseline to what follows.
   final double bottom;
 
   /// The post page: every word, no "more".
   final bool alwaysOpen;
+
+  /// A group card's words (GROUPS.md §2.3.4; LI-OUT §5.3): 14 sp 400 #1A1A1A on LinkedIn's 18.29 dp pitch, "…" and
+  /// "more" #666666, 12.2 dp in from each side, the first baseline 19.43 dp under the header and [bottom] dp from the
+  /// last one to what follows; opening them tells the timeline nothing (a group's page sends no signals, decision 31)
+  /// and a refusal is the group page's toast.
+  final bool group;
 
   @override
   State<PostBody> createState() => _PostBodyState();
@@ -74,11 +88,11 @@ class _PostBodyState extends State<PostBody> {
       final failed = await controller.loadWholeText(widget.item);
       if (!mounted) return;
       setState(() => _reading = false);
-      if (failed != null) return showCardMessage(context, failed);
+      if (failed != null) return widget.group ? groupNotice(context, failed) : showCardMessage(context, failed);
     }
     setState(() => _open = true);
     PageStorage.maybeOf(context)?.writeState(context, true, identifier: _storageId);
-    controller.noteExpanded(widget.item);
+    if (!widget.group) controller.noteExpanded(widget.item);
   }
 
   @override
@@ -96,10 +110,17 @@ class _PostBodyState extends State<PostBody> {
         behavior: HitTestBehavior.opaque,
         onTap: open ? null : _expand,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(LiLook.side, LiLook.bodyTop, LiLook.side, widget.bottom),
+          padding: widget.group
+              ? EdgeInsets.fromLTRB(
+                  LiLook.groupSide,
+                  GroupLines.above(LiType.groupBody, LiLook.groupBodyFirstBaseline),
+                  LiLook.groupSide,
+                  GroupLines.below(LiType.groupBody, widget.bottom),
+                )
+              : EdgeInsets.fromLTRB(LiLook.side, LiLook.bodyTop, LiLook.side, widget.bottom),
           child: ClampedWords(
             runs: runs,
-            style: LiWordsStyle.card,
+            style: widget.group ? LiWordsStyle.group : LiWordsStyle.card,
             expanded: open,
             incomplete: wordsAreExcerpt(widget.post),
             onLink: (link) => openPostLink(context, link),

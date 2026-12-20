@@ -8,12 +8,15 @@ import '../../career/career_styles.dart';
 import '../../career/career_widgets.dart';
 import '../job_links.dart';
 import '../jobs_navigation.dart';
+import 'applicant_next_step.dart';
 import 'applicants_controller.dart';
 import 'applicants_screen.dart' show ApplicantAvatar, stageTone;
 import 'hiring_models.dart';
 import 'hiring_repository.dart';
 import 'hiring_sheets.dart';
+import 'pipeline/reject_sheet.dart';
 import 'resume_viewer.dart';
+import 'schedule_snack.dart';
 
 /// One application read whole by the hiring team: who applied, their answers marked against your bar,
 /// the rounds and the offer, your notes and rating, and everything done to it so far. From here the
@@ -59,6 +62,9 @@ class _ApplicantDetailScreenState extends State<ApplicantDetailScreen> {
   int _stars = 0;
   String? _noteProblem;
 
+  /// The snack after Move to Interview, whose Schedule belongs to this page.
+  ScheduleSnack? _scheduleSnack;
+
   DateTime get _now => (widget.clock ?? DateTime.now)();
 
   @override
@@ -69,6 +75,7 @@ class _ApplicantDetailScreenState extends State<ApplicantDetailScreen> {
 
   @override
   void dispose() {
+    _scheduleSnack?.dismiss();
     _note.dispose();
     _c.dispose();
     super.dispose();
@@ -80,21 +87,46 @@ class _ApplicantDetailScreenState extends State<ApplicantDetailScreen> {
   }
 
   Future<void> _move(String to) async {
+    if (to == 'REJECTED') return _reject();
     final a = _c.applicant;
-    String? note;
-    if (to == 'REJECTED') {
-      note = await askStageNote(
+    final error = await _c.move(to);
+    if (!mounted) return;
+    final done = '${a.name} moved to ${stageWord(to).toLowerCase()}.';
+    // Moved to Interview with no round booked: booking one is the next step (the owner's call of 14 Dec 2026), so the
+    // snack offers it as the card does, and opens the same sheet, while this page is the one in front.
+    final d = _c.detail;
+    if (error == null &&
+        to == 'INTERVIEW' &&
+        applicantNextStepOf(_c.applicant.stage, d?.interviews, d?.offers, events: d?.events) ==
+            ApplicantNextStep.schedule) {
+      _scheduleSnack = ScheduleSnack.show(
         context,
-        title: 'Reject ${a.name}?',
-        body: 'They will be notified that their application was not selected. You can move them back later.',
-        confirm: 'Reject',
-        destructive: true,
-        hint: 'Reason (visible only to your team)',
+        message: done,
+        actionKey: const ValueKey('detail-moved-schedule'),
+        onSchedule: () {
+          if (mounted) _schedule();
+        },
       );
-      if (note == null || !mounted) return;
+      return;
     }
-    final error = await _c.move(to, note: note);
-    _tell(error, '${a.name} moved to ${stageWord(to).toLowerCase()}.');
+    _tell(error, done);
+  }
+
+  /// The reject sheet: a reason, and the message the candidate gets. Final: nothing leads out of Rejected.
+  Future<void> _reject() async {
+    final a = _c.applicant;
+    var rejected = false;
+    await showRejectSheet(
+      context,
+      name: a.name,
+      jobTitle: _c.detail?.jobTitle ?? widget.jobTitle,
+      onSubmit: (decision) async {
+        final error = await _c.reject(decision);
+        rejected = error == null;
+        return error;
+      },
+    );
+    if (rejected) _tell(null, '${a.name} was rejected.');
   }
 
   Future<void> _addNote() async {
@@ -390,13 +422,21 @@ class _ApplicantDetailScreenState extends State<ApplicantDetailScreen> {
     );
   }
 
+  /// The Next Step card. Its filled button is the one next step (`applicantNextStepOf`, the owner's call of 14 Dec
+  /// 2026), put first; the other moves forward, Schedule Interview and Make an Offer follow outlined, then Message and
+  /// Reject (`applicantNextStepButtons`, which a pipeline row's ⋮ reads too). At Interview, while a round is booked (or
+  /// before the rounds are read), Schedule Interview stays first but outlined, for another round.
   Widget _actions(Applicant a, ApplicantDetail? d) {
     final moves = stageMoves[a.stage] ?? const <String>[];
-    final forward = moves.where((s) => s != 'REJECTED').toList();
-    final liveOffer =
-        d?.offers.any((o) => o.status == 'DRAFT' || o.status == 'SENT' || o.status == 'ACCEPTED') ?? false;
     final canSchedule = schedulableStages.contains(a.stage);
-    final canOffer = const {'SCREENING', 'INTERVIEW', 'OFFER'}.contains(a.stage) && !liveOffer && d != null;
+    // The website's `OFFERABLE_STAGES`, Applied included; one live offer at a time.
+    final canOffer = offerableStages.contains(a.stage) && d != null && !hasLiveOffer(d.offers);
+    final buttons = applicantNextStepButtons(
+      a.stage,
+      applicantNextStepOf(a.stage, d?.interviews, d?.offers, events: d?.events),
+      canSchedule: canSchedule,
+      canOffer: canOffer,
+    );
     final busy = _c.busy;
     return Container(
       key: const ValueKey('detail-actions'),
@@ -411,32 +451,7 @@ class _ApplicantDetailScreenState extends State<ApplicantDetailScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final (i, to) in forward.indexed)
-                i == 0
-                    ? FilledButton(
-                        key: ValueKey('detail-move-$to'),
-                        onPressed: busy ? null : () => _move(to),
-                        child: Text(moveVerb(to)),
-                      )
-                    : OutlinedButton(
-                        key: ValueKey('detail-move-$to'),
-                        onPressed: busy ? null : () => _move(to),
-                        child: Text(moveVerb(to)),
-                      ),
-              if (canSchedule)
-                OutlinedButton.icon(
-                  key: const ValueKey('detail-schedule'),
-                  onPressed: busy ? null : () => _schedule(),
-                  icon: const Icon(LucideIcons.calendarPlus, size: 15),
-                  label: const Text('Schedule Interview'),
-                ),
-              if (canOffer)
-                OutlinedButton.icon(
-                  key: const ValueKey('detail-offer'),
-                  onPressed: busy ? null : () => _offer(),
-                  icon: const Icon(LucideIcons.handshake, size: 15),
-                  label: const Text('Make an Offer'),
-                ),
+              for (final id in buttons.order) _nextButton(id, filled: id == buttons.filled, busy: busy),
               OutlinedButton.icon(
                 key: const ValueKey('detail-message'),
                 onPressed: busy ? null : _message,
@@ -463,6 +478,25 @@ class _ApplicantDetailScreenState extends State<ApplicantDetailScreen> {
         ],
       ),
     );
+  }
+
+  /// One of the Next Step card's buttons before Message: [id] is a stage to move to, or one of the two sheets.
+  Widget _nextButton(String id, {required bool filled, required bool busy}) {
+    final (key, label, icon, run) = switch (id) {
+      scheduleSheetAction => ('detail-schedule', 'Schedule Interview', LucideIcons.calendarPlus, () => _schedule()),
+      offerSheetAction => ('detail-offer', 'Make an Offer', LucideIcons.handshake, () => _offer()),
+      _ => ('detail-move-$id', moveVerb(id), null, () => _move(id)),
+    };
+    final onPressed = busy ? null : run;
+    if (icon == null) {
+      return filled
+          ? FilledButton(key: ValueKey(key), onPressed: onPressed, child: Text(label))
+          : OutlinedButton(key: ValueKey(key), onPressed: onPressed, child: Text(label));
+    }
+    final glyph = Icon(icon, size: 15);
+    return filled
+        ? FilledButton.icon(key: ValueKey(key), onPressed: onPressed, icon: glyph, label: Text(label))
+        : OutlinedButton.icon(key: ValueKey(key), onPressed: onPressed, icon: glyph, label: Text(label));
   }
 
   Widget _card(String key, String title, List<Widget> children) => Container(
@@ -758,7 +792,7 @@ String activityWords(ActivityEvent e) {
     'RATING' => 'Rated ${e.rating ?? 0} ${e.rating == 1 ? 'star' : 'stars'}',
     'VIEWED' => 'Opened by the hiring team',
     'SCREENING_GRADED' => 'Screening answers marked',
-    'AUTO_ARCHIVED' => 'Not selected automatically: a must-have answer was missed',
+    'AUTO_ARCHIVED' => 'Archived automatically: a must-have answer was missed',
     'INTERVIEW_SCHEDULED' => 'Interview scheduled$note',
     'INTERVIEW_UPDATED' => 'Interview changed$note',
     'FEEDBACK_SUBMITTED' => 'Interview feedback added',

@@ -1,22 +1,21 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/api/api_error.dart';
+import '../become_mentor/become_mentor_repository.dart';
 import '../mentorship_my/loader.dart';
+import '../mentorship_my/mentor_side/mentor_asks.dart' show MentorGlance, loadMentorGlance;
 import '../mentorship_my/mentoring_clock.dart';
 import '../mentorship_my/mentoring_models.dart';
 import '../mentorship_my/my_mentoring_controller.dart';
 import 'mentor_desk_models.dart';
 import 'mentor_desk_repository.dart';
 
-/// The desk's tabs, in the order the strip draws them.
+/// The Mentor Dashboard's tabs, in the order the strip draws them (owner, 7 Dec 2026, decision 11: the people the
+/// mentor works with moved to My Mentor Engagements; "Hours" reads "Availability", the website's name).
 enum DeskTab {
   overview('Overview'),
-  requests('Requests'),
-  mentees('Mentees'),
-  calendar('Calendar'),
-  work('Work'),
   offerings('Offerings'),
-  hours('Hours'),
+  availability('Availability'),
   earnings('Earnings'),
   reviews('Reviews'),
   settings('Settings');
@@ -24,8 +23,10 @@ enum DeskTab {
   const DeskTab(this.label);
   final String label;
 
+  /// The tab a key names; `hours` (the tab's name until 7 Dec 2026) is Availability.
   static DeskTab? fromKey(String? key) {
     if (key == null) return null;
+    if (key == 'hours') return availability;
     for (final t in values) {
       if (t.name == key) return t;
     }
@@ -37,13 +38,15 @@ enum DeskTab {
 /// profile that is not live yet, or the desk itself.
 enum DeskGate { loading, failed, noProfile, notLive, ready }
 
-/// The mentor's desk: the dashboard, what is asked of them (free requests, session requests,
-/// programme requests), their mentees, the calendar, paid work, hours, settings, earnings and reviews.
-/// A load fills one tab the first time it opens ([ensureTab]) and again on pull-to-refresh.
-/// An action answers the API's refusal as a sentence, or null when it went through, and reloads
-/// what it changed.
+/// The Mentor Dashboard: how the mentor stands, their listing, offerings, availability, settings, earnings and
+/// reviews. It also holds what My Mentor Engagements reads through it (the requests to be mentored, the sales, the
+/// sold terms, the mentees) and the actions on them. A load fills one tab the first time it opens ([ensureTab]) and
+/// again on pull-to-refresh. An action answers the API's refusal as a sentence, or null when it went through, and
+/// reloads what it changed.
 class MentorDeskController extends ChangeNotifier {
-  MentorDeskController(this.repository, {this.nowFn}) {
+  /// [viewerId] is the signed-in member: a missed session both people missed waits on them only when someone else
+  /// reported it (the Overview's Requests count, as the Requests badge counts it).
+  MentorDeskController(this.repository, {this.nowFn, this.viewerId}) {
     mentoring = MyMentoringController(repository.mentoring)..addListener(_notify);
     dashboard = Loader(repository.dashboard, _notify);
     settings = Loader(repository.settings, _notify);
@@ -54,12 +57,17 @@ class MentorDeskController extends ChangeNotifier {
     earnings = Loader(repository.earnings, _notify);
     feedback = Loader(() => repository.menteeFeedback(dashboard.data?.profile?.id ?? ''), _notify);
     serviceReviews = Loader(_loadServiceReviews, _notify);
+    glance = Loader(() => loadMentorGlance(repository.api, viewerId: viewerId, now: nowFn?.call()), _notify);
+    listedUntil = Loader(_readListedUntil, _notify);
   }
 
   final MentorDeskRepository repository;
 
   /// A seam for tests; the module's clock by default.
   final DateTime Function()? nowFn;
+
+  /// The signed-in member's id.
+  final String? viewerId;
 
   /// The member-side controller the desk borrows for what it shares with "My mentoring": the free
   /// requests, the pairings, what is next and the calendar.
@@ -75,27 +83,41 @@ class MentorDeskController extends ChangeNotifier {
   late final Loader<List<MenteeFeedback>> feedback;
   late final Loader<List<ServiceReviewRow>> serviceReviews;
 
+  /// The Overview's way into My Mentor Engagements: what waits on the mentor there (its Requests badge) and their next
+  /// session as the mentor (contract C16: never one where they are the mentee).
+  late final Loader<MentorGlance> glance;
+
+  /// Until when the listing runs (`GET /mentorship/mentors/me/readiness`, `approvalExpiresAt`); null when the API
+  /// keeps no end for it.
+  late final Loader<DateTime?> listedUntil;
+
   bool _started = false;
   bool _disposed = false;
 
   DateTime get now => (nowFn ?? mentoringNow)();
 
-  /// Reads the dashboard (which says whether there is a profile at all), then what the first tabs need.
+  /// Reads the dashboard (which says whether there is a profile at all), then what the Overview needs.
   Future<void> start() async {
     if (_started) return;
     _started = true;
     await dashboard.load();
-    if (gate == DeskGate.ready) await refreshCore();
+    if (gate == DeskGate.ready) await _overview();
   }
 
-  /// What the overview and the Requests and Work tabs read.
-  Future<void> refreshCore() =>
-      Future.wait([dashboard.load(), mentoring.received.load(), mentoring.upcoming.load(), sold.load(), terms.load()]);
+  /// What My Mentor Engagements reads through the Desk: the requests to be mentored, the sales and the sold terms (its
+  /// sessions come from its own feed, and it shows nothing of the dashboard).
+  Future<void> refreshCore() => Future.wait([mentoring.received.load(), sold.load(), terms.load()]);
+
+  /// The Overview's reads beside the dashboard: the way into My Mentor Engagements and the listing's end.
+  Future<void> _overview() => Future.wait([glance.load(), listedUntil.load()]);
 
   Future<void> refresh() async {
     await dashboard.load();
-    if (gate == DeskGate.ready) await refreshCore();
+    if (gate == DeskGate.ready) await _overview();
   }
+
+  Future<DateTime?> _readListedUntil() async =>
+      (await BecomeMentorRepository(api: repository.api).readiness()).approvalExpiresAt;
 
   DeskGate get gate {
     if (!dashboard.loaded) return dashboard.error != null ? DeskGate.failed : DeskGate.loading;
@@ -107,20 +129,17 @@ class MentorDeskController extends ChangeNotifier {
   DeskProfile? get profile => dashboard.data?.profile;
 
   Future<void> ensureTab(DeskTab tab) => switch (tab) {
-    DeskTab.overview || DeskTab.requests || DeskTab.work || DeskTab.offerings => Future.value(),
-    DeskTab.mentees => Future.wait([roster.ensure(), mentoring.pairings.ensure(), mentoring.upcoming.ensure()]),
-    DeskTab.calendar => mentoring.calendar.ensure(),
-    DeskTab.hours || DeskTab.settings => settings.ensure(),
+    DeskTab.overview => Future.wait([glance.ensure(), listedUntil.ensure()]),
+    DeskTab.offerings => Future.value(),
+    DeskTab.availability || DeskTab.settings => settings.ensure(),
     DeskTab.earnings => Future.wait([earnings.ensure(), soldAll.ensure(), terms.ensure()]),
     DeskTab.reviews => Future.wait([feedback.ensure(), serviceReviews.ensure()]),
   };
 
   Future<void> refreshTab(DeskTab tab) => switch (tab) {
-    DeskTab.overview || DeskTab.requests || DeskTab.work => refresh(),
+    DeskTab.overview => refresh(),
     DeskTab.offerings => dashboard.load(),
-    DeskTab.mentees => Future.wait([roster.load(), mentoring.pairings.load(), mentoring.upcoming.load()]),
-    DeskTab.calendar => mentoring.calendar.load(),
-    DeskTab.hours || DeskTab.settings => settings.load(),
+    DeskTab.availability || DeskTab.settings => settings.load(),
     DeskTab.earnings => Future.wait([earnings.load(), soldAll.load(), terms.load()]),
     DeskTab.reviews => Future.wait([feedback.load(), serviceReviews.load()]),
   };
@@ -130,84 +149,6 @@ class MentorDeskController extends ChangeNotifier {
     final lists = await Future.wait([for (final s in services) repository.serviceReviews(s.id, s.title)]);
     return [for (final l in lists) ...l]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
-
-  // --- what is asked of the mentor ---------------------------------------------------------
-
-  /// Free mentoring requests nobody has answered.
-  List<MentoringRequest> get freeRequests => mentoring.pendingReceived;
-
-  /// Single 1:1 sessions asked for, waiting on the mentor to accept and set a time.
-  List<SoldRow> get sessionRequests => [
-    for (final r in sold.data ?? const <SoldRow>[])
-      if (r.sessionRequest) r,
-  ];
-
-  /// Times the mentor set that the mentee has not accepted or paid for.
-  List<SoldRow> get heldTimes => [
-    for (final r in sold.data ?? const <SoldRow>[])
-      if (r.timeHeld) r,
-  ];
-
-  /// Programme and plan requests waiting on the mentor.
-  List<PlanTerm> get programmeRequests => [
-    for (final t in terms.data ?? const <PlanTerm>[])
-      if (t.status == 'PENDING_MENTOR') t,
-  ];
-
-  /// Accepted programmes the buyer has not paid for yet.
-  List<PlanTerm> get unpaidTerms => [
-    for (final t in terms.data ?? const <PlanTerm>[])
-      if (t.status == 'PENDING_PAYMENT') t,
-  ];
-
-  /// Programmes and plans that are running.
-  List<PlanTerm> get activeTerms => [
-    for (final t in terms.data ?? const <PlanTerm>[])
-      if (t.status == 'ACTIVE') t,
-  ];
-
-  /// Everything on the Requests tab that waits on the mentor: the badge.
-  int get requestCount => freeRequests.length + sessionRequests.length + programmeRequests.length;
-
-  // --- paid work ---------------------------------------------------------------------------
-
-  List<SoldRow> get _rows => sold.data ?? const <SoldRow>[];
-
-  static DateTime _end(SoldRow r) =>
-      r.purchase.booking!.scheduledAt.add(Duration(minutes: r.purchase.booking!.durationMin));
-
-  /// Problems buyers reported that the mentor has not resolved.
-  List<SoldRow> get issues => [
-    for (final r in _rows)
-      if (r.openIssue) r,
-  ];
-
-  /// Booked calls whose hour has gone by and nobody closed.
-  List<SoldRow> get endedCalls => [
-    for (final r in _rows)
-      if (r.bookedCall && !_end(r).isAfter(now)) r,
-  ]..sort((a, b) => _end(a).compareTo(_end(b)));
-
-  /// Mentees who asked to move a booked call.
-  List<SoldRow> get moveRequests => [
-    for (final r in _rows)
-      if (r.moveAskedByBuyer && _end(r).isAfter(now)) r,
-  ];
-
-  /// Booked calls still ahead (a move the mentee asked for is in [moveRequests], one the mentor asked for in [waiting]).
-  List<SoldRow> get upcomingCalls => ([
-    for (final r in _rows)
-      if (r.bookedCall && _end(r).isAfter(now) && !r.moveAskedByBuyer && !r.moveAskedByMentor) r,
-  ]..sort((a, b) => a.purchase.booking!.scheduledAt.compareTo(b.purchase.booking!.scheduledAt)));
-
-  /// The mentor's own part is done: a move they proposed, a time they set, a payment due.
-  List<SoldRow> get waiting => [
-    for (final r in _rows)
-      if (r.moveAskedByMentor || r.timeHeld || r.purchase.status == PurchaseStatus.confirmed) r,
-  ];
-
-  /// What needs the mentor's hands on the Work tab: the badge.
-  int get workCount => issues.length + endedCalls.length + moveRequests.length;
 
   // --- actions -------------------------------------------------------------------------------
 

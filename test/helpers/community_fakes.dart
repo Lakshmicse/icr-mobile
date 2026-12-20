@@ -379,6 +379,9 @@ class FakeLibrary implements LibraryRepository {
   Future<int> myUploadCount() => _call('myUploadCount', inner.myUploadCount);
 
   @override
+  Future<LibraryFacets> myFacets() => _call('myFacets', inner.myFacets);
+
+  @override
   Future<LibraryDocument> document(String id) => _call('document', () => inner.document(id), id);
 
   @override

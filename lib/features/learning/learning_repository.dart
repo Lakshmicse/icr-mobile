@@ -15,8 +15,9 @@ abstract class LearningRepository {
   /// The course's published reviews, newest first, and how many exist.
   Future<CourseReviews> reviews(Course course);
 
-  /// Takes a free place (or a waitlist place) on [run], or on the course
-  /// itself when it schedules no runs. A paid place is bought on the website.
+  /// Takes a place on [run], or on the course itself when it schedules no runs: a free place or a waitlist place, or
+  /// a paid place while the server takes no payment online, which is then a request the institute or ICR confirms.
+  /// A paid place is otherwise bought in the app (`CourseSales.checkout`, from the enrol sheet).
   Future<MyEnrolment> enrol(Course course, {CourseRun? run});
 
   /// Takes back the member's place or request on [course] (`DELETE /learning/courses/:id/enroll`). The API
@@ -52,6 +53,7 @@ abstract class LearningRepository {
   /// The course's page on the website.
   Uri link(Course course);
 
-  /// The website's enrolment panel, where a paid place is bought.
+  /// The website's enrolment panel for [course] (on [run]). The app sends no one there any more: a paid place is
+  /// bought or requested in the app's enrol sheet (`CourseSales`).
   Uri checkoutLink(Course course, CourseRun? run);
 }

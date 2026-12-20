@@ -1,0 +1,172 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/invite-candidates/facets",
+    "viewer": "buyer@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:18:09.290Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "location": [
+      {
+        "value": "Bengaluru",
+        "count": 8
+      },
+      {
+        "value": "Hyderabad",
+        "count": 5
+      },
+      {
+        "value": "Mumbai",
+        "count": 4
+      },
+      {
+        "value": "Gurugram",
+        "count": 3
+      },
+      {
+        "value": "Pune",
+        "count": 2
+      },
+      {
+        "value": "Bengaluru, Karnataka",
+        "count": 1
+      }
+    ],
+    "company": [
+      {
+        "value": "Microsoft",
+        "count": 7
+      },
+      {
+        "value": "JLL",
+        "count": 6
+      },
+      {
+        "value": "Amazon",
+        "count": 5
+      },
+      {
+        "value": "CBRE",
+        "count": 5
+      },
+      {
+        "value": "Infosys",
+        "count": 5
+      },
+      {
+        "value": "Google",
+        "count": 4
+      },
+      {
+        "value": "Acme FM",
+        "count": 3
+      },
+      {
+        "value": "E2E Test Vendor Co",
+        "count": 3
+      },
+      {
+        "value": "Accenture",
+        "count": 2
+      },
+      {
+        "value": "Acme Facility Services",
+        "count": 2
+      },
+      {
+        "value": "Cisco",
+        "count": 2
+      },
+      {
+        "value": "Colliers",
+        "count": 2
+      },
+      {
+        "value": "Cushman & Wakefield",
+        "count": 2
+      },
+      {
+        "value": "Deloitte",
+        "count": 2
+      },
+      {
+        "value": "Schneider Electric",
+        "count": 2
+      },
+      {
+        "value": "SpaceX",
+        "count": 2
+      },
+      {
+        "value": "TechCorp",
+        "count": 2
+      },
+      {
+        "value": "Tesla",
+        "count": 2
+      },
+      {
+        "value": "Wipro",
+        "count": 2
+      },
+      {
+        "value": "Acme Signup 1791378014269",
+        "count": 1
+      }
+    ],
+    "industry": [
+      {
+        "value": "FM_SERVICES",
+        "count": 3
+      },
+      {
+        "value": "CORPORATE_OCCUPIER",
+        "count": 1
+      },
+      {
+        "value": "CRE_SERVICES",
+        "count": 1
+      },
+      {
+        "value": "DATA_CENTRE",
+        "count": 1
+      }
+    ],
+    "school": [
+      {
+        "value": "IIT Madras",
+        "count": 2
+      },
+      {
+        "value": "Anna University",
+        "count": 1
+      },
+      {
+        "value": "Birla Institute of Technology and Science (BITS), Pilani",
+        "count": 1
+      },
+      {
+        "value": "BITS Pilani",
+        "count": 1
+      },
+      {
+        "value": "Savitribai Phule Pune University",
+        "count": 1
+      },
+      {
+        "value": "Vinod Gupta School of Management (VGSoM), IIT Kharagpur",
+        "count": 1
+      },
+      {
+        "value": "Vinod Gupta School of Management, IIT Kharagpur",
+        "count": 1
+      },
+      {
+        "value": "Visvesvaraya Technological University",
+        "count": 1
+      }
+    ]
+  }
+}

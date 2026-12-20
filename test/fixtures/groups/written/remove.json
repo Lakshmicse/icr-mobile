@@ -1,0 +1,14 @@
+{
+  "_request": {
+    "method": "DELETE",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/members/cmuwohhr2000kmyasfd7mdiss",
+    "viewer": "branchadmin@icr.test",
+    "status": 200,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §8.5"
+  },
+  "body": {
+    "removed": true,
+    "blocked": false
+  }
+}

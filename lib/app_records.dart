@@ -19,6 +19,7 @@ import 'features/learning/course_sheet.dart';
 import 'features/learning/course_sheet_controller.dart';
 import 'features/learning/demo_learning_repository.dart';
 import 'features/learning/learning_models.dart';
+import 'features/learning/learning_repository.dart';
 import 'features/notifications/notification_router.dart';
 import 'features/rfq/rfq_navigation.dart';
 import 'features/timeline/post/timeline_post_screen.dart' show openTimelinePostBySlug;
@@ -85,7 +86,9 @@ void openRfqRecord(BuildContext ctx, String id, {required bool owner, String? se
 
 /// A course's sheet by its code (the learning list has no controller out here, so the sheet gets its own).
 void openCourseByCode(BuildContext ctx, String code) {
-  final repository = AppConfig.demo ? DemoLearningRepository() : ApiLearningRepository(api: ctx.read<ApiClient>());
+  final LearningRepository repository = AppConfig.demo
+      ? DemoLearningRepository()
+      : ApiLearningRepository(api: ctx.read<ApiClient>());
   unawaited(
     openRecord<Course>(
       ctx,
@@ -98,6 +101,8 @@ void openCourseByCode(BuildContext ctx, String code) {
         await showDetailSheet<void>(
           ctx,
           place: courseSitePath(course),
+          // What the sheet says about a place is drawn on the sheet, as `showCourseSheet` draws it.
+          ownMessages: true,
           body: (_) => ChangeNotifierProvider.value(value: controller, child: const CourseSheetBody()),
           bottomBar: (_) => ChangeNotifierProvider.value(value: controller, child: const CourseSheetBar()),
         );
@@ -107,8 +112,9 @@ void openCourseByCode(BuildContext ctx, String code) {
   );
 }
 
-/// A job's sheet by its id.
-Future<void> openJobById(BuildContext shell, BuildContext ctx, String id) {
+/// A job's sheet by its id. [referredBy] is the member who shared it (`/jobs/<id>?referredBy=`), credited when the
+/// reader applies (JOBS-14).
+Future<void> openJobById(BuildContext shell, BuildContext ctx, String id, {String? referredBy}) {
   final jobs = shell.read<JobsController>();
   final navigation = appJobsNavigation(shell);
   return openRecord(
@@ -123,6 +129,7 @@ Future<void> openJobById(BuildContext shell, BuildContext ctx, String id) {
       onChanged: jobs.update,
       onApplied: jobs.applied,
       onHidden: jobs.hidden,
+      referredBy: referredBy,
     ),
   );
 }
@@ -142,6 +149,7 @@ Future<void> openPostBySlug(BuildContext shell, BuildContext ctx, String slug, {
   );
 }
 
-/// A company's page (jobs, people, reviews, salaries, interviews) by its id.
-Future<void> openCompanyById(BuildContext shell, String id, {InsightsTab tab = InsightsTab.jobs}) =>
+/// A company's page (`/companies/<id>`: Overview, Services, Products, Jobs, People, Reviews) by its id, on the
+/// website's first tab unless [tab] names another.
+Future<void> openCompanyById(BuildContext shell, String id, {InsightsTab tab = InsightsTab.overview}) =>
     openCompanyInsightsById(shell, companyId: id, jobs: shell.read<JobsController>().repository, tab: tab);

@@ -12,7 +12,8 @@ import 'package:icr_mobile/features/forum/forums_controller.dart';
 import 'package:icr_mobile/features/forum/forums_screen.dart';
 import 'package:icr_mobile/features/forum/thread_screen.dart';
 import 'package:icr_mobile/features/timeline/timeline_controller.dart';
-import 'package:provider/provider.dart';
+import 'package:icr_mobile/features/timeline/timeline_nav.dart';
+import 'package:icr_mobile/features/timeline/timeline_scope.dart';
 
 import 'helpers/feed_fixtures.dart';
 import 'helpers/fonts.dart';
@@ -361,8 +362,9 @@ void main() {
     await settle(tester);
   }
 
-  /// The tab on its own, or, with [timeline], under the Home timeline's controller as the app's shell holds it (the
-  /// tab reads which server this is from it); [shell] wraps the tab as the app's shell does (its Back handling).
+  /// The tab on its own, or, with [timeline], inside the Home timeline's scope (its controller and its ways out) as
+  /// the app's shell holds it: the tab reads which server this is from it, and Repost opens Home's sheet through it.
+  /// [shell] wraps the tab as the app's shell does (its Back handling).
   Future<void> pumpForums(
     WidgetTester tester, {
     _Board? custom,
@@ -388,24 +390,30 @@ void main() {
       callbacks: ForumCallbacks(onBell: () => bells++, onOpenMember: members.add),
     );
     if (shell != null) tab = shell(tab);
-    if (timeline != null) tab = ChangeNotifierProvider<TimelineController>.value(value: timeline, child: tab);
+    if (timeline != null) {
+      tab = TimelineScope(controller: timeline, nav: TimelineNav.app(), observeLifecycle: false, child: tab);
+    }
     await tester.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: buildAppTheme(), home: tab));
     await settle(tester);
   }
 
+  /// What the timeline's controller of the latest [timelineOn] was asked (a repost is sent through it).
+  late FakeForum timelineApi;
+
   /// The Home timeline's controller after its first read: its server check finds the LinkedIn pass unless [main]
-  /// (portal `main` answers the check with 404).
-  Future<TimelineController> timelineOn(WidgetTester tester, {required bool main}) async {
-    final controller = TimelineController(
-      timelineRepositoryOn(
-        FakeForum({
-          ...timelineQuietRoutes(),
-          'GET /timeline': (_) => timelinePage(const []),
-          if (main) 'GET /network/relations': (_) => (404, '{"statusCode":404,"message":"Not found"}'),
-        }),
-      ),
-      timers: const _QuietTimers(),
-    );
+  /// (portal `main` answers the check with 404). [routes] add to what it answers.
+  Future<TimelineController> timelineOn(
+    WidgetTester tester, {
+    required bool main,
+    Map<String, Handler> routes = const {},
+  }) async {
+    timelineApi = FakeForum({
+      ...timelineQuietRoutes(),
+      'GET /timeline': (_) => timelinePage(const []),
+      if (main) 'GET /network/relations': (_) => (404, '{"statusCode":404,"message":"Not found"}'),
+      ...routes,
+    });
+    final controller = TimelineController(timelineRepositoryOn(timelineApi), timers: const _QuietTimers());
     addTearDown(controller.dispose);
     await tester.runAsync(controller.start);
     expect(controller.capabilities.linkedinPass, !main);
@@ -795,15 +803,115 @@ void main() {
       expect(find.text('Planon (Your vote)'), findsOneWidget);
     });
 
-    testWidgets('Share hands the share sheet the title and the link; the repost glyph asks how to repost', (
-      tester,
-    ) async {
+    testWidgets('Share hands the share sheet the title and the link', (tester) async {
       await pumpForums(tester);
       await tapKey(tester, 'share:a');
       expect(shared.single['text'], endsWith('https://icr.org.in/community/slug-a'));
-      await tapKey(tester, 'repost:a');
-      expect(find.text('Repost with Your Thoughts'), findsOneWidget);
-      expect(find.text('Repost'), findsOneWidget);
+    });
+
+    // Tester report B3 (11 Dec 2026): the tab's own Repost wrote a new discussion titled "Repost: <title>", so a
+    // repost of a repost read "Repost: Repost: …". It is Home's sheet now, as the website's card menu is: a repost is
+    // a wordless timeline post that names the original and carries no title of its own.
+    group("Repost is Home's sheet", () {
+      /// Every request the sheet's choice and the list's read after it make.
+      Future<void> settleAll(WidgetTester tester) async {
+        for (var i = 0; i < 3; i++) {
+          await settle(tester);
+        }
+      }
+
+      testWidgets("Repost instantly sends the website's wordless repost, no title; the list is read again once", (
+        tester,
+      ) async {
+        await pumpForums(
+          tester,
+          timeline: await timelineOn(
+            tester,
+            main: false,
+            routes: {
+              'POST /forum/threads': (_) => timelineCard('r1', author: member(timelineViewerId, 'Vendor Admin')),
+            },
+          ),
+        );
+        final reads = api.count('GET', '/forum/threads');
+        await tapKey(tester, 'repost:a');
+        expect(key('li-sheet:action'), findsOneWidget, reason: "Home's sheet");
+        expect(key('repost-thoughts'), findsOneWidget);
+        expect(key('repost-instant'), findsOneWidget);
+        expect(find.text('Repost with thoughts'), findsOneWidget);
+        expect(find.text('Repost instantly'), findsOneWidget);
+        expect(find.text('Repost with Your Thoughts'), findsNothing, reason: "the tab's own sheet is gone");
+        await tester.tap(key('repost-instant'));
+        await settleAll(tester);
+        final sent = timelineApi.to('POST', '/forum/threads').single.data as Map;
+        expect(sent['kind'], 'POST');
+        expect(sent['bodyHtml'], '');
+        expect(sent['repostOfId'], 'a');
+        expect(sent.containsKey('title'), isFalse, reason: 'no "Repost: …" title, so nothing can stack');
+        expect(api.count('POST', '/forum/threads'), 0, reason: 'no discussion is written');
+        expect(snack('Reposted. Your followers will see it on their timelines.'), findsOneWidget);
+        expect(api.count('GET', '/forum/threads'), reads + 1, reason: 'the list is read again, once');
+      });
+
+      testWidgets('a post the reader reposted offers Undo repost, which deletes that repost; the list is read again', (
+        tester,
+      ) async {
+        final b = _Board();
+        b.threads.first['myRepostId'] = 'r9';
+        await pumpForums(
+          tester,
+          custom: b,
+          timeline: await timelineOn(
+            tester,
+            main: false,
+            routes: {
+              'DELETE /forum/threads/r9': (_) => {'success': true},
+            },
+          ),
+        );
+        final reads = api.count('GET', '/forum/threads');
+        await tapKey(tester, 'repost:a');
+        expect(key('repost-instant'), findsNothing);
+        expect(find.text('Undo repost'), findsOneWidget);
+        await tester.tap(key('repost-undo'));
+        await settleAll(tester);
+        expect(timelineApi.count('DELETE', '/forum/threads/r9'), 1);
+        expect(timelineApi.count('POST', '/forum/threads'), 0);
+        expect(snack('Your repost was removed.'), findsOneWidget);
+        expect(api.count('GET', '/forum/threads'), reads + 1);
+      });
+
+      testWidgets('closing the sheet with no choice sends nothing and reads nothing; nor does a refused repost', (
+        tester,
+      ) async {
+        await pumpForums(
+          tester,
+          timeline: await timelineOn(
+            tester,
+            main: false,
+            routes: {
+              'POST /forum/threads': (_) =>
+                  (400, '{"statusCode":400,"message":"Add something to the body before posting."}'),
+            },
+          ),
+        );
+        final reads = api.count('GET', '/forum/threads');
+        await tapKey(tester, 'repost:a');
+        expect(key('li-sheet:action'), findsOneWidget);
+        await tester.tapAt(const Offset(8, 8));
+        await settleAll(tester);
+        expect(key('li-sheet:action'), findsNothing, reason: 'a tap above the sheet closes it');
+        expect(timelineApi.count('POST', '/forum/threads'), 0);
+        expect(api.count('POST', '/forum/threads'), 0);
+        expect(api.count('GET', '/forum/threads'), reads, reason: 'nothing changed, so nothing is read');
+
+        await tapKey(tester, 'repost:a');
+        await tester.tap(key('repost-instant'));
+        await settleAll(tester);
+        expect(timelineApi.count('POST', '/forum/threads'), 1);
+        expect(snack('Add something to the body before posting.'), findsOneWidget);
+        expect(api.count('GET', '/forum/threads'), reads, reason: 'a refused repost changed nothing');
+      });
     });
 
     testWidgets('no Repost on a post that may not be reposted: followers or connections only, a private group', (

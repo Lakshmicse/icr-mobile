@@ -6,6 +6,8 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/api/api_client.dart';
 import 'package:icr_mobile/core/auth/auth_controller.dart';
+import 'package:icr_mobile/features/account/account_repository.dart';
+import 'package:icr_mobile/features/account/widgets/photo_picker.dart' show PhotoPicker;
 import 'package:icr_mobile/features/become_mentor/become_mentor_controller.dart' show FixTarget;
 import 'package:icr_mobile/features/become_mentor/become_mentor_person_forms.dart';
 import 'package:icr_mobile/features/become_mentor/become_mentor_repository.dart';
@@ -26,6 +28,7 @@ class MentorWorld {
     this.languages = const [],
     this.requiredCourses = const [],
     this.role = 'PROFESSIONAL',
+    this.location,
     List<Map<String, Object?>>? experience,
   }) {
     this.experience = experience ?? [];
@@ -43,6 +46,22 @@ class MentorWorld {
   List<String> languages;
   List<Map<String, Object?>> requiredCourses;
   late List<Map<String, Object?>> experience;
+
+  /// The person's profile beyond the mentor card (`/profile` reads the same): the résumé's place, the cover, the
+  /// contact details, schools, career breaks and links.
+  String? location;
+  String? cover;
+  String email = 'kiran@design.icr.test';
+  String? workEmail;
+  bool workEmailVerified = false;
+  String? phone;
+  bool phoneVerified = false;
+  String? altPhone;
+  int? birthMonth;
+  int? birthDay;
+  List<Map<String, Object?>> education = [];
+  List<Map<String, Object?>> breaks = [];
+  Map<String, Object?> links = {};
   List<Map<String, Object?>> credentials = [];
   List<Map<String, Object?>> documents = [];
   Map<String, Object?>? profile;
@@ -50,6 +69,9 @@ class MentorWorld {
   String? conductVersion;
   String? reviewNote;
   bool renewalDue = false;
+
+  /// ICR is holding this person's submission (a safeguarding concern about them is open): it answers PENDING.
+  bool heldByIcr = false;
   String? withdrawRefusal;
   int _n = 0;
 
@@ -151,6 +173,32 @@ class MentorWorld {
     ],
   };
 
+  /// `GET /users/me/profile` (and what `PATCH /users/me` answers with): the account row and its résumé.
+  Map<String, Object?> get me => {
+    'user': {
+      'id': 'u-kiran',
+      'email': email,
+      'firstName': 'Kiran',
+      'lastName': 'Shah',
+      'role': role,
+      'profileSlug': 'kiran-shah',
+      'designation': designation,
+      'yearsExperience': years,
+      'languages': languages,
+      'workEmail': workEmail,
+      'workEmailVerified': workEmailVerified,
+      'phone': phone,
+      'phoneVerified': phoneVerified,
+      'altPhone': altPhone,
+      'birthMonth': birthMonth,
+      'birthDay': birthDay,
+      'avatarUrl': avatar,
+      'coverImage': cover,
+    },
+    'resume': {'jobTitle': designation, 'summary': null, 'skills': <String>[], 'location': location},
+    'completeness': {'score': 60},
+  };
+
   Reply _once(String key, Reply ok) => (o) {
     final r = refusals.remove(key);
     return r ?? ok(o);
@@ -195,8 +243,10 @@ class MentorWorld {
         conductAccepted = true;
         conductVersion = sent;
       }
-      status = 'PENDING';
-      profile!['status'] = 'PENDING';
+      // Nobody reviews a profile (since 30 Nov 2026): submitting lists it. Two are held for ICR instead, one
+      // submitted while a concern about the person is open and one ICR turned down before.
+      status = heldByIcr || status == 'REJECTED' ? 'PENDING' : 'APPROVED';
+      profile!['status'] = status;
       profile!['reviewNote'] = null;
       return profile!;
     }),
@@ -254,27 +304,47 @@ class MentorWorld {
       'size': 3,
       'mimeType': 'application/pdf',
     },
-    'GET /users/me/profile': (_) => {
-      'user': {
-        'id': 'u-kiran',
-        'firstName': 'Kiran',
-        'lastName': 'Shah',
-        'designation': designation,
-        'yearsExperience': years,
-        'languages': languages,
-        'avatarUrl': avatar,
-      },
-    },
+    'GET /users/me/profile': _once('GET profile', (_) => me),
     'PATCH /users/me': _once('PATCH me', (o) {
       final b = o.data as Map<String, dynamic>;
-      if (b.containsKey('designation')) {
-        designation = (b['designation'] as String).isEmpty ? null : b['designation'] as String;
-      }
+      String? text(String k) => (b[k] as String?)?.trim().isEmpty ?? true ? null : (b[k] as String).trim();
+      if (b.containsKey('designation')) designation = text('designation');
       if (b.containsKey('yearsExperience')) years = b['yearsExperience'] as int?;
       if (b.containsKey('languages')) languages = (b['languages'] as List).cast<String>();
-      if (b.containsKey('avatarUrl')) avatar = (b['avatarUrl'] as String).isEmpty ? null : b['avatarUrl'] as String;
-      return {'ok': true};
+      if (b.containsKey('avatarUrl')) avatar = text('avatarUrl');
+      if (b.containsKey('coverImage')) cover = text('coverImage');
+      if (b.containsKey('workEmail')) workEmail = text('workEmail');
+      if (b.containsKey('altPhone')) altPhone = text('altPhone');
+      if (b.containsKey('birthMonth')) birthMonth = b['birthMonth'] as int?;
+      if (b.containsKey('birthDay')) birthDay = b['birthDay'] as int?;
+      return me;
     }),
+    'PATCH /users/me/resume': (o) {
+      final b = o.data as Map<String, dynamic>;
+      if (b.containsKey('location')) location = b['location'] as String?;
+      return me;
+    },
+    'GET /profile/education': _once('GET education', (_) => education),
+    'PUT /profile/education': (o) {
+      final rows = ((o.data as Map)['rows'] as List).cast<Map<String, dynamic>>();
+      education = [
+        for (final (i, r) in rows.indexed) {...r, 'id': 'ed-$i', 'sortOrder': i},
+      ];
+      return education;
+    },
+    'GET /profile/career-breaks': (_) => breaks,
+    'PUT /profile/career-breaks': (o) {
+      final rows = ((o.data as Map)['rows'] as List).cast<Map<String, dynamic>>();
+      breaks = [
+        for (final (i, r) in rows.indexed) {...r, 'id': 'cb-$i'},
+      ];
+      return breaks;
+    },
+    'GET /profile/links': (_) => links,
+    'PATCH /profile/links': (o) {
+      links = {...links, ...(o.data as Map).cast<String, Object?>()};
+      return links;
+    },
     'GET /profile/experience': (_) => experience,
     'PUT /profile/experience': _once('PUT experience', (o) {
       final rows = ((o.data as Map)['rows'] as List).cast<Map<String, dynamic>>();
@@ -313,6 +383,7 @@ MentorWorld completeWorld({String status = 'DRAFT'}) =>
         designation: 'Head of Facilities Strategy',
         years: 12,
         languages: ['English', 'Hindi'],
+        location: 'Bengaluru, Karnataka',
         experience: [
           {
             'id': 'xp-0',
@@ -355,12 +426,14 @@ Future<(FakeApi, LinkRecorder)> pumpBecomeMentor(
   WidgetTester tester,
   MentorWorld world, {
   Map<String, Reply> extra = const {},
-  FilePick? pickPhoto,
+  PhotoPicker? pickPhoto,
   FilePick? pickDocument,
   double height = 9000,
   FakeApi? api,
   FixTarget? fix,
   AuthController? auth,
+  AccountRepository? accounts,
+  DateTime? now,
 }) async {
   phone(tester, height: height);
   final fake = api ?? world.api(extra: extra);
@@ -368,6 +441,8 @@ Future<(FakeApi, LinkRecorder)> pumpBecomeMentor(
   final screen = BecomeMentorScreen(
     fix: fix,
     repository: BecomeMentorRepository(api: fake.client()),
+    accountRepository: accounts,
+    now: now ?? DateTime(2026, 12, 11),
     links: rec.links,
     pickPhoto: pickPhoto ?? () async => null,
     pickDocument: pickDocument ?? () async => null,

@@ -684,9 +684,18 @@ class DemoTimelineRepository implements TimelineRepository {
 
   // --- the post box ---------------------------------------------------------------------------------------------
 
+  /// Told of each post the reader writes ([createPost]) or edits ([updatePost]) here, as the box gets it back: the
+  /// groups' sample (`DemoGroupsRepository(timeline:)`) keeps the ones written to its groups in their lists, as the API
+  /// lists a post written with `groupId` in its group (GROUPS.md §3.4). A post scheduled for later is not told: on the
+  /// API it is in no list until its time. Null tells nobody.
+  void Function(FeedPost post)? onWritten;
+
   @override
-  Future<FeedPost> createPost(PostDraft draft, {required bool linkedinPass}) async =>
-      _written('demo-post-${++_sequence}', draft, DateTime.now());
+  Future<FeedPost> createPost(PostDraft draft, {required bool linkedinPass}) async {
+    final post = _written('demo-post-${++_sequence}', draft, DateTime.now());
+    if (draft.scheduledFor == null) onWritten?.call(post);
+    return post;
+  }
 
   @override
   Future<FeedPost> updatePost(
@@ -696,11 +705,14 @@ class DemoTimelineRepository implements TimelineRepository {
     bool removeDocument = false,
   }) async {
     final before = _posts.where((p) => p.id == threadId).firstOrNull;
-    return _written(threadId, draft, before?.createdAt ?? DateTime.now());
+    final post = _written(threadId, draft, before?.createdAt ?? DateTime.now());
+    onWritten?.call(post);
+    return post;
   }
 
-  /// A post the reader wrote in the sample: their words and settings. The demo forum stores no file, so each photo is
-  /// drawn with one of the sample's own pictures and a video with the sample clip.
+  /// A post the reader wrote in the sample: their words and settings, and the group, chapter or council it was written
+  /// to (GROUPS.md §2.21), which the box sends back unchanged on an edit. The demo forum stores no file, so each photo
+  /// is drawn with one of the sample's own pictures and a video with the sample clip.
   FeedPost _written(String id, PostDraft draft, DateTime at) {
     final words = ForumJson.plainText(draft.bodyHtml);
     final options = [
@@ -721,7 +733,9 @@ class DemoTimelineRepository implements TimelineRepository {
       imageAlts: draft.imageAlts,
       videos: [if (draft.videoId != null) _sampleClip],
       kind: ThreadKind.post,
-      audience: draft.audience,
+      // A placed post is for its place's readers: the API stores ANYONE with it.
+      audience: draft.place == null ? draft.audience : PostAudience.anyone,
+      group: draft.place,
       commentScope: draft.commentScope,
       file: draft.document == null
           ? null

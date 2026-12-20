@@ -4,15 +4,20 @@ library;
 
 import 'dart:convert';
 
-/// The form's topics, in the website's order (`CONTACT_TOPICS`, with the labels
-/// of `ContactLanding`). The API takes `api`; the person reads `label`.
+/// The form's topics: the website's `CONTACT_TOPICS`, in its order. They are
+/// ICR's nine modules by their own names (`ICR_MODULES`), then "Something
+/// Else". Since 9 Nov 2026 the API takes only these and answers any other
+/// topic with a 400. The API takes `api`; the person reads `label`.
 enum ContactTopic {
-  membership('MEMBERSHIP', 'Membership & Chapters'),
-  vendor('VENDOR', 'Becoming a Supplier'),
-  volunteer('VOLUNTEER', 'Volunteering with ICR'),
-  partnership('PARTNERSHIP', 'Partnerships & Sponsorship'),
-  press('PRESS', 'Press & Media'),
-  support('SUPPORT', 'Product Support'),
+  mentorship('MENTORSHIP', 'Mentorship'),
+  jobs('JOBS', 'Jobs'),
+  marketPlace('SUPPLIER_MART', 'Market Place'),
+  forum('FORUM', 'Discussion Forum'),
+  library('LIBRARY', 'Digital Library'),
+  learning('LEARNING', 'Learning'),
+  chaptersCouncils('CHAPTERS_COUNCILS', 'Chapters & Councils'),
+  events('EVENTS', 'Events'),
+  getInvolved('GET_INVOLVED', 'Get Involved'),
   other('OTHER', 'Something Else');
 
   const ContactTopic(this.api, this.label);
@@ -21,6 +26,8 @@ enum ContactTopic {
   final String api;
   final String label;
 
+  /// The topic for an API key; null for any other value, a topic from before
+  /// 9 Nov 2026 included.
   static ContactTopic? fromApi(String? v) {
     for (final t in values) {
       if (t.api == v) return t;
@@ -28,18 +35,48 @@ enum ContactTopic {
     return null;
   }
 
+  /// The topic a `/contact?topic=` link names, read as the website reads it (`contactTopicFor`): trimmed and in upper
+  /// case, a current key as itself, an older one as the website now files it (`LEGACY_CONTACT_TOPICS`). Null for
+  /// anything else.
+  static ContactTopic? fromLink(String? raw) {
+    final key = raw?.trim().toUpperCase();
+    if (key == null || key.isEmpty) return null;
+    return fromApi(_legacy[key] ?? key);
+  }
+
+  /// The website's `LEGACY_CONTACT_TOPICS` (`packages/shared/src/contact.ts`).
+  static const _legacy = {
+    'MEMBERSHIP': 'OTHER',
+    'VENDOR': 'SUPPLIER_MART',
+    'VOLUNTEER': 'GET_INVOLVED',
+    'PARTNERSHIP': 'OTHER',
+    'PRESS': 'OTHER',
+    'SUPPORT': 'OTHER',
+    'MENTORING': 'MENTORSHIP',
+    'CERTIFICATION': 'LEARNING',
+    'LEARNING_ACCESS': 'LEARNING',
+  };
+
   /// The topic a subject handed over by another screen most likely belongs to.
-  /// With no subject it is the website's default (Membership & chapters); with
-  /// one that says nothing about a topic it is "Something else".
+  /// The word rules are those of the topics before 9 Nov 2026, answered as the
+  /// website now files those topics (`LEGACY_CONTACT_TOPICS`):
+  /// * volunteering and committees are Get Involved;
+  /// * a chapter or council is Chapters & Councils;
+  /// * selling is the Market Place.
+  ///
+  /// A plan, membership, partnership, sponsorship, hosting, press and support
+  /// have no module of their own, so they are "Something Else". So is a
+  /// subject that names no topic, and no subject at all.
   static ContactTopic guess(String? subject) {
     final s = (subject ?? '').trim().toLowerCase();
-    if (s.isEmpty) return membership;
-    if (RegExp(r'volunteer|committee').hasMatch(s)) return volunteer;
-    if (RegExp(r'sponsor|\bpartner|\bhost\b|propose an event|exhibit').hasMatch(s)) return partnership;
-    if (RegExp(r'\bplan\b|member|chapter|council').hasMatch(s)) return membership;
-    if (RegExp(r'supplier|vendor|\bseller').hasMatch(s)) return vendor;
-    if (RegExp(r'\bpress\b|\bmedia\b|journalis').hasMatch(s)) return press;
-    if (RegExp(r"\bsupport\b|\bbug\b|problem|cannot|can't log|can.t sign").hasMatch(s)) return support;
+    if (s.isEmpty) return other;
+    if (RegExp(r'volunteer|committee').hasMatch(s)) return getInvolved;
+    // Ahead of the module words, as before: "Supplier Enterprise plan" is about the plan.
+    if (RegExp(r'sponsor|\bpartner|\bhost\b|propose an event|exhibit').hasMatch(s)) return other;
+    if (RegExp(r'chapter|council').hasMatch(s)) return chaptersCouncils;
+    if (RegExp(r'\bplan\b|member').hasMatch(s)) return other;
+    if (RegExp(r'supplier|vendor|\bseller').hasMatch(s)) return marketPlace;
+    // Press, media and support words land here too.
     return other;
   }
 }
@@ -69,9 +106,10 @@ class ContactMessage {
   final ContactTopic topic;
   final String message;
 
-  /// The body of `POST /contact`. The phone is left out when empty (the API
-  /// takes it as optional), and the honeypot (`website`) is never sent: it is
-  /// a field only a bot fills in.
+  /// The body of `POST /contact`. The phone is left out when empty. The API
+  /// has required it since 9 Nov 2026, so the Contact form never sends
+  /// without one; the volunteer form, whose phone is still optional, does.
+  /// The honeypot (`website`) is never sent: it is a field only a bot fills in.
   Map<String, dynamic> toJson() => {
     'name': name,
     'email': email,
@@ -161,9 +199,11 @@ class ContactRules {
     return null;
   }
 
-  /// Required on the Contact form since 12 Nov 2026 (owner); the API still takes it
-  /// as optional, so the form is the only thing that insists on it. The volunteer
-  /// form shares the rule and keeps its phone optional ([required] false).
+  /// Required on the Contact form since 12 Nov 2026 (owner). The API has required
+  /// it since 9 Nov 2026 and also checks its shape (`@IsPhone`); the form checks
+  /// only the length and shows the API's sentence for the rest. The volunteer
+  /// form shares the rule and keeps its phone optional ([required] false), which
+  /// the API now refuses.
   static String? phone(String v, {bool required = true}) {
     final t = v.trim();
     if (t.isEmpty) return required ? 'Enter your mobile number.' : null;

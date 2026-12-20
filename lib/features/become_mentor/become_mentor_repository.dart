@@ -29,7 +29,8 @@ class BecomeMentorRepository {
   Future<MyMentorProfile> save(Map<String, dynamic> patch) async =>
       MyMentorProfile.fromJson((await _send('PUT', '/mentorship/mentors/me', patch)) as Map<String, dynamic>);
 
-  /// Sends the profile to ICR's review team. [conductVersion] is the mentor's one declaration beside Submit
+  /// Submits the profile, which lists it: the answer comes back `APPROVED`, or `PENDING` for the rare one ICR
+  /// holds first (nobody reviews a profile since 30 Nov 2026). [conductVersion] is the mentor's one declaration beside Submit
   /// (`SubmitMentorProfileDto`): the API stamps the code of conduct's acceptance in the same write as the
   /// submission, and refuses a version that is not the current one. Left out, the profile must already hold it.
   Future<MyMentorProfile> submit({String? conductVersion}) async => MyMentorProfile.fromJson(

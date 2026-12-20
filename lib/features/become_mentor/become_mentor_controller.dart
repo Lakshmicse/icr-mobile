@@ -196,17 +196,12 @@ class BecomeMentorController extends ChangeNotifier {
   bool get ready => needed.isEmpty && _declared;
 
   List<Step> get steps => [
-    Step('Your Profile', hasProfile && profileNeeds.isEmpty),
+    // The member's own things read "My" (owner's rule), as the website's application card.
+    Step('My Profile', hasProfile && profileNeeds.isEmpty),
     Step('Code of Conduct', conductAccepted || (status.canSubmit && _declared)),
     if (trainingRequired) Step('Mentor Training', readiness.data?.trainingComplete ?? false),
-    Step(
-      status.listed
-          ? 'Listed in the Directory'
-          : status == MentorStatus.pending
-          ? 'ICR Review (In Progress)'
-          : 'ICR Review',
-      status.listed,
-    ),
+    // There is no ICR review step: submitting lists the profile. Only one ICR is holding reads differently.
+    Step(status == MentorStatus.pending ? 'Not Listed Yet' : 'Listed in the Directory', status.listed),
   ];
 
   // --- writes ---------------------------------------------------------------------
@@ -284,6 +279,14 @@ class BecomeMentorController extends ChangeNotifier {
   });
 
   Future<String?> removePhoto() => savePerson({'avatarUrl': ''});
+
+  /// Reads the person again after one of the profile's own sheets saved (the photo, Edit Intro, the languages, a
+  /// role): the checklist and the steps read [person] and [experience], and the API's readiness from them. The
+  /// website does the same by sharing one query cache between the profile's pop-ups and the application card.
+  Future<void> reloadPerson() async {
+    await Future.wait([person.load(), experience.load(), credentials.load(), readiness.load()]);
+    _notify();
+  }
 
   /// Saves the whole career history.
   Future<String?> saveExperience(List<ExperienceRow> rows) => _act(() async {

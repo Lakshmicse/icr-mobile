@@ -19,8 +19,9 @@ InputDecoration hiringDecoration({String? hint, String? prefix}) => InputDecorat
   border: const OutlineInputBorder(),
 );
 
-class _Label extends StatelessWidget {
-  const _Label(this.text);
+/// A field's label in a hiring sheet.
+class HiringLabel extends StatelessWidget {
+  const HiringLabel(this.text, {super.key});
 
   final String text;
 
@@ -31,8 +32,15 @@ class _Label extends StatelessWidget {
   );
 }
 
-class _Choices extends StatelessWidget {
-  const _Choices({required this.keyPrefix, required this.options, required this.value, required this.onPick});
+/// One choice of several as chips (`<keyPrefix>-<value>`); [value] is the chosen one, '' for none yet.
+class HiringChoices extends StatelessWidget {
+  const HiringChoices({
+    super.key,
+    required this.keyPrefix,
+    required this.options,
+    required this.value,
+    required this.onPick,
+  });
 
   final String keyPrefix;
   final List<(String, String)> options;
@@ -56,12 +64,21 @@ class _Choices extends StatelessWidget {
 }
 
 /// A sheet's frame: a grabber, the title, a scrolling body and the action pinned under it.
-class _SheetFrame extends StatelessWidget {
-  const _SheetFrame({required this.title, required this.children, required this.action});
+class HiringSheetFrame extends StatelessWidget {
+  const HiringSheetFrame({
+    super.key,
+    required this.title,
+    required this.children,
+    required this.action,
+    this.canClose = true,
+  });
 
   final String title;
   final List<Widget> children;
   final Widget action;
+
+  /// False while the sheet's work is on its way: the X is off.
+  final bool canClose;
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +104,7 @@ class _SheetFrame extends StatelessWidget {
                   IconButton(
                     key: const ValueKey('sheet-close'),
                     tooltip: 'Close',
-                    onPressed: () => Navigator.of(context).maybePop(),
+                    onPressed: canClose ? () => Navigator.of(context).maybePop() : null,
                     icon: const Icon(LucideIcons.x, size: 20),
                   ),
                 ],
@@ -247,7 +264,7 @@ class _InterviewSheetState extends State<InterviewSheet> {
     final editing = widget.existing != null;
     final at = _at;
     final team = widget.team;
-    return _SheetFrame(
+    return HiringSheetFrame(
       title: editing ? 'Reschedule ${widget.existing!.name}' : 'Schedule an Interview',
       action: PrimaryButton(
         key: const ValueKey('interview-save'),
@@ -264,14 +281,14 @@ class _InterviewSheetState extends State<InterviewSheet> {
               style: JobsText.formHelp,
             ),
           ),
-        const _Label('Round Name (Optional)'),
+        const HiringLabel('Round Name (Optional)'),
         TextField(
           key: const ValueKey('interview-title'),
           controller: _title,
           style: JobsText.formInput,
           decoration: hiringDecoration(hint: 'Technical round'),
         ),
-        const _Label('Date and Time'),
+        const HiringLabel('Date and Time'),
         Row(
           children: [
             Expanded(
@@ -302,22 +319,22 @@ class _InterviewSheetState extends State<InterviewSheet> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(formatWhen(at), key: const ValueKey('interview-when'), style: CareerText.metaStrong),
           ),
-        const _Label('Duration'),
-        _Choices(
+        const HiringLabel('Duration'),
+        HiringChoices(
           keyPrefix: 'interview-minutes',
           options: const [('30', '30 min'), ('45', '45 min'), ('60', '1 hour'), ('90', '90 min')],
           value: '$_duration',
           onPick: (v) => setState(() => _duration = int.parse(v)),
         ),
-        const _Label('Interview Mode'),
-        _Choices(
+        const HiringLabel('Interview Mode'),
+        HiringChoices(
           keyPrefix: 'interview-mode',
           options: const [('VIDEO', 'Video Call'), ('IN_PERSON', 'In Person'), ('PHONE', 'Phone Call')],
           value: _mode,
           onPick: (v) => setState(() => _mode = v),
         ),
         if (_mode == 'VIDEO') ...[
-          const _Label('Meeting Link (Optional)'),
+          const HiringLabel('Meeting Link (Optional)'),
           TextField(
             key: const ValueKey('interview-link'),
             controller: _link,
@@ -327,7 +344,7 @@ class _InterviewSheetState extends State<InterviewSheet> {
           ),
         ],
         if (_mode == 'IN_PERSON') ...[
-          const _Label('Address'),
+          const HiringLabel('Address'),
           TextField(
             key: const ValueKey('interview-location'),
             controller: _location,
@@ -337,7 +354,7 @@ class _InterviewSheetState extends State<InterviewSheet> {
             style: JobsText.formInput,
             decoration: hiringDecoration(hint: 'Floor 3, Northwind House, Andheri East'),
           ),
-          const _Label('Map Link (Optional)'),
+          const HiringLabel('Map Link (Optional)'),
           TextField(
             key: const ValueKey('interview-map'),
             controller: _map,
@@ -346,7 +363,7 @@ class _InterviewSheetState extends State<InterviewSheet> {
             decoration: hiringDecoration(hint: 'https://maps.app.goo.gl/AbCdEf123'),
           ),
         ],
-        const _Label('Notes for the Panel (Optional)'),
+        const HiringLabel('Notes for the Panel (Optional)'),
         TextField(
           key: const ValueKey('interview-notes'),
           controller: _notes,
@@ -356,7 +373,7 @@ class _InterviewSheetState extends State<InterviewSheet> {
           style: JobsText.formInput,
           decoration: hiringDecoration(hint: 'What screening found and what to probe'),
         ),
-        const _Label('Panel'),
+        const HiringLabel('Panel'),
         if (team.isEmpty)
           Text('Only you can be on the panel for now.', key: const ValueKey('panel-empty'), style: CareerText.meta)
         else
@@ -502,7 +519,7 @@ class _OfferSheetState extends State<OfferSheet> {
   @override
   Widget build(BuildContext context) {
     final sent = widget.existing?.status == 'SENT';
-    return _SheetFrame(
+    return HiringSheetFrame(
       title: widget.existing == null ? 'Make an Offer' : 'Change the Offer',
       action: sent
           ? PrimaryButton(
@@ -548,7 +565,7 @@ class _OfferSheetState extends State<OfferSheet> {
             style: JobsText.formHelp,
           ),
         ),
-        const _Label('Salary Offered'),
+        const HiringLabel('Salary Offered'),
         TextField(
           key: const ValueKey('offer-amount'),
           controller: _amount,
@@ -557,21 +574,21 @@ class _OfferSheetState extends State<OfferSheet> {
           style: JobsText.formInput,
           decoration: hiringDecoration(hint: '650000', prefix: '₹ '),
         ),
-        const _Label('Pay Period'),
-        _Choices(
+        const HiringLabel('Pay Period'),
+        HiringChoices(
           keyPrefix: 'offer-period',
           options: const [('YEARLY', 'Per Year'), ('MONTHLY', 'Per Month'), ('HOURLY', 'Per Hour')],
           value: _period,
           onPick: (v) => setState(() => _period = v),
         ),
-        const _Label('Job Title on the Offer (Optional)'),
+        const HiringLabel('Job Title on the Offer (Optional)'),
         TextField(
           key: const ValueKey('offer-title'),
           controller: _title,
           style: JobsText.formInput,
           decoration: hiringDecoration(hint: widget.jobTitle ?? 'Facility Supervisor'),
         ),
-        const _Label('Joining Date (Optional)'),
+        const HiringLabel('Joining Date (Optional)'),
         Row(
           children: [
             Expanded(
@@ -594,7 +611,7 @@ class _OfferSheetState extends State<OfferSheet> {
               ),
           ],
         ),
-        const _Label('Reply By (Optional)'),
+        const HiringLabel('Reply By (Optional)'),
         Row(
           children: [
             Expanded(
@@ -617,7 +634,7 @@ class _OfferSheetState extends State<OfferSheet> {
               ),
           ],
         ),
-        const _Label('Note to the Applicant (Optional)'),
+        const HiringLabel('Note to the Applicant (Optional)'),
         TextField(
           key: const ValueKey('offer-notes'),
           controller: _notes,
@@ -628,88 +645,6 @@ class _OfferSheetState extends State<OfferSheet> {
           decoration: hiringDecoration(hint: 'Benefits, the first week, who to ask'),
         ),
         if (_problem != null) FormProblem(_problem!),
-      ],
-    );
-  }
-}
-
-/// Asks why before an application is moved out of the pipeline: a note, optional, goes with the move.
-/// Returns null when cancelled; the note (possibly empty) when confirmed.
-Future<String?> askStageNote(
-  BuildContext context, {
-  required String title,
-  required String body,
-  required String confirm,
-  bool destructive = false,
-  String hint = 'Note for your team (Optional)',
-}) {
-  return showDialog<String>(
-    context: context,
-    builder: (_) => _StageNoteDialog(title: title, body: body, confirm: confirm, destructive: destructive, hint: hint),
-  );
-}
-
-class _StageNoteDialog extends StatefulWidget {
-  const _StageNoteDialog({
-    required this.title,
-    required this.body,
-    required this.confirm,
-    required this.destructive,
-    required this.hint,
-  });
-
-  final String title;
-  final String body;
-  final String confirm;
-  final bool destructive;
-  final String hint;
-
-  @override
-  State<_StageNoteDialog> createState() => _StageNoteDialogState();
-}
-
-class _StageNoteDialogState extends State<_StageNoteDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      key: const ValueKey('stage-note-dialog'),
-      title: Text(widget.title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(widget.body),
-          const SizedBox(height: 10),
-          TextField(
-            key: const ValueKey('stage-note'),
-            controller: _controller,
-            minLines: 2,
-            maxLines: 4,
-            maxLength: 500,
-            decoration: hiringDecoration(hint: widget.hint),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          key: const ValueKey('stage-note-cancel'),
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          key: const ValueKey('stage-note-confirm'),
-          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          style: widget.destructive ? TextButton.styleFrom(foregroundColor: AppColors.error) : null,
-          child: Text(widget.confirm),
-        ),
       ],
     );
   }

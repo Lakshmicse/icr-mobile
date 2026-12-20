@@ -8,7 +8,7 @@ import '../learning_styles.dart';
 /// "add to cart". 50.6 dp, as the design draws it — lower than the kit's
 /// `BottomActionBar` (72 dp with 48 dp controls), so the feature keeps its own.
 /// The button is 123 × 35 dp with 8 dp above it and 15.5 dp to its right; the
-/// glyph centres at 223 dp from the left.
+/// glyph centres at 223 dp from the left, and is drawn only with [onBrochure].
 class CourseBottomBar extends StatelessWidget {
   const CourseBottomBar({
     super.key,
@@ -31,7 +31,9 @@ class CourseBottomBar extends StatelessWidget {
   /// The member already holds a place: the button is drawn solid, as done.
   final bool held;
   final VoidCallback onAction;
-  final VoidCallback onBrochure;
+
+  /// Opens the brochure; null for a course with none, which has no glyph (the button stays where it is).
+  final VoidCallback? onBrochure;
 
   @override
   Widget build(BuildContext context) {
@@ -53,20 +55,22 @@ class CourseBottomBar extends StatelessWidget {
               child: Row(
                 children: [
                   const Spacer(),
-                  Semantics(
-                    button: true,
-                    label: 'Download brochure',
-                    child: InkResponse(
-                      onTap: onBrochure,
-                      radius: 22,
-                      child: const SizedBox(
-                        width: 36,
-                        height: buttonHeight,
-                        child: Icon(Symbols.download, size: 18, weight: 700, color: AppColors.onSurface),
+                  if (onBrochure != null) ...[
+                    Semantics(
+                      button: true,
+                      label: 'Download brochure',
+                      child: InkResponse(
+                        onTap: onBrochure,
+                        radius: 22,
+                        child: const SizedBox(
+                          width: 36,
+                          height: buttonHeight,
+                          child: Icon(Symbols.download, size: 18, weight: 700, color: AppColors.onSurface),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10.8),
+                    const SizedBox(width: 10.8),
+                  ],
                   Material(
                     color: color,
                     borderRadius: BorderRadius.circular(8),

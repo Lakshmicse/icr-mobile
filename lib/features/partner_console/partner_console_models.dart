@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import '../learning/delivery_mode_words.dart';
+
 /// The partner institute's Learning console, as the website's `/admin/learning/courses`, `/batches` and
 /// `/enrolments` read it for a partner: the course, batch and enrolment rows (`GET /learning/admin/...`), the
 /// console's context (`GET /learning/admin/me`), the institute's team, and the drafts the two sheets send.
@@ -266,9 +268,13 @@ class ConsoleCourse {
     this.imageUrl,
     this.brochureUrl,
     this.category,
-    this.subcategory,
     this.learningOutcomes = const [],
     this.audience = const [],
+    this.prerequisites = const [],
+    this.instructor,
+    this.certificateEnabled = false,
+    this.certificateTitle,
+    this.delivery = 'COHORT',
     this.reviewNote,
     this.batches = const [],
     this.json = const {},
@@ -288,15 +294,35 @@ class ConsoleCourse {
   /// `FREE` or `PAID`.
   final String access;
   final int? priceAmount;
+
+  /// How the course is taught: `VIRTUAL`, `IN_PERSON` or `HYBRID` as the sheet writes it, or an older course's own
+  /// words ("Virtual live training"), which are kept.
   final String? deliveryMode;
   final String? durationLabel;
   final int cpdCredits;
   final String? imageUrl;
   final String? brochureUrl;
+
+  /// A Master Data course category key (`GET /masters` → `courseCategories`); an older course may still hold a
+  /// service-taxonomy key, which the sheet shows as unset until it is re-filed.
   final String? category;
-  final String? subcategory;
   final List<String> learningOutcomes;
   final List<String> audience;
+
+  /// What learners need before starting (the course page's requirements).
+  final List<String> prerequisites;
+
+  /// Who teaches it, printed on the course page and the completion certificate.
+  final String? instructor;
+
+  /// A completion certificate is issued when a learner finishes every section.
+  final bool certificateEnabled;
+
+  /// What the certificate calls the achievement; null prints the course's title.
+  final String? certificateTitle;
+
+  /// `COHORT` (live batches) or `RECORDED` (video lessons, no batch).
+  final String delivery;
 
   /// ICR's reviewer's note, when the course was sent back.
   final String? reviewNote;
@@ -310,6 +336,9 @@ class ConsoleCourse {
   bool get published => status == 'PUBLISHED';
   bool get pendingReview => status == 'PENDING_REVIEW';
   bool get paid => access == 'PAID';
+
+  /// A recorded video course: learners enrol on the course itself, with no batch.
+  bool get recorded => delivery == 'RECORDED';
 
   /// A batch still going ahead — scheduled, open or running — which a partner's course needs before it can be
   /// published (`hasActiveBatch`).
@@ -341,9 +370,13 @@ class ConsoleCourse {
     imageUrl: _text(json['imageUrl']),
     brochureUrl: _text(json['brochureUrl']),
     category: _text(json['category']),
-    subcategory: _text(json['subcategory']),
     learningOutcomes: _strings(json['learningOutcomes']),
     audience: _strings(json['audience']),
+    prerequisites: _strings(json['prerequisites']),
+    instructor: _text(json['instructor']),
+    certificateEnabled: json['certificateEnabled'] == true,
+    certificateTitle: _text(json['certificateTitle']),
+    delivery: _text(json['delivery']) ?? 'COHORT',
     reviewNote: _text(json['reviewNote']),
     batches: [
       for (final b in json['batches'] is List ? json['batches'] as List : const [])
@@ -496,23 +529,21 @@ class EnrolmentsPage {
   }
 }
 
-/// A platform category a course is filed under (`GET /categories/tree?kind=SERVICE&depth=2`): a level-1 node
-/// and its level-2 children. The catalogue's Category filter narrows by it.
+/// A subject a course is filed under: one entry of Master Data's Course categories (`GET /masters` →
+/// `courseCategories`, the website's `MasterOptionDto`). One flat list, with no sub-category; the API accepts no
+/// other key (`courseCategoryPatch`). The Learning Center's Category filter narrows by it.
 class CourseCategory {
-  const CourseCategory({required this.key, required this.name, this.children = const []});
+  const CourseCategory({required this.key, required this.name});
 
   final String key;
-  final String name;
-  final List<CourseCategory> children;
 
-  factory CourseCategory.fromJson(Map<String, dynamic> json) => CourseCategory(
-    key: '${json['key'] ?? ''}',
-    name: '${json['name'] ?? ''}',
-    children: [
-      for (final c in json['children'] is List ? json['children'] as List : const [])
-        if (c is Map && c['active'] != false && c['key'] != null) CourseCategory.fromJson(c.cast<String, dynamic>()),
-    ],
-  );
+  /// The name as the API sends it (English, unless staff renamed it); the key when it sends none.
+  final String name;
+
+  factory CourseCategory.fromJson(Map<String, dynamic> json) {
+    final key = '${json['key'] ?? ''}';
+    return CourseCategory(key: key, name: _text(json['name']) ?? key);
+  }
 }
 
 /// A file picked on the phone for `POST /uploads`.
@@ -535,34 +566,59 @@ class CourseDraft {
     this.title = '',
     this.summary = '',
     this.category,
-    this.subcategory,
     this.imageUrl,
     this.brochureUrl,
     this.description = '',
     List<String>? learningOutcomes,
     List<String>? audience,
+    List<String>? prerequisites,
     this.access = 'FREE',
+    this.delivery = 'COHORT',
+    this.deliveryMode,
+    this.instructor = '',
+    this.certificateEnabled = true,
+    this.certificateTitle = '',
     Map<String, dynamic>? carried,
+    Map<String, Object?>? stored,
   }) : learningOutcomes = learningOutcomes ?? [],
        audience = audience ?? [],
-       carried = carried ?? {};
+       prerequisites = prerequisites ?? [],
+       carried = carried ?? {},
+       stored = stored ?? {};
 
-  factory CourseDraft.fromCourse(ConsoleCourse c) => CourseDraft(
-    title: c.title,
-    summary: c.summary ?? '',
-    category: c.category,
-    subcategory: c.subcategory,
-    imageUrl: c.imageUrl,
-    brochureUrl: c.brochureUrl,
-    description: c.description ?? '',
-    learningOutcomes: [...c.learningOutcomes],
-    audience: [...c.audience],
-    access: c.access,
-    carried: {
-      for (final key in _carriedCourseFields)
-        if (c.json[key] != null) key: c.json[key],
-    },
-  );
+  factory CourseDraft.fromCourse(ConsoleCourse c) {
+    // The value as the API sent it ('' and null kept apart), else the model's (a sample course has no row).
+    Object? raw(String key, Object? model) => c.json.containsKey(key) ? c.json[key] : model;
+    return CourseDraft(
+      title: c.title,
+      summary: c.summary ?? '',
+      category: c.category,
+      imageUrl: c.imageUrl,
+      brochureUrl: c.brochureUrl,
+      description: c.description ?? '',
+      learningOutcomes: [...c.learningOutcomes],
+      audience: [...c.audience],
+      prerequisites: [...c.prerequisites],
+      access: c.access,
+      delivery: c.delivery,
+      deliveryMode: c.deliveryMode,
+      instructor: c.instructor ?? '',
+      certificateEnabled: c.certificateEnabled,
+      certificateTitle: c.certificateTitle ?? '',
+      carried: {
+        for (final key in _carriedCourseFields)
+          if (c.json[key] != null) key: c.json[key],
+      },
+      stored: {
+        'delivery': c.delivery,
+        'title': raw('title', c.title),
+        'summary': raw('summary', c.summary),
+        'description': raw('description', c.description),
+        'deliveryMode': raw('deliveryMode', c.deliveryMode),
+        'instructor': raw('instructor', c.instructor),
+      },
+    );
+  }
 
   /// The fields `fromCourse` sends that the sheet does not ask for.
   static const _carriedCourseFields = [
@@ -580,12 +636,9 @@ class CourseDraft {
     'maxSeats',
     'reservedSeats',
     'waitlistEnabled',
-    'deliveryMode',
     'language',
     'location',
-    'instructor',
     'competencies',
-    'prerequisites',
     'knowledgeAreas',
     'formats',
     'domains',
@@ -594,37 +647,73 @@ class CourseDraft {
 
   String title;
   String summary;
+
+  /// A Master Data course category key.
   String? category;
-  String? subcategory;
   String? imageUrl;
   String? brochureUrl;
   String description;
   List<String> learningOutcomes;
   List<String> audience;
+  List<String> prerequisites;
   String access;
+
+  /// `COHORT` (live batches) or `RECORDED`; chosen before the sheet opens and never changed in it.
+  String delivery;
+
+  /// `VIRTUAL`, `IN_PERSON`, `HYBRID`, an older course's own words, or null for "Not stated".
+  String? deliveryMode;
+  String instructor;
+  bool certificateEnabled;
+  String certificateTitle;
 
   /// An existing course's other fields, sent back as they were.
   final Map<String, dynamic> carried;
 
-  /// Whether the sheet's Save is allowed: a name and a category, as the website's button.
-  bool get complete => title.trim().isNotEmpty && (category ?? '').isNotEmpty;
+  /// An existing course's delivery, and the text fields ICR's review compares (`MATERIAL_COURSE_FIELDS`: title,
+  /// summary, description, delivery mode, instructor) exactly as the API sent them.
+  final Map<String, Object?> stored;
+
+  bool get recorded => delivery == 'RECORDED';
+
+  /// Whether the sheet's Save is allowed: a name, and a category that is in the list on offer. A course still
+  /// holding an old key waits until a subject is picked, rather than sending a Save the API refuses. While the
+  /// list is only the seed standing in for Master Data's ([live] false), a key it lacks may be one staff added, so
+  /// any category will do, as on the website, and the API rules on the key.
+  bool completeWith(List<CourseCategory> categories, {bool live = true}) {
+    final key = category ?? '';
+    if (title.trim().isEmpty || key.isEmpty) return false;
+    return !live || categories.any((c) => c.key == key);
+  }
+
+  /// What an edit sends for a text field ICR's review compares. On a live course of an institute under review, the
+  /// API sends the course back to review when the sent value differs from the stored one, compared exactly (`''`
+  /// stored and `null` sent is a change). So a field the person left alone goes back exactly as the API sent it,
+  /// and only a changed one is sent, trimmed, or [cleared] when emptied. [nullable]: the column takes null, so a
+  /// stored null may go back as it is (title and summary never hold one).
+  Object? _echo(String key, String? typed, {Object? cleared = '', bool nullable = true}) {
+    final now = typed?.trim() ?? '';
+    final was = stored[key];
+    if (stored.containsKey(key) && now == (_text(was) ?? '') && (was != null || nullable)) return was;
+    return now.isEmpty ? cleared : now;
+  }
 
   /// The body: a new course is `blank()` plus what was typed; an edit is `fromCourse` with the changes.
   Map<String, Object?> toJson({required bool create, bool publish = false}) {
-    final outcomes = [
-      for (final s in learningOutcomes)
+    List<String> clean(List<String> rows) => [
+      for (final s in rows)
         if (s.trim().isNotEmpty) s.trim(),
     ];
-    final who = [
-      for (final s in audience)
-        if (s.trim().isNotEmpty) s.trim(),
-    ];
+    final mode = _text(deliveryMode);
+    final teacher = _text(instructor);
+    final certificateName = _text(certificateTitle);
     return {
       if (create) ...{
         'kind': 'DEVELOPMENT',
         'code': '',
         'providerId': null,
         'level': 'FOUNDATION',
+        'delivery': delivery,
         'status': 'DRAFT',
         'enrollmentOpen': true,
         'waitlistEnabled': true,
@@ -632,23 +721,32 @@ class CourseDraft {
         'cpdCredits': 0,
         'language': 'English',
         'competencies': const <String>[],
-        'prerequisites': const <String>[],
         'knowledgeAreas': const <String>[],
         'sortOrder': 0,
-      } else
+        'deliveryMode': ?mode,
+        'instructor': ?teacher,
+      } else ...{
         ...carried,
-      'title': title.trim(),
-      'summary': summary.trim(),
+        // The website sends the delivery only when it changes, which the sheet never does.
+        if (delivery != stored['delivery']) 'delivery': delivery,
+        'deliveryMode': _echo('deliveryMode', deliveryMode, cleared: null),
+        'instructor': _echo('instructor', instructor, cleared: null),
+      },
+      'title': create ? title.trim() : _echo('title', title, nullable: false),
+      'summary': create ? summary.trim() : _echo('summary', summary, nullable: false),
+      // No sub-category: the API clears a stored one whenever a category is sent.
       'category': (category ?? '').isEmpty ? null : category,
-      'subcategory': (subcategory ?? '').isEmpty ? null : subcategory,
       // A cover or brochure taken off an existing course is cleared; the website leaves the field out, which
       // keeps the old file.
       if (imageUrl != null) 'imageUrl': imageUrl else if (!create) 'imageUrl': null,
       if (brochureUrl != null) 'brochureUrl': brochureUrl else if (!create) 'brochureUrl': null,
-      'description': description.trim(),
-      'learningOutcomes': outcomes,
-      'audience': who,
+      'description': create ? description.trim() : _echo('description', description),
+      'learningOutcomes': clean(learningOutcomes),
+      'audience': clean(audience),
+      'prerequisites': clean(prerequisites),
       'access': access,
+      'certificateEnabled': certificateEnabled,
+      if (certificateName != null) 'certificateTitle': certificateName else if (!create) 'certificateTitle': null,
       if (publish) 'status': 'PUBLISHED',
     };
   }
@@ -812,18 +910,25 @@ String batchStatusLabel(String status) => switch (status) {
   _ => status,
 };
 
-/// `LEARNING_DELIVERY_MODE_LABELS`.
-String deliveryModeLabel(String mode) => switch (mode) {
-  'VIRTUAL' => 'Virtual (live online)',
-  'ONLINE' => 'Online (self-paced)',
-  'IN_PERSON' => 'In person',
-  'HYBRID' => 'Hybrid',
-  _ => mode,
-};
+/// A mode in the website's words (`learningDeliveryModeLabels`, the words a learner reads too): "Virtual — live
+/// online"; a course's own typed words as they are.
+String deliveryModeLabel(String mode) => learningDeliveryModeLabels[mode] ?? mode;
 
 /// The modes a new batch may be scheduled in: taught in a room, or taught live online. An older batch keeps its
 /// retired mode in the list, marked.
 const schedulableModes = ['VIRTUAL', 'IN_PERSON'];
+
+/// The modes a taught course states (the website's `COURSE_MODES`): the two a batch runs in, plus Hybrid, taught
+/// both ways. `ONLINE` is not offered: a self-paced course is a recorded one now.
+const courseDeliveryModes = ['VIRTUAL', 'IN_PERSON', 'HYBRID'];
+
+/// The Delivery Mode list for a course holding [current] (`courseModeOptions`): a course already carrying anything
+/// else (a retired mode, or its own words such as "Virtual live training") keeps it in the list, so a save never
+/// quietly rewrites what the catalogue says about it.
+List<String> courseModeOptions(String? current) =>
+    current != null && current.isNotEmpty && !courseDeliveryModes.contains(current)
+    ? [...courseDeliveryModes, current]
+    : courseDeliveryModes;
 
 /// `LEARNING_ENROLLMENT_STATUS_LABELS`, in the website's filter order.
 const enrolmentStatuses = ['PENDING', 'CONFIRMED', 'WAITLISTED', 'CANCELLED', 'COMPLETED'];

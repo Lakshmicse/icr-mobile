@@ -10,7 +10,8 @@ import '../mentoring_clock.dart';
 
 /// A month as a grid of days (weeks start on Monday), a dot under each day that
 /// holds something, the picked day lit. [marks] says which kinds of thing a day
-/// holds, keyed by the day of the month.
+/// holds, keyed by the day of the month; [struckDays] the days that also hold
+/// something cancelled or missed, drawn as one grey dot after the kinds' dots.
 class MonthGrid extends StatelessWidget {
   const MonthGrid({
     super.key,
@@ -20,6 +21,7 @@ class MonthGrid extends StatelessWidget {
     required this.onSelect,
     required this.onPrevious,
     required this.onNext,
+    this.struckDays = const <int>{},
     this.today,
   });
 
@@ -27,6 +29,9 @@ class MonthGrid extends StatelessWidget {
   final DateTime month;
   final DateTime selected;
   final Map<int, Set<CalendarKind>> marks;
+
+  /// The days of the month holding something cancelled or missed (the website greys a struck event's dot).
+  final Set<int> struckDays;
   final ValueChanged<DateTime> onSelect;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
@@ -91,10 +96,13 @@ class MonthGrid extends StatelessWidget {
     final isSelected = selected.year == date.year && selected.month == date.month && selected.day == date.day;
     final isToday = now.year == date.year && now.month == date.month && now.day == date.day;
     final kinds = marks[day] ?? const <CalendarKind>{};
+    final struck = struckDays.contains(day);
+    // The grey dot counts as a mark: a day that held only what was cancelled is not read out as empty.
+    final markCount = kinds.length + (struck ? 1 : 0);
     return Semantics(
       button: true,
       selected: isSelected,
-      label: '${weekdayDay(date)}${kinds.isEmpty ? '' : ', ${kinds.length == 1 ? 'one kind of event' : 'events'}'}',
+      label: '${weekdayDay(date)}${markCount == 0 ? '' : ', ${markCount == 1 ? 'one kind of event' : 'events'}'}',
       child: InkWell(
         key: ValueKey('day-$day'),
         borderRadius: BorderRadius.circular(8),
@@ -136,6 +144,13 @@ class MonthGrid extends StatelessWidget {
                           margin: const EdgeInsets.symmetric(horizontal: 1),
                           decoration: BoxDecoration(color: kindColor(k), shape: BoxShape.circle),
                         ),
+                    if (struck)
+                      Container(
+                        width: 4,
+                        height: 4,
+                        margin: const EdgeInsets.symmetric(horizontal: 1),
+                        decoration: const BoxDecoration(color: AppColors.outline, shape: BoxShape.circle),
+                      ),
                   ],
                 ),
               ),

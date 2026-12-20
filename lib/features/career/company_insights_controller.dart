@@ -4,9 +4,13 @@ import '../../core/api/api_error.dart';
 import 'career_models.dart';
 import 'career_repository.dart';
 
-/// The tabs of a company's insights screen: what people say about working
-/// there, what it pays, how its interviews go, who works there, its open jobs.
+/// The tabs the company page is opened on by the career screens and the lead's links (`?tab=`). The page itself has
+/// Overview, Services, Products, Jobs, People and Reviews (`CompanyTab`); Salaries and Interviews left the website on
+/// 22 Oct 2026 and open Overview, but stay here so older links and notifications still name a tab.
 enum InsightsTab {
+  overview('Overview'),
+  services('Services'),
+  products('Products'),
   jobs('Jobs'),
   people('People'),
   reviews('Reviews'),
@@ -30,35 +34,38 @@ class InsightList<T> {
   Map<String, double> averages = const {};
 }
 
-/// A company's reviews, salaries, interviews, people and jobs, read tab by tab,
-/// and the three forms that add to them.
+/// A company's workplace reviews and its open jobs, read when their tab is first shown, and the review form that
+/// adds to them. The company page holds one (`company_page_controller.dart`); its people are read by the page.
 class CompanyInsightsController extends ChangeNotifier {
   CompanyInsightsController({
     required this.repository,
     required JobCompany company,
-    InsightsTab tab = InsightsTab.reviews,
+    InsightsTab tab = InsightsTab.overview,
   }) : _company = company,
        _tab = tab;
 
   final CareerRepository repository;
   JobCompany _company;
 
-  /// The company: what the opener knew of it, filled in from `GET /companies/:id`.
+  /// The company: what the opener knew of it, named once the page has read it ([adopt]).
   JobCompany get company => _company;
+
+  /// The page read the company: the review form names it.
+  void adopt({required String name}) {
+    if (name.isEmpty || name == _company.name) return;
+    _company = JobCompany(id: _company.id, name: name, logo: _company.logo, city: _company.city);
+    notifyListeners();
+  }
 
   InsightsTab _tab;
   RatingSummary? _summary;
   String? _summaryError;
   EmployerReview? _mine;
-  SalaryInsights? _salaries;
   bool _disposed = false;
   int _unread = 0;
 
   final reviews = InsightList<EmployerReview>();
-  final interviews = InsightList<InterviewReview>();
-  final people = InsightList<CompanyPerson>();
   final jobs = InsightList<Job>();
-  final salaryState = InsightList<SalaryRole>();
 
   InsightsTab get tab => _tab;
 
@@ -69,7 +76,6 @@ class CompanyInsightsController extends ChangeNotifier {
 
   /// The member's own review, in whatever state moderation has it.
   EmployerReview? get mine => _mine;
-  SalaryInsights? get salaries => _salaries;
 
   @override
   void notifyListeners() {
@@ -82,19 +88,9 @@ class CompanyInsightsController extends ChangeNotifier {
     super.dispose();
   }
 
-  /// Reads the rating summary and the member's own review, and the open tab.
+  /// Reads the rating summary and the member's own review, and the open tab's rows when it is Jobs or Reviews.
   Future<void> start() async {
-    await Future.wait([_loadCompany(), _loadSummary(), _loadMine(), _ensure(_tab), _loadUnread()]);
-  }
-
-  Future<void> _loadCompany() async {
-    try {
-      final more = await repository.company(_company.id);
-      if (more != null) _company = _company.name.isEmpty ? more : _company.merge(more);
-    } catch (_) {
-      // The header keeps what the opener knew.
-    }
-    notifyListeners();
+    await Future.wait([_loadSummary(), _loadMine(), _ensure(_tab), _loadUnread()]);
   }
 
   Future<void> _loadUnread() async {
@@ -125,16 +121,15 @@ class CompanyInsightsController extends ChangeNotifier {
 
   Future<void> _ensure(InsightsTab tab) async {
     final list = _list(tab);
-    if (list.loaded || list.loading) return;
+    if (list == null || list.loaded || list.loading) return;
     await _fill(tab);
   }
 
-  InsightList<Object?> _list(InsightsTab tab) => switch (tab) {
+  /// The rows a tab holds here; the page reads its other tabs itself.
+  InsightList<Object?>? _list(InsightsTab tab) => switch (tab) {
     InsightsTab.reviews => reviews,
-    InsightsTab.salaries => salaryState,
-    InsightsTab.interviews => interviews,
-    InsightsTab.people => people,
     InsightsTab.jobs => jobs,
+    _ => null,
   };
 
   Future<void> _loadSummary() async {
@@ -165,18 +160,6 @@ class CompanyInsightsController extends ChangeNotifier {
         refresh: refresh,
         more: more,
       ),
-      InsightsTab.interviews => _page(
-        interviews,
-        (p) => repository.interviewReviews(id, page: p),
-        refresh: refresh,
-        more: more,
-      ),
-      InsightsTab.people => _page(
-        people,
-        (p) => repository.people(id, page: p),
-        refresh: refresh,
-        more: more,
-      ),
       InsightsTab.jobs => _page(
         jobs,
         (p) async {
@@ -186,26 +169,8 @@ class CompanyInsightsController extends ChangeNotifier {
         refresh: refresh,
         more: more,
       ),
-      InsightsTab.salaries => _salariesFill(refresh: refresh),
+      _ => Future.value(),
     };
-  }
-
-  Future<void> _salariesFill({required bool refresh}) async {
-    final list = salaryState;
-    if (list.loading) return;
-    list.loading = true;
-    list.error = null;
-    notifyListeners();
-    try {
-      _salaries = await repository.salaries(company.id);
-      list.items = _salaries!.roles;
-      list.loaded = true;
-    } catch (e) {
-      list.error = ApiError.from(e).message;
-    } finally {
-      list.loading = false;
-      notifyListeners();
-    }
   }
 
   Future<void> _page<T>(
@@ -248,8 +213,6 @@ class CompanyInsightsController extends ChangeNotifier {
 
   static Object _key(Object? item) => switch (item) {
     EmployerReview r => r.id,
-    InterviewReview r => r.id,
-    CompanyPerson p => p.id,
     Job j => j.id,
     _ => item ?? '',
   };
@@ -268,30 +231,6 @@ class CompanyInsightsController extends ChangeNotifier {
       return ApiError.from(e).message;
     }
     await Future.wait([_loadMine(), _loadSummary()]);
-    return null;
-  }
-
-  /// Sends a salary report; it counts once the company has enough of them.
-  Future<String?> submitSalary(SalaryDraft draft) async {
-    final problem = draft.problem;
-    if (problem != null) return problem;
-    try {
-      await repository.submitSalary(company.id, draft);
-    } catch (e) {
-      return ApiError.from(e).message;
-    }
-    if (salaryState.loaded) await _salariesFill(refresh: true);
-    return null;
-  }
-
-  Future<String?> submitInterview(InterviewReviewDraft draft) async {
-    final problem = draft.problem;
-    if (problem != null) return problem;
-    try {
-      await repository.submitInterviewReview(company.id, draft);
-    } catch (e) {
-      return ApiError.from(e).message;
-    }
     return null;
   }
 

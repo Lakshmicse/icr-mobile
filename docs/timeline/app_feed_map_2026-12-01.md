@@ -101,7 +101,9 @@ the feed, Work Sans/Plex, `_Rhythm`, `reply_thread.dart`): trust the code, not t
   `0x99000000` (L60-61); active marker: 3 dp line at top, inset 3 (L154-161); glyph 24x24 at top 7 (L162-165), label at
   top 33 (L168-176). Spacing: each slot = label width + equal share of spare (min gap 6, else equal slots) L100-122.
 - Glyphs: custom `HouseIcon`/`BriefcaseIcon` (nav_icons.dart, CustomPaint) and Flutter `Icons.*` only (comment
-  L39-42: **`material_symbols_icons` glyphs vanished in release builds** - icon-font tree shaking).
+  L39-42: **`material_symbols_icons` glyphs vanished in release builds** - icon-font tree shaking). (Note, 18 Dec
+  2026: the bar's six glyphs are now one painted family, `NavIcon`, `docs/screens/bottom_nav.md`. This map is left as
+  it was on 1 Dec.)
 
 ### 1.5 `BarVisibility` / `HidingBar` (`scroll_hiding_bar.dart`)
 
@@ -603,7 +605,9 @@ discussions.'. Header 'Search'.
   text), `GET /members/me/following?page&limit=100` (<= 20 pages), `GET /members/:id/followers?page&limit=30`,
   `POST|DELETE /members/:id/follow` -> `{followers, following, viewerFollows}`, `GET /notifications/unread-count`.
   Model doc: "ICR has no connection requests" (`network_models.dart` L6-8). **No connections, invitations, degrees,
-  PYMK, `/network/relations`, groups or rails anywhere in the app.**
+  PYMK, `/network/relations`, groups or rails anywhere in the app.** (Note, 15 Dec 2026: this follow-only package,
+  `NetworkScreen` and `api_network_repository.dart` included, was retired; `/network` is now the My Network tab,
+  `docs/network/NETWORK.md`. This map is left as it was on 1 Dec.)
 
 ## 6. API client, config, providers
 

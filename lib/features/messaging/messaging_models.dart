@@ -55,8 +55,9 @@ class ChatCompany {
   final ChatPicture? logo;
 }
 
-/// Why a conversation exists (`ConversationKind`), derived by the API on read.
-enum ConversationKind { requirement, bid, enquiry, mentorship, groupSession, consultation, company, direct }
+/// Why a conversation exists (`ConversationKind`), derived by the API on read. [batch] is a partner course batch's
+/// group chat (`BatchGroupService`).
+enum ConversationKind { requirement, bid, enquiry, mentorship, groupSession, batch, consultation, company, direct }
 
 ConversationKind? conversationKindFromApi(String? value) => switch (value) {
   'REQUIREMENT' => ConversationKind.requirement,
@@ -64,6 +65,7 @@ ConversationKind? conversationKindFromApi(String? value) => switch (value) {
   'ENQUIRY' => ConversationKind.enquiry,
   'MENTORSHIP' => ConversationKind.mentorship,
   'GROUP_SESSION' => ConversationKind.groupSession,
+  'BATCH' => ConversationKind.batch,
   'CONSULTATION' => ConversationKind.consultation,
   'COMPANY' => ConversationKind.company,
   'DIRECT' => ConversationKind.direct,
@@ -78,6 +80,7 @@ extension ConversationKindWords on ConversationKind {
     ConversationKind.enquiry => 'Enquiry',
     ConversationKind.mentorship => 'Mentorship',
     ConversationKind.groupSession => 'Group Session',
+    ConversationKind.batch => 'Batch Group',
     ConversationKind.consultation => 'Consultation',
     ConversationKind.company => 'Company',
     ConversationKind.direct => 'Direct',
@@ -544,11 +547,14 @@ class ContextMentorship {
 }
 
 class ContextGroupSession {
-  const ContextGroupSession({required this.id, required this.title, this.nextAt});
+  const ContextGroupSession({required this.id, required this.title, this.nextAt, this.hostId});
 
   final String id;
   final String title;
   final DateTime? nextAt;
+
+  /// Who hosts it: the members sheet marks them.
+  final String? hostId;
 }
 
 class ContextConsultation {

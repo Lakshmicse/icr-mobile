@@ -10,6 +10,9 @@ enum SearchKind {
   course('Courses', 'Course', Icons.menu_book_outlined),
   supplier('Companies & Suppliers', 'Supplier', Icons.storefront_outlined),
   event('Events', 'Event', Icons.event_outlined),
+
+  /// Member groups (`GET /groups?search=`, GROUPS.md §2.20): a row carries its Join pill.
+  group('Groups', 'Group', Icons.groups_outlined),
   discussion('Discussions', 'Discussion', Icons.forum_outlined),
   document('Documents', 'Document', Icons.description_outlined);
 
@@ -26,7 +29,7 @@ enum SearchKind {
   String get seeAll => this == feature ? 'More in the App' : 'View All $plural';
 
   /// The chip row's order, after "All".
-  static const chips = [person, job, course, mentor, supplier, event, discussion, document, feature];
+  static const chips = [person, job, course, mentor, supplier, event, group, discussion, document, feature];
 }
 
 /// One thing a search found, in the words a row shows. [payload] is whatever
@@ -44,6 +47,8 @@ class SearchHit {
     this.verified = false,
     this.icon,
     this.payload,
+    this.badge,
+    this.detail,
   });
 
   final SearchKind kind;
@@ -60,6 +65,12 @@ class SearchHit {
   /// A glyph for a hit with no picture (a feature, a discussion, a document).
   final IconData? icon;
   final Object? payload;
+
+  /// A short word after the title, set off with a dot: a person's degree ("2nd", NETWORK.md D3).
+  final String? badge;
+
+  /// One more grey line under the subtitle: the connections a person shares with the reader.
+  final String? detail;
 
   String get key => '${kind.name}:$id';
 }

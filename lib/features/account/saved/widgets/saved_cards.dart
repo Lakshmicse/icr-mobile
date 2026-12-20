@@ -245,17 +245,8 @@ class SavedMentorCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Flexible(
-                child: Text(m.name, style: AccountText.itemTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-              if (m.approved) ...[
-                const SizedBox(width: 4),
-                const Icon(Symbols.verified, fill: 1, size: 15, color: AppColors.primary),
-              ],
-            ],
-          ),
+          // No tick beside a mentor: mentors list themselves, and nobody at ICR checks them first (since 1 Dec 2026).
+          Text(m.name, style: AccountText.itemTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
           if (m.roleLine.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 1),

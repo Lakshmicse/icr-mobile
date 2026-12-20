@@ -12,7 +12,7 @@ import 'package:icr_mobile/features/mentor_profile/mentor_profile_screen.dart';
 import 'package:icr_mobile/features/mentorship/find_mentors_screen.dart';
 import 'package:icr_mobile/features/mentorship/mentorship_controller.dart';
 import 'package:icr_mobile/features/mentorship/mentorship_screen.dart';
-import 'package:icr_mobile/features/mentorship_my/my_mentoring_screen.dart';
+import 'package:icr_mobile/features/mentorship_my/mentee_side/mentee_sessions_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:icr_mobile/features/mentor_profile/api_mentor_profile_repository.dart';
 import 'package:icr_mobile/features/mentor_profile/mentor_profile_models.dart';
@@ -259,19 +259,19 @@ void roleBuyerMentorship() {
           var text = expectHealthy(tester, 'a mentor profile as ${w.email}');
           final blocker = controller.profile!.viewer?.blocker;
           if (blocker == AskBlocker.noMenteeProfile) {
-            expect(text, contains('Set Your Goals First'), reason: '${w.email}: the main button asks for the goals');
-            await tester.tap(find.text('Set Your Goals First').first);
+            expect(text, contains('Set My Goals First'), reason: '${w.email}: the main button asks for the goals');
+            await tester.tap(find.text('Set My Goals First').first);
             await afterTap(tester);
-            // The app's own My mentoring opens on its Goals tab; the website is not asked.
+            // The app's own My Mentoring Sessions opens on its Goals tab; the website is not asked.
             expect(
-              find.byType(MyMentoringScreen),
+              find.byType(MenteeSessionsScreen),
               findsOneWidget,
               reason: '${w.email}: the goals are written in the app',
             );
             text = expectHealthy(tester, 'My mentoring on Goals as ${w.email}');
             expect(text, contains('Goals'));
             record(
-              'Mentorship: Set Your Goals First',
+              'Mentorship: Set My Goals First',
               w.person,
               'bug fixed',
               'opened the website; now opens My mentoring on the Goals tab in the app',

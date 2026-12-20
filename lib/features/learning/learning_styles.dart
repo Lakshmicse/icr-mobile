@@ -44,6 +44,15 @@ class LearningColors {
 
   /// The credits chip on a card.
   static const cpdFill = AppColors.chipEmphasis;
+
+  /// The tinted callouts (an info box with no edge, as `PlaceStatus` draws a requested place).
+  static const infoFill = Color(0xFFEFF5FC);
+
+  /// The cart's SAVE badge, the website's red (`AddedToCartDrawer`).
+  static const saveBadge = Color(0xFFD32F2F);
+
+  /// The stars and average of a suggested course's rating, the website's amber.
+  static const rating = Color(0xFFE08A1E);
 }
 
 /// Type for the Learning screens, sized from the design by measured width.
@@ -126,4 +135,47 @@ class LearningText {
   static final formLabel = AppText.plexSans(11, FontWeight.w600, AppColors.onSurface, lineHeight: 16);
   static final formHelp = AppText.plexSans(11, FontWeight.w400, AppColors.onSurfaceVariant, lineHeight: 16);
   static final formInput = AppText.plexSans(14, FontWeight.w400, AppColors.onSurface, lineHeight: 20);
+
+  // The price line above the big button.
+  static final price = AppText.workSans(16, FontWeight.w700, AppColors.onSurface, lineHeight: 20);
+  static final priceStruck = AppText.plexSans(
+    11.5,
+    FontWeight.w500,
+    AppColors.onSurfaceVariant,
+    lineHeight: 16,
+  ).copyWith(decoration: TextDecoration.lineThrough, decorationColor: AppColors.onSurfaceVariant);
+  static final pricePill = AppText.plexSans(9.5, FontWeight.w800, AppColors.emerald700, lineHeight: 13);
+  static final priceMeta = AppText.plexSans(9.5, FontWeight.w500, AppColors.onSurfaceVariant, lineHeight: 13);
+  static final offerLine = AppText.plexSans(9.5, FontWeight.w700, AppColors.emerald700, lineHeight: 13);
+  static final caption = AppText.plexSans(9.5, FontWeight.w500, AppColors.onSurfaceVariant, lineHeight: 14);
+
+  // The enrol sheet: the chips, the price line by line, the test-mode line.
+  static final sheetChip = AppText.plexSans(10, FontWeight.w600, AppColors.onSurface, lineHeight: 14);
+  static final sheetError = AppText.plexSans(10.5, FontWeight.w600, AppColors.error, lineHeight: 15);
+  static final lineLabel = AppText.plexSans(10.5, FontWeight.w500, AppColors.onSurfaceVariant, lineHeight: 15);
+  static final lineValue = AppText.plexSans(10.5, FontWeight.w600, AppColors.onSurface, lineHeight: 15);
+  static final lineTotal = AppText.plexSans(11.5, FontWeight.w800, AppColors.onSurface, lineHeight: 16);
+  static final placeTitle = AppText.plexSans(10.5, FontWeight.w700, AppColors.onSurface, lineHeight: 15);
+  static final testMode = AppText.plexSans(9.5, FontWeight.w500, AppColors.amber800, lineHeight: 14);
+  static final textButton = AppText.plexSans(10.5, FontWeight.w700, AppColors.primary, lineHeight: 14);
+
+  // The cart.
+  static final cartCourse = AppText.workSans(12.5, FontWeight.w700, AppColors.onSurface, lineHeight: 16);
+  static final cartDelivery = AppText.plexSans(9, FontWeight.w700, AppColors.onSurfaceVariant, lineHeight: 12);
+  static final cartPrice = AppText.workSans(13.5, FontWeight.w800, AppColors.onSurface, lineHeight: 18);
+  static final cartRelated = AppText.plexSans(11, FontWeight.w500, AppColors.onSurface, lineHeight: 15);
+  static final rating = AppText.plexSans(10, FontWeight.w600, LearningColors.rating, lineHeight: 14);
+  static final saveSmall = AppText.plexSans(7.5, FontWeight.w800, Colors.white, lineHeight: 9);
+  static final saveBig = AppText.plexSans(11.5, FontWeight.w900, Colors.white, lineHeight: 13);
+
+  // The course's further sections.
+  static final overline = AppText.plexSans(
+    8.5,
+    FontWeight.w800,
+    AppColors.onSurfaceVariant,
+    lineHeight: 12,
+    spacing: 0.8,
+  );
+  static final formatTitle = AppText.plexSans(10.5, FontWeight.w700, AppColors.onSurface, lineHeight: 14);
+  static final question = AppText.plexSans(10.5, FontWeight.w700, AppColors.onSurface, lineHeight: 15);
 }

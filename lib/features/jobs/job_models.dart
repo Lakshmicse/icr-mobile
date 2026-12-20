@@ -66,11 +66,22 @@ class JobCompany {
     this.openJobs,
     this.cover,
     this.legalName,
+    this.rating,
+    this.ratingCount,
   });
 
   final String id;
   final String name;
   final FeedPicture? logo;
+
+  /// The average of the company's approved reviews (`Company.ratingAvg`), 1 to 5; null before the first.
+  final double? rating;
+
+  /// How many approved reviews [rating] averages (`Company.ratingCount`).
+  final int? ratingCount;
+
+  /// The rating is shown only once the company has one and the reviews behind it (`CompanyRatingInline`).
+  bool get rated => (rating ?? 0) > 0 && (ratingCount ?? 0) > 0;
 
   /// A photo for the "About the company" row (the company's first gallery photo).
   final FeedPicture? cover;
@@ -119,6 +130,8 @@ class JobCompany {
           openJobs: openJobs ?? more.openJobs,
           cover: cover ?? more.cover,
           legalName: legalName ?? more.legalName,
+          rating: rating ?? more.rating,
+          ratingCount: ratingCount ?? more.ratingCount,
         );
 }
 
@@ -208,6 +221,17 @@ class Job {
     this.genderPreference = 'ANY',
     this.diversityCategories = const [],
     this.diversityOnly = false,
+    this.shift,
+    this.seniority,
+    this.benefits = const [],
+    this.preferredIndustries = const [],
+    this.disabilityTypes = const [],
+    this.diversityPerks = const [],
+    this.relocationRequired = false,
+    this.relocationAssistance = false,
+    this.educationLevel,
+    this.applicationId,
+    this.applicationStage,
   });
 
   final String id;
@@ -290,10 +314,47 @@ class Job {
   /// Applications are accepted only from someone who declares one of [diversityCategories].
   final bool diversityOnly;
 
+  /// DAY, NIGHT, ROTATIONAL or FLEXIBLE (`ShiftPreference`).
+  final String? shift;
+
+  /// INTERN, JUNIOR, MID, SENIOR, LEAD, DIRECTOR or EXECUTIVE (`SeniorityLevel`).
+  final String? seniority;
+
+  /// The perks the employer lists ("Health insurance", "Cab facility").
+  final List<String> benefits;
+
+  /// Industries the employer would like a candidate from (`JOB_INDUSTRIES` keys).
+  final List<String> preferredIndustries;
+
+  /// The disability types a posting for persons with disabilities names; empty is any type.
+  final List<String> disabilityTypes;
+
+  /// Perks for the posting's diversity groups ("Maternity leaves", "Accessible workspace").
+  final List<String> diversityPerks;
+
+  /// The candidate must be willing to move.
+  final bool relocationRequired;
+
+  /// The employer helps the candidate move: a perk.
+  final bool relocationAssistance;
+
+  /// The old single education bar (`JobEducationLevel`), which a job the new composer never saved still carries.
+  final String? educationLevel;
+
+  /// The member's own application for this job (not withdrawn), when there is one: its page opens from the bar.
+  final String? applicationId;
+
+  /// Where that application stands: APPLIED, SCREENING, INTERVIEW, OFFER, HIRED or REJECTED.
+  final String? applicationStage;
+
   /// How many questions the employer asks.
   int get screeningQuestions => screening.length;
 
   bool get isOpen => status == 'OPEN';
+
+  /// Open and not past its closing date (`JobDetailPane`'s `openForApplications`): a job that is neither says
+  /// "Applications Closed" and takes no application.
+  bool acceptingApplications(DateTime now) => isOpen && (applyDeadline == null || !applyDeadline!.isBefore(now));
 
   /// "Mumbai, India".
   String? get place {
@@ -309,7 +370,15 @@ class Job {
 
   bool get externalApply => !easyApply && applyUrl != null;
 
-  Job copyWith({bool? saved, bool? applied, int? matchScore, JobCompany? company, String? status}) => Job(
+  Job copyWith({
+    bool? saved,
+    bool? applied,
+    int? matchScore,
+    JobCompany? company,
+    String? status,
+    String? applicationId,
+    String? applicationStage,
+  }) => Job(
     id: id,
     title: title,
     company: company ?? this.company,
@@ -352,6 +421,17 @@ class Job {
     genderPreference: genderPreference,
     diversityCategories: diversityCategories,
     diversityOnly: diversityOnly,
+    shift: shift,
+    seniority: seniority,
+    benefits: benefits,
+    preferredIndustries: preferredIndustries,
+    disabilityTypes: disabilityTypes,
+    diversityPerks: diversityPerks,
+    relocationRequired: relocationRequired,
+    relocationAssistance: relocationAssistance,
+    educationLevel: educationLevel,
+    applicationId: applicationId ?? this.applicationId,
+    applicationStage: applicationStage ?? this.applicationStage,
   );
 }
 
@@ -535,30 +615,42 @@ class JobsOverview {
 
 /// One of the member's applications, as "My jobs" lists it.
 class JobApplication {
-  const JobApplication({required this.id, required this.job, required this.stage, this.appliedAt});
+  const JobApplication({
+    required this.id,
+    required this.job,
+    required this.stage,
+    this.appliedAt,
+    this.viewedAt,
+    this.offerStatus,
+  });
 
   final String id;
 
   /// Only what the applications list carries of the job: title, company, city.
   final Job job;
 
-  /// APPLIED, SCREENING, INTERVIEW, OFFER, HIRED, REJECTED or WITHDRAWN.
+  /// APPLIED, SCREENING, INTERVIEW, OFFER, HIRED, REJECTED or WITHDRAWN. The member reads where it stands in
+  /// `seekerStatus`'s words (`job_format.dart`), from this, [viewedAt] and [offerStatus].
   final String stage;
   final DateTime? appliedAt;
 
+  /// When the hiring team first opened it; null while nobody has.
+  final DateTime? viewedAt;
+
+  /// The newest offer's status (DRAFT, SENT, ACCEPTED, DECLINED…); null without an offer.
+  final String? offerStatus;
+
   bool get open => stage != 'WITHDRAWN';
 
-  /// "In screening", as the member reads it.
-  String get stageLabel => switch (stage) {
-    'APPLIED' => 'Applied',
-    'SCREENING' => 'In Screening',
-    'INTERVIEW' => 'Interview',
-    'OFFER' => 'Offer Made',
-    'HIRED' => 'Hired',
-    'REJECTED' => 'Not Selected',
-    'WITHDRAWN' => 'Withdrawn',
-    _ => stage,
-  };
+  /// The same application with its job changed (a bookmark), keeping where it stands.
+  JobApplication withJob(Job job) => JobApplication(
+    id: id,
+    job: job,
+    stage: stage,
+    appliedAt: appliedAt,
+    viewedAt: viewedAt,
+    offerStatus: offerStatus,
+  );
 }
 
 /// What the "My jobs" chip opens: the applications and the saved jobs.
@@ -571,14 +663,74 @@ class MyJobs {
 
 /// One of the member's résumés, for the apply form's choice (`GET /users/me/resumes`).
 class ResumeChoice {
-  const ResumeChoice({required this.id, required this.title, this.isDefault = false, this.hasFile = false});
+  const ResumeChoice({
+    required this.id,
+    required this.title,
+    this.isDefault = false,
+    this.hasFile = false,
+    this.format,
+  });
 
   final String id;
   final String title;
   final bool isDefault;
 
-  /// An uploaded PDF rides with it (else it is the ICR résumé built from the profile).
+  /// An uploaded file rides with it (else it is the ICR résumé built from the profile).
   final bool hasFile;
+
+  /// What the file is, "PDF", "DOCX", "JPG" (`resumeFormat`); null when there is no file.
+  final String? format;
+}
+
+/// A résumé file read from the phone, to upload while applying (`POST /uploads?purpose=resume`).
+class ResumeFile {
+  ResumeFile({required this.bytes, required this.name, int? size}) : size = size ?? bytes.length;
+
+  final List<int> bytes;
+  final String name;
+
+  /// Bytes; the file's own length unless a test says otherwise.
+  final int size;
+
+  /// "pdf", lower case; empty when the name has none.
+  String get extension {
+    final dot = name.lastIndexOf('.');
+    return dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+  }
+
+  /// What the upload is sent as, by its extension.
+  String get contentType => switch (extension) {
+    'pdf' => 'application/pdf',
+    'doc' => 'application/msword',
+    'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'png' => 'image/png',
+    'jpg' || 'jpeg' => 'image/jpeg',
+    'webp' => 'image/webp',
+    _ => 'application/octet-stream',
+  };
+}
+
+/// What the member's profile already says that the apply form would otherwise ask (`GET /users/me/profile`): the
+/// groups they declared, their gender, and the expected salary on their résumé.
+class ApplicantFacts {
+  const ApplicantFacts({this.identities = const [], this.gender, this.desiredSalaryMin});
+
+  /// `User.diversityIdentities` (`JobDiversityCategory` keys).
+  final List<String> identities;
+
+  /// WOMAN, MAN, NON_BINARY, PREFER_NOT_TO_SAY, or null.
+  final String? gender;
+
+  /// Whole rupees a year.
+  final num? desiredSalaryMin;
+}
+
+/// An application as the API answers it: its id and where it stands.
+class JobApplicationRef {
+  const JobApplicationRef(this.id, this.stage);
+
+  final String id;
+  final String stage;
 }
 
 /// The member's application allowance and paid capabilities (`GET /applications/quota`).

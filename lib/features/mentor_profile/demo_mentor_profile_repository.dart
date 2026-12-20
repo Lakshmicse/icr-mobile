@@ -12,6 +12,9 @@ class DemoMentorProfileRepository implements MentorProfileRepository {
   final _requested = <String>{};
   bool _askedMentoring = false;
 
+  /// Whether the member saved Srikanth in this session.
+  bool _saved = false;
+
   static final mentor = MentorProfile(
     id: 'demo-srikanth',
     userId: 'demo-srikanth-user',
@@ -32,7 +35,7 @@ class DemoMentorProfileRepository implements MentorProfileRepository {
     cover: const FeedPicture.asset('$_assets/profile_cover.jpg'),
     yearsExperience: 15,
     city: 'Hyderabad',
-    modes: const ['Video', 'In Person'],
+    modes: const ['Video Call', 'In Person'],
     modeKeys: const ['VIDEO', 'IN_PERSON'],
     languages: const ['English', 'Telugu', 'Hindi', 'Kannada'],
     competencies: const [
@@ -122,7 +125,48 @@ class DemoMentorProfileRepository implements MentorProfileRepository {
     capacity: 10,
     yearsLabel: '15+ Years Leadership',
     slotLabel: 'Next Slot: Tomorrow, 7:00 PM',
+    credentials: [
+      MentorCredential(
+        id: 'demo-cred-cscp',
+        name: 'Certified Supply Chain Professional',
+        code: 'CSCP',
+        issuer: 'ASCM',
+        issuedAt: DateTime(2019, 6),
+        status: 'VERIFIED',
+      ),
+      MentorCredential(
+        id: 'demo-cred-lssbb',
+        name: 'Lean Six Sigma Black Belt',
+        issuer: 'IASSC',
+        issuedAt: DateTime(2017, 3),
+        status: 'PENDING',
+      ),
+    ],
+    // CSCP is evidenced above, so only PMP is drawn as a self-declared code.
+    claimedCodes: const ['CSCP', 'PMP'],
   );
+
+  /// Similar Mentors: three on the bundled photos.
+  static const similarMentors = [
+    SimilarMentor(
+      id: 'demo-arjun',
+      name: 'Arjun Mehta',
+      headline: 'Procurement Director at Meridian Properties',
+      photo: FeedPicture.asset('$_assets/avatar_david.jpg'),
+    ),
+    SimilarMentor(
+      id: 'demo-meera',
+      name: 'Meera Pillai',
+      headline: 'Property Manager at Crestline Realty',
+      photo: FeedPicture.asset('$_assets/avatar_emma.jpg'),
+    ),
+    SimilarMentor(
+      id: 'demo-sameer',
+      name: 'Sameer Joshi',
+      headline: 'HSE Manager at Harbourline Estates',
+      photo: FeedPicture.asset('$_assets/avatar_michael.jpg'),
+    ),
+  ];
 
   static const _month1 = RoadmapModule(
     title: 'Root Cause Analysis & Strategy',
@@ -199,35 +243,6 @@ class DemoMentorProfileRepository implements MentorProfileRepository {
       ),
     ],
     previewLabel: 'Inspect 4-week diagnostic preview',
-  );
-
-  static final proTier = MentorOffering(
-    id: 'demo-pro-tier',
-    kind: OfferingKind.plan,
-    title: 'Pro Mentorship Tier',
-    pricePaisa: 1250000,
-    perMonthPaisa: 1250000,
-    billingPeriodMonths: 1,
-    sessionsPerMonth: 2,
-    tags: const [OfferingTag('2 Sessions / mo')],
-    ctaLabel: 'Subscribe',
-    inclusions: const [
-      '2 dedicated live 1:1 strategy calls each month',
-      'Unlimited async Slack / WhatsApp query support',
-      'Direct resume & LinkedIn profile optimization',
-    ],
-    kicker: 'ONGOING PLAN',
-    facts: const [
-      OfferingFact(glyph: OfferingGlyph.sessions, label: '2 / month'),
-      OfferingFact(glyph: OfferingGlyph.calendar, label: '1-month term'),
-    ],
-    details: const [
-      OfferingDetail(glyph: OfferingGlyph.sessions, title: '2 Sessions / Month', body: 'Booked as you go.'),
-      OfferingDetail(glyph: OfferingGlyph.calendar, title: '1-month term', body: 'Paid per term; never auto-renewed.'),
-    ],
-    planKicker: 'FLAGSHIP COHORT',
-    seatsNote: 'Only 2 slots left',
-    applyLabel: 'Apply for Pro Mentorship',
   );
 
   static final sampleOfferings = <MentorOffering>[
@@ -323,7 +338,6 @@ class DemoMentorProfileRepository implements MentorProfileRepository {
         OfferingDetail(glyph: OfferingGlyph.download, title: 'Instant download', body: 'Yours as soon as it clears.'),
       ],
     ),
-    proTier,
   ];
 
   static final review = MentorReview(
@@ -390,11 +404,11 @@ class DemoMentorProfileRepository implements MentorProfileRepository {
       switch (offering.kind) {
         OfferingKind.resource when offering.free => const CheckoutOutcome(
           CheckoutState.completed,
-          message: 'Added to your purchases.',
+          message: 'Added. Find it in My Mentoring Sessions.',
         ),
         OfferingKind.program => CheckoutOutcome(
           CheckoutState.requested,
-          message: 'Request sent. Once ${mentor.firstName} accepts, you pay from My mentoring, under Purchases.',
+          message: 'Request sent. Once ${mentor.firstName} accepts, you pay from My Mentoring Sessions.',
         ),
         OfferingKind.plan when offering.free => CheckoutOutcome(
           CheckoutState.completed,
@@ -408,5 +422,14 @@ class DemoMentorProfileRepository implements MentorProfileRepository {
       };
 
   @override
-  Uri link(MentorProfile mentor) => AppConfig.sitePage('/mentorship/mentors');
+  Uri link(MentorProfile mentor) => AppConfig.sitePage('/mentorship/mentors/${mentor.id}');
+
+  @override
+  Future<List<SimilarMentor>> similar(MentorProfile mentor) async => similarMentors;
+
+  @override
+  Future<bool> isSaved(MentorProfile mentor) async => _saved;
+
+  @override
+  Future<void> setSaved(MentorProfile mentor, bool saved) async => _saved = saved;
 }

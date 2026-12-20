@@ -7,11 +7,13 @@ import '../../core/theme/app_text.dart';
 import '../../core/util/links.dart' show showMessage;
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/chips.dart';
+import '../support/raise_ticket_sheet.dart' show showRaiseTicketSheet;
 import 'apply_rules.dart';
 import 'job_detail_controller.dart';
 import 'job_links.dart';
 import 'job_models.dart';
 import 'jobs_styles.dart';
+import 'resume_upload.dart';
 import 'screening.dart';
 
 /// The cover note's cap (`COVER_NOTE_MAX_CHARS`).
@@ -20,9 +22,11 @@ const coverNoteMax = 2000;
 /// The most an expected salary may be (`ApplyDto.expectedSalary`).
 const expectedSalaryMax = 1000000000;
 
-/// Easy Apply, as the website's apply dialog: a mobile number if the member
-/// has none on file, the résumé to send, the employer's screening questions,
-/// the expected salary, an optional note, then `POST /jobs/:id/apply`. A job
+/// Easy Apply, as the website's apply dialog: who may apply (the groups and
+/// the gender a restricted role asks for, read from the profile first), a
+/// mobile number if the member has none on file, the résumé to send (or a new
+/// one uploaded here), the employer's screening questions, the expected salary
+/// (from the profile), an optional note, then `POST /jobs/:id/apply`. A job
 /// that takes applications on the employer's own site opens that site instead.
 Future<void> startApplication(BuildContext context, JobDetailController controller) async {
   final job = controller.job;
@@ -39,19 +43,43 @@ Future<void> startApplication(BuildContext context, JobDetailController controll
     showDragHandle: true,
     backgroundColor: Colors.white,
     constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
-    builder: (_) =>
-        ApplyForm(controller: controller, needsPhone: setup.needsPhone, resumes: setup.resumes, quota: setup.quota),
+    builder: (_) => ApplyForm(
+      controller: controller,
+      needsPhone: setup.needsPhone,
+      resumes: setup.resumes,
+      quota: setup.quota,
+      facts: setup.facts,
+    ),
   );
   if (sent == true && context.mounted) showMessage(context, 'Application sent to ${job.company.name}.');
 }
 
 class ApplyForm extends StatefulWidget {
-  const ApplyForm({super.key, required this.controller, required this.needsPhone, this.resumes = const [], this.quota});
+  const ApplyForm({
+    super.key,
+    required this.controller,
+    required this.needsPhone,
+    this.resumes = const [],
+    this.quota,
+    this.facts,
+    this.pickResume = pickResumeFile,
+    this.onGenderHelp,
+  });
 
   final JobDetailController controller;
   final bool needsPhone;
   final List<ResumeChoice> resumes;
   final SeekerQuota? quota;
+
+  /// What the profile already holds (the groups declared, the gender, the expected salary). Null when it could not be
+  /// read: the form then asks the groups and the gender as if nothing were on file.
+  final ApplicantFacts? facts;
+
+  /// The phone's file chooser for "Upload a New Résumé".
+  final PickResumeFile pickResume;
+
+  /// "Contact ICR Support" under a gender on file that the role does not take; a support ticket by default.
+  final VoidCallback? onGenderHelp;
 
   @override
   State<ApplyForm> createState() => _ApplyFormState();
@@ -60,8 +88,12 @@ class ApplyForm extends StatefulWidget {
 class _ApplyFormState extends State<ApplyForm> {
   final _phone = TextEditingController();
   final _note = TextEditingController();
-  final _salary = TextEditingController();
+
+  /// Starts from the expected salary on the profile (`resume.desiredSalaryMin`); whatever the member types wins.
+  late final _salary = TextEditingController(text: _salaryOnFile(widget.facts?.desiredSalaryMin));
   final _linkedin = TextEditingController();
+
+  /// The groups ticked here, the only ones sent.
   final Set<String> _declared = {};
   String? _gender;
   final Map<String, TextEditingController> _texts = {};
@@ -76,12 +108,58 @@ class _ApplyFormState extends State<ApplyForm> {
   /// Asks for the number: the profile has none, or the API said it needs one.
   late var _askPhone = widget.needsPhone;
 
+  /// The member's résumés, with any uploaded here first.
+  late final List<ResumeChoice> _resumes = [...widget.resumes];
+  bool _uploading = false;
+  String? _uploadProblem;
+
   /// The default résumé is chosen to begin with, as the website's.
   late String? _resumeId = widget.resumes.isEmpty
       ? null
       : widget.resumes.firstWhere((r) => r.isDefault, orElse: () => widget.resumes.first).id;
 
   List<ScreeningQuestion> get _questions => widget.controller.job.screening;
+
+  static String _salaryOnFile(num? rupees) => rupees == null || rupees < 0 ? '' : '${rupees.round()}';
+
+  // Who may apply, as the website's dialog works it out: what the profile declares decides whether the groups are
+  // asked again, and a gender on file that is open (none, or "Prefer not to say") is asked once here.
+
+  /// The groups the profile already declares.
+  List<String> get _onFile => widget.facts?.identities ?? const [];
+
+  bool get _diversityGated =>
+      widget.controller.job.diversityOnly && widget.controller.job.diversityCategories.isNotEmpty;
+
+  /// The declaration on file already covers one of the role's groups.
+  bool get _alreadyEligible => widget.controller.job.diversityCategories.any(_onFile.contains);
+
+  bool get _needsDeclaration => _diversityGated && !_alreadyEligible;
+
+  String? get _storedGender => widget.facts?.gender;
+
+  bool get _genderGated => genderRequiredBy(widget.controller.job.genderPreference) != null;
+
+  bool get _genderOpen => !genderIsLocked(_storedGender);
+
+  bool get _needsGender => _genderGated && _genderOpen;
+
+  /// A gender on file that locks and that the role does not take: nothing here can change it.
+  bool get _genderMismatch =>
+      _genderGated && !_genderOpen && !genderMeetsPreference(widget.controller.job.genderPreference, _storedGender);
+
+  bool get _chosenMismatch =>
+      _needsGender && _gender != null && !genderMeetsPreference(widget.controller.job.genderPreference, _gender);
+
+  /// A women's group ticked here needs a gender that locks, so while the one on file is open it is asked here too.
+  bool get _groupsNeedGender => _genderOpen && addsWomenGroup(_declared, _onFile);
+
+  bool get _asksGender => _needsGender || _groupsNeedGender;
+
+  String? get _groupProblem =>
+      _groupsNeedGender && _gender != null ? womenGroupProblem(_gender, {..._onFile, ..._declared}, _onFile) : null;
+
+  String? get _genderOnly => genderOnlySentence(widget.controller.job.genderPreference);
 
   @override
   void dispose() {
@@ -103,8 +181,50 @@ class _ApplyFormState extends State<ApplyForm> {
   String? _problemOf(ScreeningQuestion q) =>
       _tried || _touched.contains(q.id) ? screeningAnswerProblem(q, _answers[q.id]) : null;
 
+  /// Why the eligibility above stops the application, or null.
+  String? get _eligibilityProblem {
+    if (_needsDeclaration && _declared.isEmpty) return 'Confirm your eligibility first.';
+    if (_asksGender && _gender == null) return 'Choose your gender to apply.';
+    if (_chosenMismatch) return _genderOnly;
+    return _groupProblem;
+  }
+
+  Future<void> _upload() async {
+    setState(() => _uploadProblem = null);
+    ResumeFile? file;
+    try {
+      file = await widget.pickResume();
+    } catch (_) {
+      if (mounted) setState(() => _uploadProblem = resumeUploadFailed);
+      return;
+    }
+    if (file == null || !mounted) return;
+    if (resumeFileProblem(file.name, file.size) != null) {
+      setState(() => _uploadProblem = resumeUploadFailed);
+      return;
+    }
+    setState(() => _uploading = true);
+    final result = await widget.controller.uploadResume(file);
+    if (!mounted) return;
+    setState(() {
+      _uploading = false;
+      final made = result.resume;
+      if (made == null) {
+        _uploadProblem = result.error ?? resumeUploadFailed;
+        return;
+      }
+      _resumes.insert(0, made);
+      _resumeId = made.id;
+    });
+  }
+
   Future<void> _submit() async {
     setState(() => _tried = true);
+    final eligibility = _eligibilityProblem;
+    if (eligibility != null) {
+      setState(() => _problem = eligibility);
+      return;
+    }
     if (_askPhone && _phone.text.trim().length < 8) {
       setState(() => _problem = 'Add the mobile number the employer can reach you on.');
       return;
@@ -119,14 +239,6 @@ class _ApplyFormState extends State<ApplyForm> {
       return;
     }
     final job = widget.controller.job;
-    if (job.diversityOnly && job.diversityCategories.isNotEmpty && _declared.isEmpty) {
-      setState(() => _problem = 'Select the group that applies to you, or this role cannot accept your application.');
-      return;
-    }
-    if (genderRequiredBy(job.genderPreference) != null && _gender == null) {
-      setState(() => _problem = 'Select your gender. This role is open to one gender only.');
-      return;
-    }
     final linkedin = linkedinProblem(_linkedin.text);
     if (linkedin != null) {
       setState(() => _problem = linkedin);
@@ -142,6 +254,7 @@ class _ApplyFormState extends State<ApplyForm> {
       _sending = true;
       _problem = null;
     });
+    final gender = _asksGender ? _gender : null;
     final result = await widget.controller.apply(
       phone: _phone.text,
       coverNote: _note.text,
@@ -150,7 +263,7 @@ class _ApplyFormState extends State<ApplyForm> {
       answers: _questions.isEmpty ? null : {for (final q in _questions) q.id: _answers[q.id] ?? ''},
       linkedinUrl: _linkedin.text,
       diversityIdentities: _declared.isEmpty ? null : _declared.toList(),
-      gender: _gender,
+      gender: gender,
     );
     if (!mounted) return;
     if (!result.ok) {
@@ -158,9 +271,9 @@ class _ApplyFormState extends State<ApplyForm> {
       // what was missing, the field for it are new.
       setState(() {
         _sending = false;
-        // The API judges a gender-only role on the gender on file, which locks once set; a refusal after the member
-        // chose one here means that stored gender differs (7 Nov 2026: a woman refused a women-only role).
-        _problem = _gender != null && result.message == genderOnlySentence(job.genderPreference)
+        // The API judges a gender-only role on the gender on file, which locks once set. When the profile could not
+        // be read beforehand, a refusal after the member chose one here means that stored gender differs.
+        _problem = gender != null && result.message == genderOnlySentence(job.genderPreference)
             ? 'Your ICR profile already holds a different gender, and it locks once set. Ask ICR support to correct it, then apply again.'
             : result.message;
         if (result.needsPhone) _askPhone = true;
@@ -168,6 +281,150 @@ class _ApplyFormState extends State<ApplyForm> {
       return;
     }
     Navigator.pop(context, true);
+  }
+
+  void _genderHelp() {
+    final help = widget.onGenderHelp;
+    if (help != null) {
+      help();
+      return;
+    }
+    showRaiseTicketSheet(context, category: 'OTHER', subject: 'Correct the gender on my profile');
+  }
+
+  /// "Eligibility": the groups a diversity-only role is open to, and the gender a gender-only role asks for.
+  List<Widget> _eligibility() {
+    final job = widget.controller.job;
+    final showsDiversity = _diversityGated;
+    final showsGender = _genderMismatch || _asksGender;
+    if (!showsDiversity && !showsGender) return const [];
+    final audience = diversityAudienceSentence(job.diversityCategories);
+    final genderProblem = _chosenMismatch ? _genderOnly : _groupProblem;
+    return [
+      Text('Eligibility', key: const ValueKey('apply-eligibility'), style: JobsText.formLabel),
+      const SizedBox(height: 6),
+      if (showsDiversity) ...[
+        if (_alreadyEligible)
+          Text(
+            'This role is open only to $audience. Your profile declaration already covers it.',
+            key: const ValueKey('apply-diversity-covered'),
+            style: JobsText.formHelp.copyWith(fontSize: 13, height: 1.4),
+          )
+        else ...[
+          _Notice(
+            key: const ValueKey('apply-diversity-note'),
+            text: 'This role is open only to $audience. Confirm below to apply.',
+          ),
+          for (final c in job.diversityCategories)
+            CheckboxListTile(
+              key: ValueKey('apply-diversity-$c'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(
+                'I identify as: ${diversityLabels[c] ?? c}',
+                style: JobsText.formInput.copyWith(fontSize: 14),
+              ),
+              value: _declared.contains(c),
+              onChanged: (on) => setState(() => on == true ? _declared.add(c) : _declared.remove(c)),
+            ),
+          Text(
+            'Voluntary and private. Saved on your profile so you are not asked again, and never shown to employers or '
+            'on your public profile. Edit it any time under Profile.',
+            style: JobsText.formHelp,
+          ),
+        ],
+        const SizedBox(height: 12),
+      ],
+      if (_genderMismatch) ...[
+        _Notice(
+          key: const ValueKey('apply-gender-locked'),
+          warning: true,
+          text: '${_genderOnly ?? ''} The gender on your profile does not match, so you cannot apply to this role.',
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            key: const ValueKey('apply-gender-help'),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              minimumSize: const Size(0, 36),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: _genderHelp,
+            child: Text('Contact ICR Support', style: AppText.link.copyWith(fontSize: 13)),
+          ),
+        ),
+        const SizedBox(height: 10),
+      ] else if (_asksGender) ...[
+        _Notice(
+          key: const ValueKey('apply-gender-note'),
+          text: _needsGender ? '${_genderOnly ?? ''} Choose your gender to apply.' : womenGroupsAskGender,
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (value, label) in genderChoices)
+              IcrChip(
+                key: ValueKey('apply-gender-$value'),
+                label: label,
+                tone: _gender == value ? ChipTone.primary : ChipTone.outlined,
+                height: 30,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                textStyle: JobsText.filterChip,
+                onTap: () => setState(() => _gender = value),
+              ),
+          ],
+        ),
+        if (genderProblem != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            genderProblem,
+            key: const ValueKey('apply-gender-problem'),
+            style: JobsText.formHelp.copyWith(color: AppColors.error),
+          ),
+        ],
+        const SizedBox(height: 6),
+        Text(
+          'Voluntary and private: saved on your profile, never shown to employers or on your public profile. Once '
+          'saved, only ICR support can change it.',
+          style: JobsText.formHelp,
+        ),
+        const SizedBox(height: 12),
+      ],
+      const SizedBox(height: 4),
+    ];
+  }
+
+  List<Widget> _resumeBlock() {
+    final job = widget.controller.job;
+    return [
+      Text('Résumé to Send', style: JobsText.formLabel),
+      const SizedBox(height: 2),
+      Text(
+        job.requireResume
+            ? 'This job requires a résumé. Choose which one the recruiter sees.'
+            : 'Choose which résumé the recruiter sees.',
+        style: JobsText.formHelp,
+      ),
+      const SizedBox(height: 2),
+      for (final r in _resumes)
+        ResumeOption(
+          key: ValueKey('resume-${r.id}'),
+          resume: r,
+          selected: _resumeId == r.id,
+          onTap: () => setState(() => _resumeId = r.id),
+        ),
+      ResumeUploadButton(
+        count: _resumes.length,
+        busy: _uploading,
+        problem: _uploadProblem,
+        onPressed: _sending ? null : _upload,
+      ),
+      const SizedBox(height: 14),
+    ];
   }
 
   @override
@@ -190,6 +447,7 @@ class _ApplyFormState extends State<ApplyForm> {
                 QuotaNotice(quota: quota!, onPlans: () => widget.controller.links.openSite(context, '/career/plans')),
               ],
               const SizedBox(height: 16),
+              ..._eligibility(),
               if (_askPhone) ...[
                 Text('Mobile Number', style: JobsText.formLabel),
                 const SizedBox(height: 4),
@@ -210,26 +468,7 @@ class _ApplyFormState extends State<ApplyForm> {
                 Text('The employer needs a way to reach you. It is saved to your profile.', style: JobsText.formHelp),
                 const SizedBox(height: 14),
               ],
-              if (widget.resumes.isNotEmpty) ...[
-                Text('Résumé to Send', style: JobsText.formLabel),
-                const SizedBox(height: 2),
-                for (final r in widget.resumes)
-                  ResumeOption(
-                    key: ValueKey('resume-${r.id}'),
-                    resume: r,
-                    selected: _resumeId == r.id,
-                    onTap: () => setState(() => _resumeId = r.id),
-                  ),
-                const SizedBox(height: 10),
-              ] else ...[
-                Text(
-                  job.requireResume
-                      ? 'This employer asks for a résumé. Add one to your ICR profile first.'
-                      : 'Your ICR profile goes with the application.',
-                  style: JobsText.formHelp,
-                ),
-                const SizedBox(height: 14),
-              ],
+              ..._resumeBlock(),
               if (_questions.isNotEmpty) ...[
                 Text('Employer Questions', style: JobsText.formLabel),
                 const SizedBox(height: 8),
@@ -247,59 +486,6 @@ class _ApplyFormState extends State<ApplyForm> {
                   ),
                   const SizedBox(height: 14),
                 ],
-              ],
-              if (job.diversityOnly && job.diversityCategories.isNotEmpty) ...[
-                Text(
-                  'This role accepts applications only from ${diversityAudienceSentence(job.diversityCategories)}.',
-                  key: const ValueKey('apply-diversity-note'),
-                  style: JobsText.formLabel,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Tell the employer which applies to you. It is saved to your profile and stays private to the hiring team.',
-                  style: JobsText.formHelp,
-                ),
-                for (final c in job.diversityCategories)
-                  CheckboxListTile(
-                    key: ValueKey('apply-diversity-$c'),
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    title: Text(diversityLabels[c] ?? c, style: JobsText.formInput.copyWith(fontSize: 14)),
-                    value: _declared.contains(c),
-                    onChanged: (on) => setState(() => on == true ? _declared.add(c) : _declared.remove(c)),
-                  ),
-                const SizedBox(height: 10),
-              ],
-              if (genderRequiredBy(job.genderPreference) != null) ...[
-                Text(
-                  genderOnlySentence(job.genderPreference)!,
-                  key: const ValueKey('apply-gender-note'),
-                  style: JobsText.formLabel,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Your gender is private. It is kept with your profile once you give it.',
-                  style: JobsText.formHelp,
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final (value, label) in genderChoices)
-                      IcrChip(
-                        key: ValueKey('apply-gender-$value'),
-                        label: label,
-                        tone: _gender == value ? ChipTone.primary : ChipTone.outlined,
-                        height: 30,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        textStyle: JobsText.filterChip,
-                        onTap: () => setState(() => _gender = value),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
               ],
               Text('LinkedIn Profile (Optional)', style: JobsText.formLabel),
               const SizedBox(height: 4),
@@ -353,13 +539,47 @@ class _ApplyFormState extends State<ApplyForm> {
               ],
               const SizedBox(height: 16),
               PrimaryButton(
+                key: const ValueKey('apply-submit'),
                 label: _sending ? 'Sending…' : 'Submit Application',
                 icon: LucideIcons.zap,
-                onPressed: _sending ? null : _submit,
+                // A gender on file that the role does not take: only ICR support can change it, so nothing goes.
+                onPressed: _sending || _genderMismatch ? null : _submit,
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A line the form needs read before applying: an icon and a sentence, no box (info, or a warning in amber).
+class _Notice extends StatelessWidget {
+  const _Notice({super.key, required this.text, this.warning = false});
+
+  final String text;
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              warning ? LucideIcons.triangleAlert : LucideIcons.info,
+              size: 16,
+              color: warning ? AppColors.amber800 : AppColors.primary,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text, style: JobsText.formHelp.copyWith(fontSize: 13, height: 1.4, color: AppColors.onSurface)),
+          ),
+        ],
       ),
     );
   }
@@ -403,7 +623,8 @@ class QuotaNotice extends StatelessWidget {
   }
 }
 
-/// One résumé to choose: a radio, its kind, its title, "Default".
+/// One résumé to choose: a radio, its title, "Default", and what the file is ("PDF", "DOCX") or "Profile Only" for the
+/// ICR résumé built from the profile.
 class ResumeOption extends StatelessWidget {
   const ResumeOption({super.key, required this.resume, required this.selected, required this.onTap});
 
@@ -413,6 +634,7 @@ class ResumeOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final format = resume.format;
     return Semantics(
       selected: selected,
       button: true,
@@ -429,13 +651,7 @@ class ResumeOption extends StatelessWidget {
                 color: selected ? AppColors.primary : AppColors.outline,
               ),
               const SizedBox(width: 10),
-              Icon(
-                resume.hasFile ? LucideIcons.fileText : LucideIcons.idCard,
-                size: 16,
-                color: AppColors.onSurfaceVariant,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
+              Flexible(
                 child: Text(
                   resume.title,
                   style: JobsText.formInput.copyWith(fontSize: 14),
@@ -443,12 +659,29 @@ class ResumeOption extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (resume.isDefault)
+              if (resume.isDefault) ...[
+                const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(color: AppColors.surfaceContainer, borderRadius: BorderRadius.circular(6)),
                   child: Text('Default', style: AppText.badgeCount.copyWith(color: AppColors.onSurfaceVariant)),
                 ),
+              ],
+              const SizedBox(width: 6),
+              if (format != null)
+                IcrChip(
+                  key: ValueKey('resume-format-${resume.id}'),
+                  label: format,
+                  tone: ChipTone.outlined,
+                  icon: format == 'PDF' ? LucideIcons.fileText : LucideIcons.file,
+                  iconSize: 12,
+                  height: 20,
+                  gap: 4,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  textStyle: AppText.badgeCount.copyWith(color: AppColors.onSurfaceVariant),
+                )
+              else
+                Text('Profile Only', style: JobsText.formHelp),
             ],
           ),
         ),

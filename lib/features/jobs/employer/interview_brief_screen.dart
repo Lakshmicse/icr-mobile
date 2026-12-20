@@ -33,6 +33,7 @@ class InterviewBriefScreen extends StatefulWidget {
     this.links = const SystemJobLinks(),
     this.navigation = JobsNavigation.none,
     this.onOpened,
+    this.focusScorecard = false,
     this.clock,
   });
 
@@ -43,6 +44,9 @@ class InterviewBriefScreen extends StatefulWidget {
 
   /// Called once the page is open: the app marks what told the person about this round as read.
   final void Function(BuildContext context)? onOpened;
+
+  /// Opens on the scorecard once the brief is in (the website's `#scorecard`, where "Give Feedback" lands).
+  final bool focusScorecard;
   final DateTime Function()? clock;
 
   @override
@@ -57,15 +61,33 @@ class _InterviewBriefScreenState extends State<InterviewBriefScreen> {
   String? _recommendation;
   String? _problem;
   bool _openingResume = false;
+  final _scorecardKey = GlobalKey();
+  final _scroll = ScrollController();
 
   DateTime get _now => (widget.clock ?? DateTime.now)();
 
   @override
   void initState() {
     super.initState();
-    unawaited(_c.load());
+    unawaited(_c.load().then((_) => _focusScorecard()));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.onOpened?.call(context);
+    });
+  }
+
+  /// The scorecard is the page's last section: the list goes to its end (building it), then the section is brought
+  /// into view.
+  void _focusScorecard() {
+    if (!widget.focusScorecard || !mounted || _c.brief == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = _scorecardKey.currentContext;
+        if (mounted && target != null) {
+          unawaited(Scrollable.ensureVisible(target, alignment: 0.05, duration: const Duration(milliseconds: 280)));
+        }
+      });
     });
   }
 
@@ -73,6 +95,7 @@ class _InterviewBriefScreenState extends State<InterviewBriefScreen> {
   void dispose() {
     _strengths.dispose();
     _concerns.dispose();
+    _scroll.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -117,6 +140,7 @@ class _InterviewBriefScreenState extends State<InterviewBriefScreen> {
           color: AppColors.primary,
           onRefresh: _c.load,
           child: ListView(
+            controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
             children: _children(),
@@ -170,10 +194,13 @@ class _InterviewBriefScreenState extends State<InterviewBriefScreen> {
         title: 'Earlier Rounds',
         child: _EarlierRounds(rounds: iv.earlierRounds, now: _now),
       ),
-      _Section(
-        key: const ValueKey('brief-scorecard'),
-        title: iv.isPanelist ? 'Your Scorecard' : 'Panel Scorecards',
-        child: iv.isPanelist ? _yourScorecard(iv) : _ScorecardList(iv.panelScorecards, now: _now),
+      KeyedSubtree(
+        key: _scorecardKey,
+        child: _Section(
+          key: const ValueKey('brief-scorecard'),
+          title: iv.isPanelist ? 'Your Scorecard' : 'Panel Scorecards',
+          child: iv.isPanelist ? _yourScorecard(iv) : _ScorecardList(iv.panelScorecards, now: _now),
+        ),
       ),
     ];
   }

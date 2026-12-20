@@ -1,0 +1,33 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/network/summary",
+    "viewer": "vendor",
+    "viewerId": "cmuwohhe7000gmyasu76joi1p",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:25Z",
+    "ms": 54,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "116",
+      "X-RateLimit-Reset": "9",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"9f-LBJ63EH9OUw+5/b3B2LP2W+chkM\""
+    },
+    "state": "Vivek: 2 connections (Bhavna, Bharat), 2 invitations received (Rahul with a note, Hema), 2 sent (Chetan, Bina); follows only his connections, so following 0; followed by his 2 connections",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": {
+    "connections": 2,
+    "invitationsReceived": 2,
+    "invitationsSent": 2,
+    "following": 0,
+    "followers": 2,
+    "invitationsLeft": 100,
+    "groups": 1,
+    "chapters": 2,
+    "councils": 8,
+    "events": 2
+  }
+}

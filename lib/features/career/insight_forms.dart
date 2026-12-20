@@ -20,22 +20,6 @@ Future<void> showReviewForm(BuildContext context, CompanyInsightsController cont
   }
 }
 
-/// "Share your salary": anonymous, shown only as an average of at least five reports.
-Future<void> showSalaryForm(BuildContext context, CompanyInsightsController controller) async {
-  final sent = await _showForm(context, SalaryForm(controller: controller));
-  if (sent == true && context.mounted) {
-    showMessage(context, 'Thank you. Salaries are anonymous and shown only as an average.');
-  }
-}
-
-/// "Share your interview": how the process went, anonymous, moderated.
-Future<void> showInterviewForm(BuildContext context, CompanyInsightsController controller) async {
-  final sent = await _showForm(context, InterviewForm(controller: controller));
-  if (sent == true && context.mounted) {
-    showMessage(context, 'Thank you. Your interview experience will appear once ICR has reviewed it.');
-  }
-}
-
 Future<bool?> _showForm(BuildContext context, Widget form) => showModalBottomSheet<bool>(
   context: context,
   isScrollControlled: true,
@@ -46,14 +30,8 @@ Future<bool?> _showForm(BuildContext context, Widget form) => showModalBottomShe
 );
 
 const _employmentStatuses = [('CURRENT', 'Current Employee'), ('FORMER', 'Former Employee')];
-const _outcomes = [
-  ('OFFER_ACCEPTED', 'Offer Accepted'),
-  ('OFFER_DECLINED', 'Offer Declined'),
-  ('NO_OFFER', 'No Offer'),
-  ('IN_PROGRESS', 'Still in Progress'),
-];
 
-/// The frame all three forms share: a title, the fields, the API's refusal, and the send button.
+/// The review form's frame: a title, the fields, the API's refusal, and the send button.
 class _FormFrame extends StatelessWidget {
   const _FormFrame({
     required this.title,
@@ -292,196 +270,8 @@ class _ReviewFormState extends State<ReviewForm> {
           hint: 'What could be better',
         ),
         _field('Advice to Management (Optional)', _advice, minLines: 2, maxLength: ReviewDraft.textMax),
-        _field('Your Job Title (Optional)', _jobTitle, maxLength: ReviewDraft.jobTitleMax),
+        _field('My Job Title (Optional)', _jobTitle, maxLength: ReviewDraft.jobTitleMax),
         _choices('Employment Status', _employmentStatuses, _status, (v) => setState(() => _status = v), 'status'),
-      ],
-    );
-  }
-}
-
-class SalaryForm extends StatefulWidget {
-  const SalaryForm({super.key, required this.controller});
-
-  final CompanyInsightsController controller;
-
-  @override
-  State<SalaryForm> createState() => _SalaryFormState();
-}
-
-class _SalaryFormState extends State<SalaryForm> {
-  final _jobTitle = TextEditingController();
-  final _city = TextEditingController();
-  final _amount = TextEditingController();
-  final _years = TextEditingController();
-  String _period = 'YEARLY';
-  String? _status;
-  String? _problem;
-  bool _sending = false;
-
-  @override
-  void dispose() {
-    for (final c in [_jobTitle, _city, _amount, _years]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final draft = SalaryDraft(
-      jobTitle: _jobTitle.text,
-      amount: num.tryParse(_amount.text.trim()),
-      period: _period,
-      city: _city.text,
-      years: num.tryParse(_years.text.trim()),
-      employmentStatus: _status,
-    );
-    final problem = draft.problem;
-    if (problem != null) {
-      setState(() => _problem = problem);
-      return;
-    }
-    setState(() {
-      _sending = true;
-      _problem = null;
-    });
-    final refusal = await widget.controller.submitSalary(draft);
-    if (!mounted) return;
-    if (refusal != null) {
-      setState(() {
-        _sending = false;
-        _problem = refusal;
-      });
-      return;
-    }
-    Navigator.pop(context, true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _FormFrame(
-      title: 'Share a Salary at ${widget.controller.company.name}',
-      lead: 'Anonymous. It is shown only as an average, once at least five people report the same role.',
-      submitLabel: 'Share Salary',
-      sending: _sending,
-      problem: _problem,
-      onSubmit: _submit,
-      children: [
-        _field('Job Title', _jobTitle, fieldKey: const ValueKey('salary-title'), maxLength: SalaryDraft.jobTitleMax),
-        _field('City (Optional)', _city, maxLength: SalaryDraft.cityMax),
-        _field(
-          'Amount',
-          _amount,
-          fieldKey: const ValueKey('salary-amount'),
-          keyboard: const TextInputType.numberWithOptions(decimal: true),
-          formatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-          prefix: '₹ ',
-        ),
-        _choices(
-          'Pay Period',
-          const [('YEARLY', 'Per Year'), ('MONTHLY', 'Per Month'), ('HOURLY', 'Per Hour')],
-          _period,
-          (v) => setState(() => _period = v ?? _period),
-          'period',
-        ),
-        _field(
-          'Years of Experience (Optional)',
-          _years,
-          keyboard: const TextInputType.numberWithOptions(decimal: true),
-          formatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-        ),
-        _choices('Employment Status', _employmentStatuses, _status, (v) => setState(() => _status = v), 'status'),
-      ],
-    );
-  }
-}
-
-class InterviewForm extends StatefulWidget {
-  const InterviewForm({super.key, required this.controller});
-
-  final CompanyInsightsController controller;
-
-  @override
-  State<InterviewForm> createState() => _InterviewFormState();
-}
-
-class _InterviewFormState extends State<InterviewForm> {
-  final _jobTitle = TextEditingController();
-  final _process = TextEditingController();
-  final _questions = TextEditingController();
-  final _days = TextEditingController();
-  int _difficulty = 0;
-  int _experience = 0;
-  String? _outcome;
-  String? _problem;
-  bool _sending = false;
-
-  @override
-  void dispose() {
-    for (final c in [_jobTitle, _process, _questions, _days]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final draft = InterviewReviewDraft(
-      difficulty: _difficulty,
-      experience: _experience,
-      process: _process.text,
-      jobTitle: _jobTitle.text,
-      outcome: _outcome,
-      questions: _questions.text,
-      durationDays: int.tryParse(_days.text.trim()),
-    );
-    final problem = draft.problem;
-    if (problem != null) {
-      setState(() => _problem = problem);
-      return;
-    }
-    setState(() {
-      _sending = true;
-      _problem = null;
-    });
-    final refusal = await widget.controller.submitInterview(draft);
-    if (!mounted) return;
-    if (refusal != null) {
-      setState(() {
-        _sending = false;
-        _problem = refusal;
-      });
-      return;
-    }
-    Navigator.pop(context, true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _FormFrame(
-      title: 'Your Interview at ${widget.controller.company.name}',
-      lead: 'Anonymous. It helps other candidates prepare.',
-      submitLabel: 'Share Interview',
-      sending: _sending,
-      problem: _problem,
-      onSubmit: _submit,
-      children: [
-        _field('Role You Interviewed For (Optional)', _jobTitle, maxLength: SalaryDraft.jobTitleMax),
-        _stars('Difficulty (1 Easy, 5 Hard)', _difficulty, (v) => setState(() => _difficulty = v), 'difficulty'),
-        _stars('Overall Experience', _experience, (v) => setState(() => _experience = v), 'experience'),
-        _choices('Outcome', _outcomes, _outcome, (v) => setState(() => _outcome = v), 'outcome'),
-        _field(
-          'How did the process go?',
-          _process,
-          fieldKey: const ValueKey('interview-process'),
-          minLines: 3,
-          maxLength: InterviewReviewDraft.textMax,
-        ),
-        _field('Questions You Were Asked (Optional)', _questions, minLines: 2, maxLength: InterviewReviewDraft.textMax),
-        _field(
-          'Process Length in Days (Optional)',
-          _days,
-          keyboard: TextInputType.number,
-          formatters: [FilteringTextInputFormatter.digitsOnly],
-        ),
       ],
     );
   }

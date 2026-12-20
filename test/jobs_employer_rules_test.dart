@@ -540,16 +540,16 @@ void main() {
       expect(stageMoves['INTERVIEW'], ['OFFER', 'REJECTED']);
       expect(stageMoves['OFFER'], ['HIRED', 'REJECTED']);
       expect(stageMoves['HIRED'], isEmpty);
-      expect(stageMoves['REJECTED'], ['SCREENING', 'INTERVIEW']);
+      expect(stageMoves['REJECTED'], isEmpty, reason: 'a rejection is final (owner, 11 Nov 2026)');
       expect(stageMoves['WITHDRAWN'], isEmpty);
     });
 
     test('the stages and moves are worded for the hiring team', () {
-      expect(stageWord('SCREENING'), 'In Review');
-      expect(stageWord('REJECTED'), 'Not Selected');
+      expect(stageWord('SCREENING'), 'Screening');
+      expect(stageWord('REJECTED'), 'Rejected');
       expect(moveVerb('HIRED'), 'Mark as Hired');
       expect(moveVerb('REJECTED'), 'Reject');
-      expect(moveVerb('SCREENING'), 'Move to Review');
+      expect(moveVerb('SCREENING'), 'Move to Screening');
       expect(pipelineStages, ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED', 'REJECTED']);
     });
 
@@ -610,17 +610,17 @@ void main() {
         note: note,
         rating: rating,
       );
-      expect(activityWords(e('STAGE_CHANGE', from: 'APPLIED', to: 'SCREENING')), 'Moved from applied to in review');
+      expect(activityWords(e('STAGE_CHANGE', from: 'APPLIED', to: 'SCREENING')), 'Moved from applied to screening');
       expect(
-        activityWords(e('STAGE_CHANGE', from: 'REJECTED', to: 'INTERVIEW', note: 'Second look')),
-        'Moved from not selected to interview: Second look',
+        activityWords(e('STAGE_CHANGE', from: 'INTERVIEW', to: 'OFFER', note: 'Second look')),
+        'Moved from interview to offer: Second look',
       );
       expect(activityWords(e('STAGE_CHANGE', to: 'APPLIED')), 'Applied');
       expect(activityWords(e('NOTE', note: 'Strong on audits')), 'Note: Strong on audits');
       expect(activityWords(e('RATING', rating: 1)), 'Rated 1 star');
       expect(activityWords(e('RATING', rating: 4)), 'Rated 4 stars');
       expect(activityWords(e('OFFER_SENT')), 'Offer sent');
-      expect(activityWords(e('AUTO_ARCHIVED')), 'Not selected automatically: a must-have answer was missed');
+      expect(activityWords(e('AUTO_ARCHIVED')), 'Archived automatically: a must-have answer was missed');
       expect(activityWords(e('WITHDRAWN')), 'The applicant withdrew');
     });
   });

@@ -52,6 +52,8 @@ void main() {
           'events',
           'councils',
           'chapters',
+          // The Groups page (GROUPS.md §2.20, decision 76).
+          'groups',
           'library',
           'plans',
           'settings',
@@ -106,7 +108,7 @@ void main() {
     });
 
     test('case, punctuation and spacing do not matter', () {
-      expect(ids('  MENTOR   desk! ').first, 'mentor_desk');
+      expect(ids('  MY   mentoring! ').first, 'my_mentoring');
       expect(ids('Flash-Cards').first, 'flash');
     });
 

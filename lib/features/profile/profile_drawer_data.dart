@@ -2,8 +2,13 @@ import '../account/widgets/account_kit.dart' show isProfileCover;
 import 'package:flutter/foundation.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/auth/auth_controller.dart';
 import '../../core/config.dart';
 import '../account/account_models.dart';
+import '../mentorship_my/mentor_side/mentor_asks.dart' show countMentorAsks;
+import '../mentorship_my/mentoring_models.dart' show MentoringSummary;
+import '../mentorship_my/mentoring_repository.dart';
+import '../workspaces/workspaces.dart' as workspaces show actsAsMentor;
 
 /// What the profile drawer shows. The live loader fills it from several
 /// endpoints; the demo one holds the design's sample content.
@@ -29,13 +34,16 @@ class ProfileDrawerData {
     this.liveRfqs,
     this.openJobs,
     this.savedItems,
+    this.mentorAsks,
+    this.showMentoringSessions = true,
   });
 
   final String name;
   final String? headline;
   final String? location;
 
-  /// Followers + following; "500+" when it goes past 500.
+  /// The member's connections, as My Network counts them (its summary, `GET /network/summary`, NETWORK.md D16): the
+  /// menu lays the session's figure over this one, which only the demo and a seed set. "500+" from 500 on.
   final int? connections;
   final String? photoUrl;
   final String? photoAsset;
@@ -71,6 +79,14 @@ class ProfileDrawerData {
   /// Everything the member has bookmarked — jobs, mentors, suppliers, councils and discussions: the Saved Items count.
   final int? savedItems;
 
+  /// What waits on a member who mentors (`countMentorAsks`): the Requests badge of My Mentor Engagements, drawn beside
+  /// that page of the Mentorship row (R2, owner 7 Dec 2026). Null until read, and for a member who mentors nobody.
+  final int? mentorAsks;
+
+  /// Whether the Mentorship row lists My Mentoring Sessions: false only once it is known that the member mentors and
+  /// is mentored by nobody, asked nobody and bought nothing ([menteeSideShown]).
+  final bool showMentoringSessions;
+
   String get initials {
     final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return '?';
@@ -84,9 +100,12 @@ class ProfileDrawerData {
     return n == 1 ? '1 Connection' : '$count Connections';
   }
 
+  /// Whether a place is saved. The header's pin leads a place only, never the connections on their own.
+  bool get hasPlace => location?.trim().isNotEmpty ?? false;
+
   /// "Bengaluru, Karnataka · 500+ Connections"
   String? get locationLine {
-    final parts = [?location, ?connectionsLabel];
+    final parts = [if (hasPlace) location!.trim(), ?connectionsLabel];
     return parts.isEmpty ? null : parts.join(' · ');
   }
 
@@ -140,6 +159,9 @@ class ProfileDrawerData {
     int? liveRfqs,
     int? openJobs,
     int? savedItems,
+    int? mentorAsks,
+    bool clearMentorAsks = false,
+    bool? showMentoringSessions,
   }) => ProfileDrawerData(
     name: name,
     headline: headline ?? this.headline,
@@ -161,6 +183,8 @@ class ProfileDrawerData {
     liveRfqs: liveRfqs ?? this.liveRfqs,
     openJobs: openJobs ?? this.openJobs,
     savedItems: savedItems ?? this.savedItems,
+    mentorAsks: clearMentorAsks ? null : (mentorAsks ?? this.mentorAsks),
+    showMentoringSessions: showMentoringSessions ?? this.showMentoringSessions,
   );
 
   /// The design's sample member.
@@ -213,31 +237,74 @@ String chapterCodeFor(String city) {
   return letters.length >= 3 ? letters.substring(0, 3).toUpperCase() : letters.toUpperCase();
 }
 
+/// Whether the Mentorship row lists My Mentoring Sessions (contract §6.1, decision 2): always for a member who does
+/// not act as a mentor (a mentee, a buyer, or someone with neither); for one who does, only while they are a mentee too
+/// (a live mentor or a request sent, in [summary]) or bought something from a mentor ([bought], owner 7 Nov 2026). A
+/// [summary] not read yet (null) is not known, and the page stays.
+bool menteeSideShown({required bool actsAsMentor, MentoringSummary? summary, bool bought = false}) {
+  if (!actsAsMentor || summary == null) return true;
+  return summary.activeAsMentee > 0 || summary.pendingOutgoing > 0 || bought;
+}
+
 /// Loads the drawer for the signed-in member. Each endpoint fails on its own:
 /// a line the API cannot fill stays empty rather than hiding the drawer.
 class ProfileDrawerController extends ChangeNotifier {
   /// [session] is the signed-in session: whenever it is read anew (a new photo, name or headline saved on the profile
-  /// page, `AuthController.refreshUser`) the menu reads what it shows again, so it never keeps the old photo.
+  /// page, `AuthController.refreshUser`, or a change `AuthController.freshen` found as the menu opened) the menu reads
+  /// what it shows again, so it never keeps the old photo or the old mentor's count.
+  ///
+  /// [actsAsMentor] asks whether the member mentors someone or is listed (the session's `actsAsMentor`), at every read:
+  /// while it says so the menu also reads what waits on them (My Mentor Engagements' count) and whether they are a
+  /// mentee too (My Mentoring Sessions). Unset, the member mentors nobody.
   ProfileDrawerController.live({
     required this.api,
     required this.userId,
     required ProfileDrawerData seed,
     Listenable? session,
-  }) : _data = seed,
+    bool Function()? actsAsMentor,
+  }) : _actsAsMentor = actsAsMentor,
+       _data = seed,
        _demo = false,
        _session = session {
     session?.addListener(_sessionChanged);
   }
 
+  /// The menu of the member [auth] holds, as the app makes it (`_Home`): it reads again whenever the session is read
+  /// anew, and asks the session at every read whether the member mentors, so a profile listed or withdrawn while the
+  /// app is open shows on the next open, not after a restart.
+  factory ProfileDrawerController.forSession({required ApiClient api, required AuthController auth}) {
+    final user = auth.user;
+    return ProfileDrawerController.live(
+      api: api,
+      session: auth,
+      userId: user?.id ?? '',
+      actsAsMentor: () {
+        final now = auth.user;
+        return now != null && workspaces.actsAsMentor(now);
+      },
+      seed: ProfileDrawerData(
+        name: user?.fullName ?? 'You',
+        photoUrl: AppConfig.absoluteUrl(user?.avatarUrl),
+        verified: user?.emailVerified ?? false,
+      ),
+    );
+  }
+
   ProfileDrawerController.demo()
     : api = null,
       userId = null,
+      _actsAsMentor = null,
       _data = ProfileDrawerData.demo,
       _demo = true,
       _loaded = true;
 
   final ApiClient? api;
   final String? userId;
+
+  final bool Function()? _actsAsMentor;
+
+  /// The member mentors someone, or is a listed or paused mentor, as the session says now.
+  bool get actsAsMentor => _actsAsMentor?.call() ?? false;
   final bool _demo;
   Listenable? _session;
   ProfileDrawerData _data;
@@ -245,9 +312,17 @@ class ProfileDrawerController extends ChangeNotifier {
   bool _loading = false;
   bool _disposed = false;
 
+  /// The session was read anew while the menu was being read, so that read may have asked as the member was before (a
+  /// mentor listed while it ran would get no count): the menu reads again once it ends.
+  bool _readAgain = false;
+
   void _sessionChanged() {
-    // Not read yet: opening the menu reads it. Reading now would only race that first read.
-    if (_loaded && !_loading) refresh();
+    if (_loading) {
+      _readAgain = true;
+      return;
+    }
+    // Not read yet: opening the menu reads it.
+    if (_loaded) refresh();
   }
 
   @override
@@ -275,9 +350,32 @@ class ProfileDrawerController extends ChangeNotifier {
     return refresh();
   }
 
+  /// Reads My Mentor Engagements' count again, each time the menu opens after its first read, so the drawer and the
+  /// Requests badge agree after the member answered something there. Nothing for a member who mentors nobody.
+  Future<void> freshenMentorAsks() {
+    if (_demo || api == null || !_loaded || _loading) return Future.value();
+    if (!actsAsMentor) {
+      _leaveMentorSide();
+      return Future.value();
+    }
+    return _mentorAsks();
+  }
+
+  /// A member who no longer mentors (a profile withdrawn with no mentee left): no count, and My Mentoring Sessions
+  /// listed again, as for anyone with neither side (contract §6.1, decision 2).
+  void _leaveMentorSide() {
+    if (_data.mentorAsks == null && _data.showMentoringSessions) return;
+    _data = _data.copyWith(clearMentorAsks: true, showMentoringSessions: true);
+    notifyListeners();
+  }
+
   Future<void> refresh() async {
     if (_demo || api == null) return;
     _loading = true;
+    // A read that starts now asks as the session is now.
+    _readAgain = false;
+    final mentors = actsAsMentor;
+    if (!mentors) _leaveMentorSide();
     try {
       await Future.wait([
         _profile(),
@@ -288,12 +386,14 @@ class ProfileDrawerController extends ChangeNotifier {
         _liveRfqs(),
         _openJobs(),
         _saved(),
+        if (mentors) ...[_mentorAsks(), _menteeSide()],
       ]);
       _loaded = true;
     } finally {
       _loading = false;
       notifyListeners();
     }
+    if (_readAgain && !_disposed) await refresh();
   }
 
   Future<Map<String, dynamic>?> _get(String path, [Map<String, dynamic>? query]) async {
@@ -349,11 +449,11 @@ class ProfileDrawerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// `GET /members/:id`: the current role's city, chapters, councils, follows.
+  /// `GET /members/:id`: the current role's city, chapters and councils. The connections are not counted here (they
+  /// were followers plus following until My Network came): the menu shows My Network's own count.
   Future<void> _member() async {
     final json = await _get('/members/$userId');
     if (json == null) return;
-    final follow = json['follow'] as Map<String, dynamic>?;
     final chapters = (json['chapters'] as List? ?? const []).cast<Map<String, dynamic>>();
     final councils = (json['councils'] as List? ?? const []).cast<Map<String, dynamic>>();
     final city = json['city'] as String?;
@@ -361,9 +461,6 @@ class ProfileDrawerController extends ChangeNotifier {
     _data = _data.copyWith(
       headline: _data.headline ?? headline,
       location: city ?? _data.location,
-      connections: follow == null
-          ? null
-          : ((follow['followers'] as num?)?.toInt() ?? 0) + ((follow['following'] as num?)?.toInt() ?? 0),
       chapterCode: chapters.isEmpty ? null : chapterCodeFor(chapters.first['city'] as String? ?? ''),
       chapterCities: chapters.map((c) => c['city'] as String? ?? '').where((n) => n.isNotEmpty).toList(),
       councilNames: councils.map((c) => c['name'] as String? ?? '').where((n) => n.isNotEmpty).toList(),
@@ -415,6 +512,63 @@ class ProfileDrawerController extends ChangeNotifier {
     if (n == null) return;
     _data = _data.copyWith(openJobs: n);
     notifyListeners();
+  }
+
+  /// What waits on the member as a mentor: the same four reads and the same count as My Mentor Engagements' Requests
+  /// badge (`countMentorAsks`, which never throws: a read that fails counts as nothing, as on the screen).
+  Future<void> _mentorAsks() async {
+    final n = await countMentorAsks(api!, viewerId: userId);
+    // The session may have changed sides while this was read.
+    if (!actsAsMentor) return;
+    _data = _data.copyWith(mentorAsks: n);
+    notifyListeners();
+  }
+
+  /// Whether a member who mentors is a mentee too (contract §6.1): `GET /mentorship/summary` (a live mentor, or a
+  /// request sent), else anything bought (a purchase, a plan term, a cohort place, a seat). Only an answer from every
+  /// read hides My Mentoring Sessions; a read that fails leaves it listed.
+  Future<void> _menteeSide() async {
+    final repo = MentoringRepository(api: api!);
+    final MentoringSummary summary;
+    try {
+      summary = await repo.summary();
+    } catch (_) {
+      return;
+    }
+    if (menteeSideShown(actsAsMentor: actsAsMentor, summary: summary)) {
+      // A mentee too (or no longer a mentor): the page is listed, whatever an earlier read said.
+      if (!_data.showMentoringSessions) {
+        _data = _data.copyWith(showMentoringSessions: true);
+        notifyListeners();
+      }
+      return;
+    }
+    final bought = await Future.wait<bool?>([
+      _quietly(() async {
+        final page = await repo.purchasesPage(seller: false, limit: 1);
+        return page.total > 0 || page.items.isNotEmpty;
+      }),
+      _quietly(() async => (await repo.planTerms()).isNotEmpty),
+      _quietly(() async => (await repo.myProgrammes()).isNotEmpty),
+      _quietly(() async => (await repo.groupSeats()).isNotEmpty),
+    ]);
+    if (bought.contains(null)) return;
+    _data = _data.copyWith(
+      showMentoringSessions: menteeSideShown(
+        actsAsMentor: actsAsMentor,
+        summary: summary,
+        bought: bought.contains(true),
+      ),
+    );
+    notifyListeners();
+  }
+
+  static Future<bool?> _quietly(Future<bool> Function() read) async {
+    try {
+      return await read();
+    } catch (_) {
+      return null;
+    }
   }
 
   /// What the member has bookmarked, every kind added up (the Saved Items screen's chips). A kind the account may not

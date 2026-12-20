@@ -6,9 +6,9 @@ library;
 import '../../mentorship_my/mentoring_models.dart' show asInt, asMaps, asStrings, parseDate;
 import '../../mentorship_my/series_status.dart';
 
-/// `MentorServiceType`.
+/// `MentorServiceType`. A 1:1 is a "1:1 Call" here as on every mentoring screen (one kind, one name; T3-11).
 enum ServiceKind {
-  oneOnOne('ONE_ON_ONE', '1:1 Session'),
+  oneOnOne('ONE_ON_ONE', '1:1 Call'),
   resource('RESOURCE', 'Resource'),
   groupSeat('GROUP_SESSION', 'Group Seat'),
   query('QUERY', 'Written Consultation');

@@ -1,0 +1,53 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/notifications?page=1&limit=20",
+    "viewer": "companyadmin@icr.test",
+    "status": 200,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §11.1, §11.2"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmx3notice0002mynotice002",
+        "title": "Welcome to Facility Heads Bengaluru",
+        "body": "Welcome to Facility Heads Bengaluru! Say hello and tell us which campus you look after.",
+        "type": "group_welcome",
+        "link": "/groups/facility-heads-check-mwswohea",
+        "company": null,
+        "count": 1,
+        "readAt": null,
+        "createdAt": "2026-12-03T05:59:58.000Z",
+        "actor": null,
+        "actorCompany": null
+      },
+      {
+        "id": "cmx3notice0001mynotice001",
+        "title": "Bina BranchAdmin invited you to join Facility Heads Bengaluru",
+        "body": null,
+        "type": "group_invited",
+        "link": "/groups?tab=invitations",
+        "company": null,
+        "count": 1,
+        "readAt": "2026-12-03T05:59:00.000Z",
+        "createdAt": "2026-12-02T11:20:00.000Z",
+        "actor": {
+          "id": "cmuwohh9p000emyasx14j5xth",
+          "firstName": "Bina",
+          "lastName": "BranchAdmin",
+          "avatarUrl": null
+        },
+        "actorCompany": null
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 20,
+      "total": 2,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

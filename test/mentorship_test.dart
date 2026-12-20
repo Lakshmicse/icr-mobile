@@ -141,46 +141,28 @@ _Api _landingApi() => _Api({
     ],
     'meta': {},
   },
-  'GET /mentor-services/mentors/m1': (_) => {
-    'live': true,
-    'services': [
+  // The landing's Featured Sessions (`GET /mentorship/group-sessions`, soonest first).
+  'GET /mentorship/group-sessions': (_) => {
+    'data': [
       {
-        'id': 's1',
-        'mentorProfileId': 'm1',
-        'type': 'ONE_ON_ONE',
-        'title': 'Discovery Call',
-        'blurb': 'A first call.',
-        'durationMin': 30,
-        'pricePaisa': 0,
-        'active': true,
-      },
-      {
-        'id': 's2',
-        'mentorProfileId': 'm1',
-        'type': 'ONE_ON_ONE',
+        'id': 'g1',
         'title': 'Interview Strategy',
-        'durationMin': 45,
+        'scheduledAt': '2027-01-20T13:00:00.000Z',
         'pricePaisa': 149900,
-        'active': true,
+        'seatsLeft': 4,
+        'host': {'firstName': 'Rajesh', 'lastName': 'Sharma', 'companyName': 'Infosys', 'avatarUrl': null},
       },
       {
-        'id': 's3',
-        'mentorProfileId': 'm1',
-        'type': 'QUERY',
-        'title': 'Resume Review',
-        'slaHours': 24,
+        'id': 'g2',
+        'title': 'Discovery Call',
+        'scheduledAt': '2027-01-22T13:00:00.000Z',
         'pricePaisa': 0,
-        'active': true,
-      },
-      {
-        'id': 's4',
-        'mentorProfileId': 'm1',
-        'type': 'RESOURCE',
-        'title': 'A fourth card is never shown',
-        'pricePaisa': 0,
-        'active': true,
+        'focusAreas': ['Career Growth'],
+        'seatsLeft': 9,
+        'host': {'firstName': 'Lisa', 'lastName': 'Cheng'},
       },
     ],
+    'meta': {},
   },
   'GET /notifications/unread-count': (_) => {'unread': 3},
 });
@@ -224,6 +206,20 @@ class _Repo implements MentorshipRepository {
 
   @override
   Uri link(Mentor mentor) => inner.link(mentor);
+
+  @override
+  Future<MentorFacets> facets() => inner.facets();
+
+  @override
+  Future<List<Mentor>> suggestMentors(String words) => inner.suggestMentors(words);
+
+  @override
+  Future<List<CityChoice>> places(String query) => inner.places(query);
+
+  /// No "Matched to My Goals" shelf: these tests are about the directory under it (the shelf has its own,
+  /// `mentor_directory_matched_test.dart`).
+  @override
+  Future<MatchedMentors> matched() async => const MatchedMentors();
 }
 
 /// A screen's outward calls, recorded.
@@ -372,32 +368,30 @@ void main() {
   });
 
   group('the models', () {
-    test('a service pill reads as the design writes it', () {
-      final pills = DemoMentorshipRepository.services.map((s) => s.pill).toList();
-      expect(pills, [
-        '1:1 Diagnostic Call • 30 Mins • Free',
-        '1:1 Session • 45 Mins • ₹1,499',
-        'Async Query • 24-Hr Reply • Free',
-      ]);
-      expect(DemoMentorshipRepository.services.map((s) => s.buttonLabel), [
-        'Book Diagnostic (Free)',
-        'Book Session',
-        'Request Review',
-      ]);
-    });
-
     test('filters count the chips that are on', () {
       expect(const MentorFilters().count, 0);
       expect(const MentorFilters(category: 'Operations & FM', minExperience: 10).count, 2);
-      expect(const MentorFilters(availableOnly: true).count, 1);
-      expect(const MentorFilters(company: 'SpaceX').count, 1);
-      expect(const MentorFilters(category: 'Operations & FM', minExperience: 10, company: 'JLL').count, 3);
+      // "Free slot only" left the website on 27 Oct 2026: kept for older callers, never counted.
+      expect(const MentorFilters(availableOnly: true).count, 0);
+      expect(const MentorFilters(companies: ['SpaceX']).count, 1);
+      expect(const MentorFilters(category: 'Operations & FM', minExperience: 10, companies: ['JLL']).count, 3);
+      // The city counts as a filter; the words never do.
+      expect(const MentorFilters(city: 'Pune').count, 1);
+      expect(const MentorFilters(search: 'chiller', category: 'Energy Management', city: 'Pune').count, 2);
     });
 
-    test('clearing the company clears whether it was on an account too', () {
-      final on = const MentorFilters(company: 'JLL', companyOnAccount: true).copyWith(clearCompany: true);
+    test('the city is kept by a copy, set by one and cleared by one', () {
+      const pune = MentorFilters(city: 'Pune', sort: MentorSort.createdAt);
+      expect(pune.copyWith(minExperience: 10).city, 'Pune');
+      expect(pune.copyWith(city: 'Mumbai').city, 'Mumbai');
+      expect(pune.copyWith(clearCity: true).city, isNull);
+      expect(pune.copyWith(clearCity: true).sort, MentorSort.createdAt);
+    });
+
+    test('clearing the companies leaves no company behind', () {
+      final on = const MentorFilters(companies: ['JLL']).copyWith(companies: const []);
       expect(on.company, isNull);
-      expect(on.companyOnAccount, isFalse);
+      expect(on.companies, isEmpty);
     });
 
     test('a category chip takes its glyph from the domain', () {
@@ -507,7 +501,8 @@ void main() {
         'Google',
         'Infosys',
       ]);
-      expect(o.shelves.map((s) => s.title), [mentorNetworkTitle, mentorNetworkTitle]);
+      // Both grids wear the design's title; the third is the website's "New to ICR".
+      expect(o.shelves.map((s) => s.title), [mentorNetworkTitle, mentorNetworkTitle, newToIcrTitle]);
       expect(o.shelves.first.mentors.length, 8);
       expect(o.topics.length, 9);
       expect(o.topics.where((t) => t.tone == TopicTone.red).map((t) => t.label), [
@@ -579,7 +574,7 @@ void main() {
       expect(page.mentors.single.roleLine, 'Headline of Asha');
     });
 
-    test('builds the landing from the facets, shelves, stats, programmes and storefronts', () async {
+    test('builds the landing from the facets, shelves, stats, programmes and group sessions', () async {
       final api = _landingApi();
       final o = await _repo(api).overview();
 
@@ -609,7 +604,8 @@ void main() {
       // The band uses the design's sentence with the live count rounded down,
       // and its photograph is bundled, so it is drawn live too.
       expect(o.banner!.body, startsWith('Join 30+ senior leaders'));
-      expect(o.banner!.link, '/become-a-mentor');
+      // The form, as every "Become a mentor" inside the website (`useBecomeMentorHref`).
+      expect(o.banner!.link, '/mentorship/become-a-mentor');
       expect(o.banner!.photo?.asset, mentorBannerPhoto.asset);
       // The cohort: the live enrolment count, the organiser's circle and "+11".
       expect(o.cohort!.name, 'Bengaluru Graduate Mentoring');
@@ -618,14 +614,19 @@ void main() {
       expect(o.cohort!.avatars.map((a) => a.initials), ['AN', '+11']);
       expect(o.cohort!.cover?.url, 'http://api.test/uploads/cohort.jpg');
 
-      // Three advisory sessions at most, the first one featured.
-      expect(o.services.map((s) => s.pill), [
-        '1:1 Session • 30 Mins • Free',
-        '1:1 Session • 45 Mins • ₹1,499',
-        'Async Query • 24-Hr Reply • Free',
-      ]);
-      expect(o.services.map((s) => s.featured), [true, false, false]);
-      expect(o.services.first.mentorId, 'm1');
+      expect(o.cohorts, hasLength(1));
+
+      // Featured Sessions: the next group sessions with a seat, as the website's landing reads them.
+      expect(o.sessions.map((s) => s.title), ['Interview Strategy', 'Discovery Call']);
+      expect(o.sessions.map((s) => s.kicker), ['PAID MASTERCLASS', 'CAREER GROWTH']);
+      expect(o.sessions.first.host, 'Rajesh Sharma · Infosys');
+      expect(o.sessions.first.action, SessionAction.reserveSeat);
+      expect(o.sessions.last.action, SessionAction.registerFree);
+      expect(o.sessions.first.path, '/mentorship/groups/g1');
+      // The numbers line has only the figures the API sent.
+      expect(o.numbers?.shown.map((f) => f.$2), ['Mentors']);
+      // No mentor's storefront is read for the landing any more.
+      expect(api.calls.where((c) => c.path.startsWith('/mentor-services/')), isEmpty);
     });
 
     test('"your network": saved, followed and same-company mentors lead the first grid', () async {
@@ -712,7 +713,8 @@ void main() {
       final o = await _repo(api).overview(category: 'Domain 3');
       expect(o.selectedCategory, 'Domain 3');
       final lists = api.calls.where((c) => c.path == '/mentorship/mentors');
-      expect(lists.length, 2);
+      // The best rated, the most sessions and the newest ("New to ICR"), all in the domain.
+      expect(lists.length, 3);
       expect(lists.every((c) => c.queryParameters['competencies'] == 'Domain 3'), isTrue);
     });
 
@@ -722,38 +724,30 @@ void main() {
       await expectLater(_repo(api).overview(), throwsA(isA<ApiError>()));
     });
 
-    test('a storefront that is down does not break the landing', () async {
+    test('group sessions that are down do not break the landing', () async {
       final api = _landingApi();
-      api.routes['GET /mentor-services/mentors/m1'] = (_) => (500, '{"message":"down"}');
+      api.routes['GET /mentorship/group-sessions'] = (_) => (500, '{"message":"down"}');
       final o = await _repo(api).overview();
-      expect(o.services, isEmpty);
+      expect(o.sessions, isEmpty);
       expect(o.shelves, isNotEmpty);
     });
 
-    test('a company on mentors\' accounts filters on `companies`, never on words', () {
-      final q = ApiMentorshipRepository.directoryQuery(const MentorFilters(company: 'JLL', companyOnAccount: true));
+    test('a company filters on `companies`, never on words, whether it is on an account or only in a career', () {
+      // The API matches a company on a mentor's account or any organisation in their career (owner-checked on
+      // origin/main), so there is one way to send it.
+      final q = ApiMentorshipRepository.directoryQuery(const MentorFilters(companies: ['JLL']));
       expect(q['companies'], 'JLL');
       expect(q.containsKey('search'), isFalse);
+      final two = ApiMentorshipRepository.directoryQuery(const MentorFilters(companies: ['SpaceX', 'JLL']));
+      expect(two['companies'], 'SpaceX,JLL');
     });
 
-    test('a company known only from a role is found by its words in the headline, behind its chip', () {
-      final q = ApiMentorshipRepository.directoryQuery(const MentorFilters(company: 'SpaceX'));
-      expect(q['search'], 'SpaceX');
-      expect(q.containsKey('companies'), isFalse);
-    });
-
-    test('typed words win over a role-only company, and sit beside an account company', () {
-      expect(
-        ApiMentorshipRepository.directoryQuery(const MentorFilters(company: 'SpaceX', search: 'james'))['search'],
-        'james',
-      );
-      final both = ApiMentorshipRepository.directoryQuery(
-        const MentorFilters(company: 'JLL', companyOnAccount: true, search: 'meghna'),
-      );
+    test('typed words sit beside the companies', () {
+      final both = ApiMentorshipRepository.directoryQuery(const MentorFilters(companies: ['JLL'], search: 'meghna'));
       expect((both['companies'], both['search']), ('JLL', 'meghna'));
     });
 
-    test('every filter reaches the query: category, experience, free slots, sort and page', () async {
+    test('every filter reaches the query: category, experience, sort and page, and never a free slot', () async {
       final api = _landingApi();
       await _repo(api).search(
         const MentorFilters(
@@ -772,8 +766,104 @@ void main() {
         'sortDir': 'desc',
         'competencies': 'Operations & FM',
         'minExperience': 15,
-        'availableOnly': true,
       });
+    });
+
+    test('the City pill\'s city reaches the query as `city`', () {
+      expect(ApiMentorshipRepository.directoryQuery(const MentorFilters(city: 'Pune'))['city'], 'Pune');
+      expect(ApiMentorshipRepository.directoryQuery(const MentorFilters()).containsKey('city'), isFalse);
+    });
+
+    test('a company picked from the suggestions filters on `companies`', () {
+      final q = ApiMentorshipRepository.directoryQuery(const MentorFilters(companies: ['Enervale Building Services']));
+      expect(q['companies'], 'Enervale Building Services');
+      expect(q.containsKey('search'), isFalse);
+    });
+
+    test('the facets carry the domains, the cities and the employers with their counts, most first', () async {
+      final api = _Api({
+        'GET /mentorship/mentors/facets': (_) => {
+          'total': 48,
+          'competencies': [
+            {'label': 'Energy Management', 'count': 9},
+            {'label': 'Facility Management', 'count': 21},
+          ],
+          'cities': [
+            {'label': 'Puducherry', 'count': 1},
+            {'label': 'Pune', 'count': 9},
+          ],
+          'companies': [
+            {'label': 'Enervale Building Services', 'count': 2},
+          ],
+        },
+      });
+      final f = await _repo(api).facets();
+      expect(f.competencies.map((c) => c.label), ['Facility Management', 'Energy Management']);
+      expect(f.cities.map((c) => (c.label, c.count)), [('Pune', 9), ('Puducherry', 1)]);
+      expect(f.companies.map((c) => (c.label, c.count)), [('Enervale Building Services', 2)]);
+    });
+
+    test('mentor suggestions ask the directory for four by the words, as the website does', () async {
+      final api = _Api({
+        'GET /mentorship/mentors': (_) => {
+          'data': [
+            _row('ak', 'Aarav', 'Khanna', org: 'Greenleaf Facility Services'),
+            _row('vv', 'Vivek', 'Vendor', org: 'Enervale Building Services'),
+            _row('bb', 'Bina', 'BranchAdmin', org: 'Orchid Integrated FM'),
+            _row('cc', 'Chetan', 'CompanyAdmin', org: 'Silverline Corporate Realty'),
+            _row('hh', 'Hema', 'HiringManager', org: 'Harbourline Data Parks'),
+          ],
+          'meta': {'total': 5},
+        },
+      });
+      final found = await _repo(api).suggestMentors(' ener ');
+      expect(api.calls.single.queryParameters, {'search': 'ener', 'limit': 4});
+      expect(found.map((m) => m.name), ['Aarav Khanna', 'Vivek Vendor', 'Bina BranchAdmin', 'Chetan CompanyAdmin']);
+      expect(found.first.headline, 'Headline of Aarav');
+    });
+
+    test(
+      'places: the words shown, the bare city filtered on, and the state and country under an Indian place',
+      () async {
+        final api = _Api({
+          'GET /locations/search': (_) => [
+            {
+              'label': 'Pudukkottai',
+              'city': 'Pudukkottai',
+              'state': 'Tamil Nadu',
+              'country': 'India',
+              'countryCode': 'IN',
+            },
+            {
+              'label': 'Dubai, United Arab Emirates',
+              'city': 'Dubai',
+              'state': 'Dubai',
+              'country': 'United Arab Emirates',
+              'countryCode': 'AE',
+            },
+            {'label': 'Pusad', 'city': null, 'state': 'Maharashtra', 'country': 'India'},
+            {'label': '  '},
+          ],
+        });
+        final found = await _repo(api).places(' Pu ');
+        expect(api.calls.single.path, '/locations/search');
+        expect(api.calls.single.queryParameters, {'q': 'Pu'});
+        expect(found.map((p) => (p.label, p.city, p.hint)), [
+          ('Pudukkottai', 'Pudukkottai', 'Tamil Nadu, India'),
+          // A label that already names its country has nothing under it, and filters on the bare city.
+          ('Dubai, United Arab Emirates', 'Dubai', null),
+          // A place that names no city filters on its label.
+          ('Pusad', 'Pusad', 'Maharashtra, India'),
+        ]);
+      },
+    );
+
+    test('places: one letter asks nothing, and a search that fails answers none', () async {
+      final api = _Api({'GET /locations/search': (_) => (429, '{"message":"Too many requests"}')});
+      expect(await _repo(api).places('P'), isEmpty);
+      expect(api.calls, isEmpty);
+      expect(await _repo(api).places('Pu'), isEmpty);
+      expect(api.calls.length, 1);
     });
 
     test('saving a mentor posts, and taking it back deletes', () async {
@@ -796,7 +886,7 @@ void main() {
     test('the tab loads the overview and re-scopes it on a category, the same chip clearing it', () async {
       final mentorship = MentorshipController(DemoMentorshipRepository());
       await mentorship.start();
-      expect(mentorship.overview!.shelves.length, 2);
+      expect(mentorship.overview!.shelves.length, 3); // two grids and "New to ICR"
       expect(mentorship.selectedCategory, 'Operations & FM');
       expect(mentorship.unread, 1);
 
@@ -870,18 +960,15 @@ void main() {
       expect(find.total, 48);
     });
 
-    test('typing words replaces a role-only company; a company on accounts stays beside them', () async {
-      final roleOnly = FindMentorsController(DemoMentorshipRepository(), company: 'Infosys');
-      await roleOnly.start();
-      await roleOnly.setSearch('rajesh');
-      expect(roleOnly.filters.company, isNull);
-      expect(roleOnly.filters.search, 'rajesh');
-
-      final account = FindMentorsController(DemoMentorshipRepository(), company: 'Infosys', companyOnAccount: true);
-      await account.start();
-      await account.setSearch('rajesh');
-      expect(account.filters.company, 'Infosys');
-      expect(account.filters.search, 'rajesh');
+    test('typing words keeps the company beside them, whether it came on an account or only from a role', () async {
+      // The API matches a company in a career as well as on an account, so a company is never turned into words.
+      for (final onAccount in [false, true]) {
+        final find = FindMentorsController(DemoMentorshipRepository(), company: 'Infosys', companyOnAccount: onAccount);
+        await find.start();
+        await find.setSearch('rajesh');
+        expect(find.filters.companies, ['Infosys'], reason: '$onAccount');
+        expect(find.filters.search, 'rajesh');
+      }
     });
 
     test('the design\'s state: Operations & FM and 10+ years is "Filters (2)"', () async {
@@ -946,13 +1033,15 @@ void main() {
   });
 
   group('the landing: what it draws', () {
-    testWidgets('both grids are titled "Top Mentors in Your Network", as the design has them', (tester) async {
+    testWidgets('both grids are titled "Top Mentors in My Network": the design\'s title, with "My"', (tester) async {
       await _pumpLanding(tester, _Repo(), _Calls());
-      expect(find.text('Top Mentors in Your Network'), findsNWidgets(2));
+      expect(find.text('Top Mentors in My Network'), findsNWidgets(2));
       expect(find.text('Explore by Companies'), findsOneWidget);
       expect(find.text('Explore by Expertise'), findsOneWidget);
       expect(find.text('Learn from mentors on top topics.'), findsOneWidget);
-      expect(find.text('Featured Advisory Sessions'), findsOneWidget);
+      expect(find.text('New to ICR'), findsOneWidget);
+      expect(find.text('Featured Sessions'), findsOneWidget);
+      expect(find.text('Featured Advisory Sessions'), findsNothing);
     });
 
     testWidgets('the pill reads the rounded count, "50+ Domains", beside both headings', (tester) async {
@@ -966,8 +1055,9 @@ void main() {
           shelves: o.shelves,
           topics: o.topics,
           banner: o.banner,
-          cohort: o.cohort,
-          services: o.services,
+          cohorts: o.cohorts,
+          sessions: o.sessions,
+          numbers: o.numbers,
         ),
       );
       await _pumpLanding(tester, repo, _Calls());
@@ -1109,9 +1199,14 @@ void main() {
       final controller = await _pumpLanding(tester, repo, _Calls());
       await controller.selectCategory('Sustainability & ESG');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('View More').last);
+      final more = find.byKey(const ValueKey('view-more-network-2'));
+      await tester.ensureVisible(more);
+      await tester.pumpAndSettle();
+      await tester.tap(more);
       await tester.pumpAndSettle();
       expect(repo.lastFilters.category, 'Sustainability & ESG');
+      // The second grid is the most sessions delivered, so its directory opens sorted that way.
+      expect(repo.lastFilters.sort, MentorSort.sessionsCompleted);
     });
 
     testWidgets('the Domains pill lists every domain with its count; a pick opens Find Mentors on it', (tester) async {
@@ -1140,11 +1235,15 @@ void main() {
       expect(calls.mentors, ['lisa', 'james']);
     });
 
-    testWidgets('"Apply as Mentor" opens the website\'s page for it', (tester) async {
+    testWidgets('"Apply as Mentor" opens the form, as every "Become a mentor" inside the website', (tester) async {
       final calls = _Calls();
       await _pumpLanding(tester, _Repo(), calls);
+      // The numbers line and "New to ICR" sit above the band now.
+      await tester.ensureVisible(find.text('Apply as Mentor'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Apply as Mentor'));
-      expect(calls.sites, ['/become-a-mentor']);
+      // `useBecomeMentorHref`: the page about mentoring on ICR is for a link from outside the app.
+      expect(calls.sites, ['/mentorship/become-a-mentor']);
     });
 
     testWidgets('the recruiting band is only for someone who could still apply (canOfferToMentor)', (tester) async {
@@ -1152,13 +1251,16 @@ void main() {
       expect(find.text('Become an ICR Mentor & Shape the Next Generation'), findsNothing);
       expect(find.text('Apply as Mentor'), findsNothing);
       // The rest of the landing is unchanged.
-      expect(find.text('Featured Advisory Sessions'), findsOneWidget);
+      expect(find.text('Featured Sessions'), findsOneWidget);
     });
 
     testWidgets('an empty directory offers "Apply as Mentor" to someone who could still apply', (tester) async {
-      await _pumpLanding(tester, _Repo(transform: _emptyDirectory), _Calls());
+      final calls = _Calls();
+      await _pumpLanding(tester, _Repo(transform: _emptyDirectory), calls);
       expect(find.text('No Mentors Listed Yet'), findsOneWidget);
       expect(find.text('Apply as Mentor'), findsOneWidget);
+      await tester.tap(find.text('Apply as Mentor'));
+      expect(calls.sites, ['/mentorship/become-a-mentor'], reason: 'the form, never the page about mentoring');
     });
 
     testWidgets('an empty directory offers no application to a mentor, an applicant or ICR staff', (tester) async {
@@ -1170,21 +1272,29 @@ void main() {
     testWidgets('the cohort card\'s button opens its programme', (tester) async {
       final calls = _Calls();
       await _pumpLanding(tester, _Repo(), calls);
-      expect(find.text('UPCOMING COHORT'), findsOneWidget);
-      await tester.tap(find.text('Learn More'));
-      expect(calls.sites, ['/mentorship/programmes']);
+      expect(find.text('UPCOMING COHORT'), findsWidgets);
+      final first = find.text('Learn More').first;
+      await tester.ensureVisible(first);
+      await tester.pumpAndSettle();
+      await tester.tap(first);
+      expect(calls.sites, ['/mentorship/programmes/fm-leadership-esg-masterclass']);
     });
 
-    testWidgets('each advisory session\'s button opens its mentor, where the offering is', (tester) async {
+    testWidgets('each featured session opens its page on the website', (tester) async {
       final calls = _Calls();
       await _pumpLanding(tester, _Repo(), calls);
-      // The topic chips above now take as many rows as their words need, so the third card sits below the fold.
-      for (final label in ['Book Diagnostic (Free)', 'Book Session', 'Request Review']) {
+      // The buttons of the three demo sessions: one for each kind of seat.
+      for (final label in ['Reserve a Seat', 'Register Free', 'Join Waitlist']) {
         await tester.ensureVisible(find.text(label));
         await tester.pumpAndSettle();
         await tester.tap(find.text(label));
       }
-      expect(calls.mentors, ['rajesh', 'rajesh', 'rajesh']);
+      expect(calls.sites, [
+        '/mentorship/groups/demo-session-interview',
+        '/mentorship/groups/demo-session-discovery',
+        '/mentorship/groups/demo-session-review',
+      ]);
+      expect(calls.mentors, isEmpty);
     });
 
     testWidgets('the bell opens the notifications on the website', (tester) async {
@@ -1227,7 +1337,7 @@ void main() {
       expect(find.text('Unable to Load Mentors'), findsOneWidget);
       await tester.tap(find.text('Try Again'));
       await tester.pumpAndSettle();
-      expect(find.text('Top Mentors in Your Network'), findsNWidgets(2));
+      expect(find.text('Top Mentors in My Network'), findsNWidgets(2));
     });
   });
 
@@ -1258,7 +1368,7 @@ void main() {
       expect(find.text('48 matches'), findsOneWidget);
       expect(find.text('Filters (2)'), findsOneWidget);
       expect(find.text('Sort:'), findsOneWidget);
-      expect(find.text('Top Rated'), findsOneWidget);
+      expect(find.text('Recommended'), findsOneWidget);
       expect(find.text('Exp: 10+ Yrs'), findsOneWidget);
       expect(find.text('Showing 8 of 48 mentors in this category'), findsOneWidget);
       // The pages come by scrolling (owner, 9 Nov 2026): no button, and an "All" chip leads the domains.
@@ -1275,19 +1385,26 @@ void main() {
 
     testWidgets('opening on a domain far down the chips brings its chip into view', (tester) async {
       await _pumpFind(tester, _Repo(), _Calls(), category: 'Energy Management');
-      final chip = tester.getRect(find.text('Energy Management'));
+      final inRow = find.descendant(of: find.byType(CategoryChipRow), matching: find.text('Energy Management'));
+      final chip = tester.getRect(inRow);
       expect(chip.left, greaterThanOrEqualTo(0));
       expect(chip.right, lessThanOrEqualTo(390));
-      final lit = tester.widget<Text>(find.text('Energy Management'));
+      final lit = tester.widget<Text>(inRow);
       expect(lit.style?.color, Colors.white); // the lit chip is the one on blue (the design sets both in semi-bold)
     });
 
-    testWidgets('a company chip leads the filter row and is in view when Find Mentors opens', (tester) async {
+    testWidgets('a company chip is in Filtered By, under the filter row, in view when Find Mentors opens', (
+      tester,
+    ) async {
       await _pumpFind(tester, _Repo(), _Calls(), category: 'Operations & FM', company: 'Infosys');
       final chip = tester.getRect(find.text('Company: Infosys'));
       expect(chip.left, greaterThanOrEqualTo(0));
       expect(chip.right, lessThanOrEqualTo(390));
-      expect(chip.left, lessThan(tester.getRect(find.text('Filters (2)')).left));
+      expect(chip.top, greaterThan(tester.getRect(find.text('Filters (2)')).bottom), reason: 'the row under it');
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('filtered-by')), matching: find.text('Company: Infosys')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a search with no answer says so, and "Clear Filters" brings the list back', (tester) async {
@@ -1299,6 +1416,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('48 matches'), findsOneWidget);
       expect(repo.lastFilters.count, 0);
+      expect(repo.lastFilters.search, isEmpty, reason: 'the words go with the filters');
+      expect(_searchBox(tester).controller!.text, isEmpty);
     });
   });
 
@@ -1332,13 +1451,14 @@ void main() {
     testWidgets('a category chip narrows to that domain, and the lit chip again clears it', (tester) async {
       final repo = _Repo();
       await _pumpFind(tester, repo, _Calls());
-      await tester.tap(find.text('Sustainability & ESG'));
+      final chip = find.descendant(of: find.byType(CategoryChipRow), matching: find.text('Sustainability & ESG'));
+      await tester.tap(chip);
       await tester.pumpAndSettle();
       expect(repo.lastFilters.category, 'Sustainability & ESG');
       expect(find.text('Filters (1)'), findsOneWidget);
       expect(find.text('Showing 8 of 48 mentors in this category'), findsOneWidget);
 
-      await tester.tap(find.text('Sustainability & ESG'));
+      await tester.tap(chip);
       await tester.pumpAndSettle();
       expect(repo.lastFilters.category, isNull);
       expect(find.text('Filters'), findsOneWidget);
@@ -1380,34 +1500,36 @@ void main() {
       expect(find.text('Filters (1)'), findsOneWidget);
     });
 
-    testWidgets('the free-slot switch in the sheet narrows to mentors with a slot, as a removable chip', (
-      tester,
-    ) async {
+    testWidgets('the sheet\'s switch is Top Mentors, as on the website, and comes off by its chip', (tester) async {
+      // "Free slot only" left the website on 27 Oct 2026 (every listed mentor takes requests): no switch for it.
       final repo = _Repo();
       await _pumpFind(tester, repo, _Calls());
       await tester.tap(find.text('Filters'));
       await tester.pumpAndSettle();
+      expect(find.text('Free Slot'), findsNothing);
       await tester.tap(find.byType(SwitchListTile));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Show Mentors'));
       await tester.pumpAndSettle();
 
-      expect(repo.lastFilters.availableOnly, isTrue);
-      expect(find.text('Free Slot'), findsOneWidget);
+      expect(repo.lastFilters.topOnly, isTrue);
+      expect(repo.lastFilters.availableOnly, isFalse);
+      expect(find.text('Top Mentors'), findsOneWidget);
       expect(find.text('Filters (1)'), findsOneWidget);
 
-      await tester.tap(find.text('Free Slot'));
+      await tester.tap(find.text('Top Mentors'));
       await tester.pumpAndSettle();
-      expect(repo.lastFilters.availableOnly, isFalse);
+      expect(repo.lastFilters.topOnly, isFalse);
     });
 
-    testWidgets('"Clear All" in the sheet takes off every filter the chip counts', (tester) async {
+    testWidgets('"Clear Filters" in the sheet takes off every filter the chip counts', (tester) async {
       final repo = _Repo();
       await _pumpFind(tester, repo, _Calls(), category: 'Operations & FM', company: 'Infosys');
       expect(find.text('Filters (2)'), findsOneWidget);
       await tester.tap(find.text('Filters (2)'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Clear All'));
+      // The sheet's own, not Filtered By's behind it.
+      await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Clear Filters')));
       await tester.pumpAndSettle();
       expect(repo.lastFilters.count, 0);
       expect(find.text('Filters'), findsOneWidget);
@@ -1417,10 +1539,11 @@ void main() {
     testWidgets('the sort menu orders the directory by what is chosen', (tester) async {
       final repo = _Repo();
       await _pumpFind(tester, repo, _Calls());
-      expect(find.text('Top Rated'), findsOneWidget);
-      await tester.tap(find.text('Top Rated'));
+      expect(find.text('Recommended'), findsOneWidget);
+      await tester.tap(find.text('Recommended'));
       await tester.pumpAndSettle();
-      for (final label in ['Most Mentees Helped', 'Most Sessions', 'Most Experienced', 'Newest']) {
+      // The website's sort words (`MentorsDirectory` `SORTS`), in the app's Title Case.
+      for (final label in ['Most Mentored', 'Most Sessions', 'Most Experienced', 'Newest']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       await tester.tap(find.text('Most Sessions'));
@@ -1428,7 +1551,7 @@ void main() {
 
       expect(repo.lastFilters.sort, MentorSort.sessionsCompleted);
       expect(find.text('Most Sessions'), findsOneWidget); // the chip now says so
-      expect(find.text('Top Rated'), findsNothing);
+      expect(find.text('Recommended'), findsNothing);
     });
 
     testWidgets('the company chip stays out of the search box, and its cross takes it off', (tester) async {
@@ -1522,6 +1645,14 @@ class _Refusing implements MentorshipRepository {
   Future<int> unreadNotifications() => inner.unreadNotifications();
   @override
   Uri link(Mentor mentor) => inner.link(mentor);
+  @override
+  Future<MentorFacets> facets() => inner.facets();
+  @override
+  Future<List<Mentor>> suggestMentors(String words) => inner.suggestMentors(words);
+  @override
+  Future<List<CityChoice>> places(String query) => inner.places(query);
+  @override
+  Future<MatchedMentors> matched() => inner.matched();
 }
 
 /// The demo source whose first landing read fails.

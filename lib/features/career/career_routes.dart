@@ -84,8 +84,9 @@ class CareerRoutes {
   Future<void> savedJobs({SavedTab tab = SavedTab.saved}) =>
       _push(SavedJobsScreen(repository: repository, links: links, navigation: navigation, tab: tab));
 
-  /// "Job alerts"; [create] opens the new-alert form, filled from [criteria].
-  Future<void> alerts({bool create = false, AlertCriteria? criteria}) => openJobAlerts(
+  /// "Job alerts"; [create] opens the new-alert form, filled from [criteria]; [openId] opens that saved search's
+  /// matches (`/career/alerts?search=<id>`).
+  Future<void> alerts({bool create = false, AlertCriteria? criteria, String? openId}) => openJobAlerts(
     context,
     repository: repository,
     links: links,
@@ -93,6 +94,7 @@ class CareerRoutes {
     create: create,
     criteria: criteria,
     onChanged: onChanged,
+    openId: openId,
   );
 
   Future<void> invitations() => _push(InvitationsScreen(repository: repository, links: links, navigation: navigation));

@@ -121,6 +121,7 @@ class GlobalSearchController extends ChangeNotifier {
       SearchKind.course,
       SearchKind.supplier,
       SearchKind.event,
+      SearchKind.group,
       SearchKind.discussion,
       SearchKind.document,
       if (!featureFirst && features.isNotEmpty) SearchKind.feature,

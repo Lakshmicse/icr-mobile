@@ -182,12 +182,12 @@ void main() {
 
         List<String> mine() => [for (final n in c.needed) n.message];
         expect(mine(), apiBlockers(c.readiness.data!), reason: 'the first state: nothing but a short bio');
-        expect(mine(), contains('Describe how you mentor in at least 100 characters (6 so far).'));
+        expect(mine(), contains('Describe your mentoring approach (minimum 100 characters, 6 so far).'));
 
         await completePerson(c);
         expect(mine(), apiBlockers(c.readiness.data!), reason: 'the person\'s half done');
         expect(mine(), isNot(contains('Add your current role.')));
-        expect(mine(), isNot(contains('Add at least one role to your career history.')));
+        expect(mine(), isNot(contains('Add at least one role to your professional experience.')));
 
         expect(
           await c.saveProfile({
@@ -520,7 +520,7 @@ void main() {
       expect(d.kindLabel, 'Certificate');
       expect(d.label, 'CFMP certificate (live test)');
       expect(d.status, 'PENDING');
-      expect(d.statusLabel, 'Awaiting Review');
+      expect(d.statusLabel, 'Not Checked Yet');
       expect(d.removable, isTrue);
       expect(d.fileUrl, startsWith('/uploads/'));
       expect(d.fileName, 'kiran-live-test.pdf');
@@ -537,7 +537,7 @@ void main() {
     });
 
     liveTest(
-      'submitting: a complete application goes to review, cannot go twice, and withdrawing takes it back to a fresh draft',
+      'submitting: a complete application is listed at once, cannot go twice, and withdrawing takes it back to a fresh draft',
       () async {
         final c = await started();
         // The API refuses an incomplete submit with its whole list, which the checklist already shows.
@@ -564,17 +564,20 @@ void main() {
           expect(await c.agreeToConduct(), isNull);
         }
         expect(c.ready, isTrue);
+        // Nobody at ICR reviews it (since 30 Nov 2026; needs an API with the `mentor_auto_listing` migration):
+        // the submit itself lists the profile.
         expect(await c.submit(), isNull);
-        expect(c.status, MentorStatus.pending);
+        expect(c.status, MentorStatus.approved);
         expect(c.mentor!.reviewNote, isNull);
-        expect(c.steps.last.label, 'ICR Review (In Progress)');
-        expect(await c.submit(), 'Your profile is already with the review team.');
+        expect(c.steps.last.label, 'Listed in the Directory');
+        expect(c.steps.last.done, isTrue);
+        expect(await c.submit(), 'Your profile is already listed.');
 
         expect(await c.withdraw(), isNull);
         expect(c.mentor, isNull);
         final again = await c.repository.mine();
         expect(again, isNull, reason: 'the API no longer shows it');
-        // Starting again revives it as a DRAFT, not as the PENDING it left with.
+        // Starting again revives it as a DRAFT, not as the listing it left with.
         final back = await c.repository.save(const {});
         expect(back.status, MentorStatus.draft);
         await cleanProfile(c.repository);

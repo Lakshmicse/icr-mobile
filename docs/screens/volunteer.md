@@ -33,12 +33,12 @@ From `ChaptersScreen`/`ChapterScreen`, `onOpenVolunteer` is `ValueChanged<String
 | `GET /mentorship/cpd/target` | the year's target, the year's hours and how far along (`isDefault` = the API's suggested 20 hours, not the member's own) |
 | `GET /auth/me` | the form's name, email and phone |
 | `GET /chapters?limit=100` | "Which chapter?" |
-| `POST /contact` `{name, email, phone?, topic: "VOLUNTEER", message}` | the application |
+| `POST /contact` `{name, email, phone?, topic: "GET_INVOLVED", message}` | the application |
 | `GET /notifications/unread-count` | the bell's dot |
 
 ## What the API cannot do, and what is shown instead
 
-1. **There is no volunteer endpoint.** The website's volunteer roles and benefits are constants in the frontend (`features/learning/data/volunteering.ts`) and "Apply" is a link to the contact form pre-filled with `topic=VOLUNTEER` (its source comment: "swap `applyHref` when a volunteer application endpoint exists"). The app does the same in-app: the 20 roles and 7 benefits are the same copy (`volunteer_data.dart`), and an application is `POST /contact` with topic VOLUNTEER, which the API files as a contact message and a CRM lead and tells the ICR inbox about. It is the website's own flow, not a handoff to the website.
+1. **There is no volunteer endpoint.** The website's volunteer roles and benefits are constants in the frontend (`features/learning/data/volunteering.ts`) and "Apply" is a link to the contact form pre-filled with `topic=VOLUNTEER` (its source comment: "swap `applyHref` when a volunteer application endpoint exists"). The app does the same in-app: the 20 roles and 7 benefits are the same copy (`volunteer_data.dart`), and an application is `POST /contact` with topic GET_INVOLVED, which the API files as a contact message and a CRM lead and tells the ICR inbox about. It is the website's own flow, not a handoff to the website. Since 9 Nov 2026 the API takes only `CONTACT_TOPICS` (ICR's nine modules and OTHER), and the website files its `topic=VOLUNTEER` under GET_INVOLVED (`contactTopicFor`); the app sent VOLUNTEER until 11 Dec, which the API refused (B6). The phone is still optional here, which the API has refused since the same day: a separate item.
 2. **The application text is composed.** The contact form has one message box, so the application is: "Volunteer application: <role>", "Commitment: <time>", "Chapter: <name>", a blank line, then the person's own words. The 4,000-character limit is for the whole text, so the box allows what is left after those lines (`VolunteerApplication.messageRoom`).
 3. **No list of applications.** The API gives no way to read back what a member sent, so a role says "INTEREST SENT" (and Apply becomes "Apply again") only for this visit.
 4. **CPD credits are the API's ledger, not a schedule.** `CpdSource` is MENTORING, EVENT, COURSE, CERTIFICATION or MANUAL: there is no VOLUNTEER source, and volunteer hours are recorded by ICR as MANUAL entries ("Manually recorded"). The card shows what the member has (hours earned, this year against the target, by source, the latest entries). The website's three chips ("Mentoring: 12 credits", "Volunteering: 10 credits", "Committee: 12 credits") are ICR-authored copy and stay as copy, labelled as such in `volunteerCreditCopy`.
@@ -73,7 +73,7 @@ Role (optional, a sheet of the 20 roles with "Not sure yet: any role" first; the
 | validation per field after a first try; message room; refusal keeps the form | W "a send with nothing written…", "a refusal is shown under the form…", "the message box allows…"; W form controller tests |
 | Back from the form sends nothing; the form's bell | W "Back from the form…", "the form's bell…" |
 | the composed text; the API body (no honeypot, phone only when typed); refusals | W "the interest goes to the team as…", "an application is the website's contact form…", "a refusal is the API's own words…" |
-| the application reaches the ICR inbox as a VOLUNTEER message and a lead; undone by the admin | L "an application is a contact message…" (the admin reads it, deletes the lead, sets the message to SPAM) |
+| the application reaches the ICR inbox as a GET_INVOLVED message and a lead; undone by the admin | L "an application is a contact message…" (the admin reads it, deletes the lead, sets the message to SPAM) |
 | the API's own refusals (bad email, name over 120) | L "the API refuses what the form should have caught…" |
 | the form starts from `GET /auth/me` and offers every chapter; the controller reads once | W "the screen's controller reads…"; L "the form starts from the signed-in person…", "the controller reads the ledger…" |
 

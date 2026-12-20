@@ -180,6 +180,51 @@ class MentorStats {
   final String? menteesNote;
 }
 
+/// A credential the mentor lists (`MentorPublicCredentialDto`): one they evidenced, verified or with its certificate on
+/// file. ICR shows what the member lists and does not grade it, so every row reads alike.
+class MentorCredential {
+  const MentorCredential({required this.id, required this.name, this.code, this.issuer, this.issuedAt, this.status});
+
+  final String id;
+
+  /// "Certified Supply Chain Professional".
+  final String name;
+
+  /// "CSCP".
+  final String? code;
+
+  /// "ASCM".
+  final String? issuer;
+  final DateTime? issuedAt;
+
+  /// `VERIFIED` or `PENDING` (a certificate on file); not drawn.
+  final String? status;
+
+  /// "Certified Supply Chain Professional (CSCP)": the code only when there is one.
+  String get title {
+    final c = code?.trim();
+    return c == null || c.isEmpty ? name : '$name ($c)';
+  }
+
+  /// "ASCM · 2019": either part alone when the other is missing; null when both are.
+  String? get issuedLine {
+    final by = issuer?.trim();
+    final parts = [if (by != null && by.isNotEmpty) by, if (issuedAt != null) '${issuedAt!.toLocal().year}'];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+}
+
+/// A mentor in the same field, as Similar Mentors lists them (`GET /mentorship/mentors/:id/similar`).
+class SimilarMentor {
+  const SimilarMentor({required this.id, required this.name, this.headline, this.photo});
+
+  /// The mentor profile's id, what their page opens by.
+  final String id;
+  final String name;
+  final String? headline;
+  final FeedPicture? photo;
+}
+
 class MentorProfile {
   const MentorProfile({
     required this.id,
@@ -215,6 +260,8 @@ class MentorProfile {
     this.capacity = 0,
     this.yearsLabel,
     this.slotLabel,
+    this.credentials = const [],
+    this.claimedCodes = const [],
   });
 
   final String id;
@@ -240,10 +287,10 @@ class MentorProfile {
   final int? yearsExperience;
   final String? city;
 
-  /// "Video", "In Person"…
+  /// "Video Call", "In Person"…: the ways the mentor meets in the app's one map's words (`meetingModes`).
   final List<String> modes;
 
-  /// The same modes as the API names them (`VIDEO`, `IN_PERSON`…), for a request.
+  /// The same modes as the API names them (`VIDEO`, `IN_PERSON`…), for a request, the hero's glyphs and any rule.
   final List<String> modeKeys;
   final List<String> languages;
   final List<String> competencies;
@@ -268,11 +315,33 @@ class MentorProfile {
   /// label from [availability] at render time.
   final String? slotLabel;
 
+  /// What the mentor evidenced (`credentials`), drawn under Credentials.
+  final List<MentorCredential> credentials;
+
+  /// The codes the mentor typed on their profile (`certifications`), evidenced or not.
+  final List<String> claimedCodes;
+
+  /// The claimed codes no credential above carries (compared upper-case), drawn as chips under Credentials, as the
+  /// website's `CredentialsSection` does.
+  List<String> get selfDeclaredCodes {
+    final evidenced = {
+      for (final c in credentials)
+        if (c.code != null && c.code!.trim().isNotEmpty) c.code!.trim().toUpperCase(),
+    };
+    return [
+      for (final code in claimedCodes)
+        if (code.trim().isNotEmpty && !evidenced.contains(code.trim().toUpperCase())) code.trim(),
+    ];
+  }
+
+  /// Whether the Credentials section has anything to draw.
+  bool get hasCredentials => credentials.isNotEmpty || selfDeclaredCodes.isNotEmpty;
+
   String get name => '$firstName $lastName'.trim();
 
   /// How the mentor meets: "Hybrid" when they offer both a meeting in person
   /// and a remote one (the design's "Hyderabad (Hybrid)"), else the modes
-  /// themselves ("Video / Phone", "In Person").
+  /// themselves ("Video Call / Phone", "In Person").
   String? get meetingLabel {
     if (modes.isEmpty) return null;
     final inPerson = modes.contains('In Person');
@@ -323,6 +392,8 @@ class MentorProfile {
     capacity: capacity,
     yearsLabel: yearsLabel,
     slotLabel: slotLabel,
+    credentials: credentials,
+    claimedCodes: claimedCodes,
   );
 }
 

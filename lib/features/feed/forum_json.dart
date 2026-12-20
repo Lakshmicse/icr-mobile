@@ -68,7 +68,7 @@ class ForumJson {
       subcategoryKey: _map(row['subcategory'])?['key'] as String?,
       audience: postAudienceFromApi(row['audience']),
       commentScope: commentScopeFromApi(row['commentScope'], commentsOff: row['commentsOff']),
-      repostOf: _repostOf(_map(row['repostOf'])),
+      repostOf: _repostOf(_map(row['repostOf']), following: following),
       original: originalJson == null ? null : post(originalJson, following: following),
       myRepostId: row['myRepostId'] as String?,
       repostGone: row['repostGone'] == true,
@@ -81,6 +81,7 @@ class ForumJson {
       heldForGroup: row['heldForGroup'] == true,
       latestReply: _latestReply(_map(row['latestReply'])),
       reason: reason(_map(row['timeline'])),
+      groupPinned: row['groupPinned'] == true,
     );
   }
 
@@ -196,20 +197,24 @@ class ForumJson {
     return counts;
   }
 
-  RepostedPost? _repostOf(Map<String, dynamic>? json) {
+  /// The post a repost with words carries. Its "+ Follow" ([RepostedPost.showFollow]) is worked out as the card's own
+  /// is: offered for anyone the reader ([viewerId]) does not follow ([following]) and is not.
+  RepostedPost? _repostOf(Map<String, dynamic>? json, {Set<String> following = const {}}) {
     if (json == null || json['id'] == null || json['author'] == null) return null;
+    final by = author(json['author'] as Map<String, dynamic>);
     return RepostedPost(
       id: json['id'] as String,
       slug: json['slug'] as String? ?? '',
       title: json['title'] as String? ?? '',
       excerpt: json['excerpt'] as String? ?? '',
       kind: threadKindFromApi(json['kind'] as String?),
-      author: author(json['author'] as Map<String, dynamic>),
+      author: by,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
       images: [for (final name in json['images'] as List? ?? const []) ?picture(name as String?)],
       imageAlts: [for (final alt in json['imageAlts'] as List? ?? const []) alt is String ? alt : ''],
       videos: [for (final path in json['videos'] as List? ?? const []) ?upload(path as String?)],
       article: _article(_map(json['article'])),
+      showFollow: viewerId != null && by.id != viewerId && !following.contains(by.id),
     );
   }
 
@@ -284,6 +289,8 @@ class ForumJson {
       },
       isPrivate: json['private'] == true,
       logo: logo == null ? null : FeedPicture.network(logo),
+      // Only a group's own list sends it; elsewhere it stays unknown (null), never "not an admin".
+      authorIsAdmin: json['authorIsAdmin'] is bool ? json['authorIsAdmin'] as bool : null,
     );
   }
 

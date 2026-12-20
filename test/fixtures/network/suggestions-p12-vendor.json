@@ -1,0 +1,431 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/network/suggestions?limit=24&page=12",
+    "viewer": "vendor",
+    "viewerId": "cmuwohhe7000gmyasu76joi1p",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:32Z",
+    "ms": 112,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "115",
+      "X-RateLimit-Reset": "39",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"1e2e-O3knFwajgQ00MPovZ77jcCtoRHQ\""
+    },
+    "state": "Page 12: past the ties, ACTIVE reasons (Community reputation) among MEMBER-floor people, who carry no reason line",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": [
+    {
+      "id": "seeded-p41",
+      "profileSlug": "member-p41",
+      "firstName": "Member",
+      "lastName": "P41",
+      "avatarUrl": "/uploads/member-p41-avatar.jpg",
+      "headline": "Facilities Lead, GCC at Deloitte",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p42",
+      "profileSlug": "member-p42",
+      "firstName": "Member",
+      "lastName": "P42",
+      "avatarUrl": "/uploads/member-p42-avatar.jpg",
+      "headline": "Senior Manager, Facilities at Infosys",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p43",
+      "profileSlug": "member-p43",
+      "firstName": "Member",
+      "lastName": "P43",
+      "avatarUrl": "/uploads/member-p43-avatar.jpg",
+      "headline": "Director, Smart Buildings at Schneider Electric",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p44",
+      "profileSlug": "member-p44",
+      "firstName": "Member",
+      "lastName": "P44",
+      "avatarUrl": "/uploads/member-p44-avatar.jpg",
+      "headline": "Head of Security Operations at Prestige Group",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p45",
+      "profileSlug": "member-p45",
+      "firstName": "Member",
+      "lastName": "P45",
+      "avatarUrl": "/uploads/member-p45-avatar.jpg",
+      "headline": "Vice President, Assets at Embassy Office Parks",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p46",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P46",
+      "avatarUrl": "/uploads/member-p46-avatar.jpg",
+      "headline": "VP Sustainability at Brookfield Properties",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p47",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P47",
+      "avatarUrl": "/uploads/member-p47-avatar.jpg",
+      "headline": "Project Director at BuildCo",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "ACTIVE"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p48",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P48",
+      "avatarUrl": "/uploads/member-p48-avatar.jpg",
+      "headline": "Civil & Sustainability Engineer",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "ACTIVE"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p49",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P49",
+      "avatarUrl": "/uploads/member-p49-avatar.jpg",
+      "headline": "Lead Architect at DesignCo",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "ACTIVE"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p50",
+      "profileSlug": "member-p50",
+      "firstName": "Member",
+      "lastName": "P50",
+      "avatarUrl": null,
+      "headline": "Facilities Lead at Infosys",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "ACTIVE"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p51",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P51",
+      "avatarUrl": "/uploads/member-p51-avatar.jpg",
+      "headline": "Senior Facilities Manager at Google",
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "ACTIVE"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p52",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P52",
+      "avatarUrl": "/uploads/member-p52-avatar.jpg",
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p53",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P53",
+      "avatarUrl": "/uploads/member-p53-avatar.jpg",
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p54",
+      "profileSlug": "member-p54",
+      "firstName": "Member",
+      "lastName": "P54",
+      "avatarUrl": "/uploads/member-p54-avatar.jpg",
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p55",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P55",
+      "avatarUrl": "/uploads/member-p55-avatar.jpg",
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p56",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P56",
+      "avatarUrl": "/uploads/member-p56-avatar.jpg",
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p57",
+      "profileSlug": "member-p57",
+      "firstName": "Member",
+      "lastName": "P57",
+      "avatarUrl": "/uploads/member-p57-avatar.jpg",
+      "headline": null,
+      "company": null,
+      "coverImage": null,
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p58",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P58",
+      "avatarUrl": "/uploads/member-p58-avatar.jpg",
+      "headline": "Director, Workplace Strategy @ Microsoft",
+      "company": null,
+      "coverImage": "/uploads/member-p58-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p59",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P59",
+      "avatarUrl": "/uploads/member-p59-avatar.jpg",
+      "headline": "Senior Manager, Property Operations @ Brookfield",
+      "company": null,
+      "coverImage": "/uploads/member-p59-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p60",
+      "profileSlug": "member-p60",
+      "firstName": "Member",
+      "lastName": "P60",
+      "avatarUrl": "/uploads/member-p60-avatar.jpg",
+      "headline": "Head of Facilities @ Wipro",
+      "company": null,
+      "coverImage": "/uploads/member-p60-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p61",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P61",
+      "avatarUrl": "/uploads/member-p61-avatar.jpg",
+      "headline": "Managing Director, Integrated FM @ JLL",
+      "company": null,
+      "coverImage": "/uploads/member-p61-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p62",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P62",
+      "avatarUrl": "/uploads/member-p62-avatar.jpg",
+      "headline": "Chief Technology Officer @ Cisco",
+      "company": null,
+      "coverImage": "/uploads/member-p62-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p63",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P63",
+      "avatarUrl": "/uploads/member-p63-avatar.jpg",
+      "headline": "Lead Architect @ Tesla",
+      "company": null,
+      "coverImage": "/uploads/member-p63-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    },
+    {
+      "id": "seeded-p64",
+      "profileSlug": null,
+      "firstName": "Member",
+      "lastName": "P64",
+      "avatarUrl": "/uploads/member-p64-avatar.jpg",
+      "headline": "Operations Manager @ SpaceX",
+      "company": null,
+      "coverImage": "/uploads/member-p64-cover.jpg",
+      "nextRole": false,
+      "score": 1,
+      "reason": {
+        "signal": "MEMBER"
+      },
+      "mutualCount": 0,
+      "mutuals": []
+    }
+  ]
+}

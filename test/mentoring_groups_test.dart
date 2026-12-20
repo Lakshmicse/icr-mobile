@@ -318,6 +318,21 @@ void main() {
       expect(find.text('From site to portfolio: an open clinic'), findsOneWidget);
     });
 
+    testWidgets('the chips name each way of meeting as the cards do (the website\'s words)', (tester) async {
+      await pumpGroups(tester, GroupsWorld());
+      String chip(String mode) => tester
+          .widget<Text>(find.descendant(of: find.byKey(ValueKey('mode-$mode')), matching: find.byType(Text)))
+          .data!;
+      expect(
+        [
+          for (final m in ['VIDEO', 'PHONE', 'IN_PERSON']) chip(m),
+        ],
+        ['Video Call', 'Phone', 'In Person'],
+      );
+      expect(find.textContaining(' · Video Call'), findsWidgets, reason: "a video session's card says the same");
+      expect(find.text('Video'), findsNothing);
+    });
+
     testWidgets('Load more reads the next page and adds it', (tester) async {
       final w = GroupsWorld();
       w.sessions = [for (var i = 0; i < 14; i++) groupJson('g-$i', title: 'Clinic $i')];
@@ -348,7 +363,7 @@ void main() {
       expect(api.count('GET /mentorship/group-sessions'), 2);
       await tester.tap(find.text('From site to portfolio: an open clinic'));
       await settle(tester);
-      expect(find.text('Your Seat'), findsOneWidget);
+      expect(find.text('My Seat'), findsOneWidget);
     });
   });
 
@@ -455,7 +470,7 @@ void main() {
       expect(find.text('₹299'), findsOneWidget, reason: 'the list price, struck through');
       expect(find.text('10% member discount from Gold.'), findsOneWidget);
       await tapText(tester, 'Reserve a Seat · ₹269.10');
-      expect(find.text('Reserve Your Seat'), findsOneWidget);
+      expect(find.text('Reserve My Seat'), findsOneWidget);
       await tester.enterText(find.byKey(const ValueKey('seat-sheet-question')), 'Will there be a mock panel?');
       expect(find.byKey(const ValueKey('pay-handoff')), findsOneWidget);
       await tester.tap(find.text('Pay ₹269.10').last);
@@ -492,7 +507,7 @@ void main() {
       await tester.tap(find.text('Pay ₹299'));
       await settle(tester);
       expect(find.text('This session is sold out.'), findsOneWidget);
-      expect(find.text('Reserve Your Seat'), findsOneWidget);
+      expect(find.text('Reserve My Seat'), findsOneWidget);
     });
 
     testWidgets(
@@ -504,7 +519,9 @@ void main() {
         row['myStatus'] = 'ATTENDED';
         final (api, _) = await pumpGroup(tester, w, 'g-mine');
         expect(find.text('You attended this session.'), findsOneWidget);
+        expect(find.text('My Rating'), findsOneWidget);
         await tapText(tester, 'Rate This Session');
+        expect(find.text('My Rating'), findsNWidgets(2), reason: 'the panel and the sheet field');
         await tester.tap(find.text('Send Review'));
         await tester.pump();
         expect(find.text('Select a rating from one to five stars.'), findsOneWidget);
@@ -579,7 +596,7 @@ void main() {
       fail = false;
       await tester.tap(find.text('Try Again'));
       await settle(tester);
-      expect(find.text('Your Seat'), findsOneWidget);
+      expect(find.text('My Seat'), findsOneWidget);
       expect(api.count('GET /mentorship/group-sessions/g-clinic'), 2);
     });
   });
@@ -650,6 +667,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('programme-detail')), findsOneWidget);
+      expect(find.text('My Place'), findsOneWidget);
       expect(find.text('Cohort kick-off'), findsOneWidget);
     });
 

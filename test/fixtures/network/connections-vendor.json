@@ -1,0 +1,57 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/network/connections",
+    "viewer": "vendor",
+    "viewerId": "cmuwohhe7000gmyasu76joi1p",
+    "status": 200,
+    "capturedAt": "2026-12-15T06:07:25Z",
+    "ms": 83,
+    "headers": {
+      "Vary": "Origin",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "119",
+      "X-RateLimit-Reset": "60",
+      "Content-Type": "application/json; charset=utf-8",
+      "ETag": "W/\"293-EOT9XBXVNYf/Wf637CjcLmgwBTY\""
+    },
+    "state": "Vivek's connections, default sort=recent (newest connection first), page 1, limit 20",
+    "source": "http://localhost:3001 (local API, same network code as origin/main 8c315d8a)"
+  },
+  "body": {
+    "data": [
+      {
+        "id": "cmuwohhij000hmyas5lcsccm4",
+        "profileSlug": "bhavna-buyer",
+        "firstName": "Bhavna",
+        "lastName": "Buyer",
+        "avatarUrl": null,
+        "headline": null,
+        "company": null,
+        "coverImage": null,
+        "nextRole": false,
+        "connectedAt": "2026-11-25T06:46:37.506Z"
+      },
+      {
+        "id": "cmupai6id01ehmyzc9q8b4d7c",
+        "profileSlug": "bharat-buyer",
+        "firstName": "Bharat",
+        "lastName": "Buyer",
+        "avatarUrl": "/uploads/066be03694f7de86d61ce48a.jpg",
+        "headline": "Lead Operations Manager at TechCorp",
+        "company": "TechCorp",
+        "coverImage": "/uploads/design-home-cover_town.jpg",
+        "nextRole": false,
+        "connectedAt": "2026-11-24T08:18:15.545Z"
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 20,
+      "total": 2,
+      "totalPages": 1,
+      "hasNext": false,
+      "hasPrev": false
+    }
+  }
+}

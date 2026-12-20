@@ -1,22 +1,28 @@
 // The rows between the timeline's posts (HOME_TIMELINE.md §1.7): the rails, People you may know with Connect and its
 // full list, Groups you may like with Join; drawn as LinkedIn's modules (spec §4) over the real controller, with only
 // the API faked.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icr_mobile/features/groups/data/api_groups_repository.dart';
+import 'package:icr_mobile/features/groups/data/post_places.dart';
+import 'package:icr_mobile/features/groups/group_tips_store.dart';
+import 'package:icr_mobile/features/groups/groups_controller.dart';
+import 'package:icr_mobile/features/groups/groups_scope.dart';
 import 'package:icr_mobile/features/timeline/data/timeline_models.dart';
+import 'package:icr_mobile/features/timeline/look/li_icons.dart';
 import 'package:icr_mobile/features/timeline/look/li_look.dart';
-import 'package:icr_mobile/features/timeline/modules/groups_module.dart';
 import 'package:icr_mobile/features/timeline/modules/module_look.dart';
 import 'package:icr_mobile/features/timeline/modules/people_module.dart';
-import 'package:icr_mobile/features/timeline/modules/people_you_may_know_screen.dart';
 import 'package:icr_mobile/features/timeline/modules/rail_module.dart';
 import 'package:icr_mobile/features/timeline/modules/timeline_module.dart';
 import 'package:icr_mobile/features/timeline/timeline_controller.dart';
 
 import 'helpers/feed_fixtures.dart';
 import 'helpers/fonts.dart';
+import 'helpers/groups_harness.dart' show GroupsNavSpy, groupDetailJson;
 import 'helpers/li_phone.dart';
 import 'helpers/timeline_harness.dart';
 
@@ -26,6 +32,7 @@ void main() {
   late FakeForum api;
   late NavSpy spy;
   late TimelineController controller;
+  late GroupsNavSpy groupsSpy;
 
   List<Map<String, Object?>> people(int n, {int from = 0}) => [
     for (var i = from; i < from + n; i++)
@@ -77,14 +84,27 @@ void main() {
       ...extra,
     });
     controller = await startedTimeline(tester, timelineRepositoryOn(api));
+    // The groups feature over the same API, as `app.dart` provides it above Home: the module's Join runs its flows.
+    final groups = GroupsController(
+      ApiGroupsRepository(api: clientOn(api), viewerId: timelineViewerId),
+      timeline: controller,
+      tips: MemoryGroupTipsStore(),
+    );
+    addTearDown(groups.dispose);
+    groupsSpy = GroupsNavSpy();
     await tester.pumpWidget(
       timelineApp(
         controller,
         spy.nav,
-        ListView(
-          children: [
-            for (final entry in controller.entries.whereType<TimelineModuleEntry>()) TimelineModule(entry: entry),
-          ],
+        GroupsScope(
+          groups: groups,
+          nav: groupsSpy.nav,
+          places: GroupPostPlaces(groups),
+          child: ListView(
+            children: [
+              for (final entry in controller.entries.whereType<TimelineModuleEntry>()) TimelineModule(entry: entry),
+            ],
+          ),
         ),
       ),
     );
@@ -151,7 +171,8 @@ void main() {
       expect(find.textContaining('Make your profile public'), findsOneWidget);
     });
 
-    testWidgets('a row opens the person; the title row and Show all open the whole list', (tester) async {
+    // The whole list is My Network's (docs/network/NETWORK.md D15): the title row and Show all go to its tab.
+    testWidgets('a row opens the person; the title row and Show all go to the My Network tab', (tester) async {
       await pumpModules(tester);
       await tester.tap(byKeyName('module-row:people:p2'));
       await tester.pumpAndSettle();
@@ -159,14 +180,11 @@ void main() {
 
       await tester.tap(byKeyName('module-all:people'));
       await settleTimeline(tester);
-      expect(find.byType(PeopleYouMayKnowScreen), findsOneWidget);
-      await tester.tap(byKeyName('people-back'));
-      await tester.pumpAndSettle();
-      expect(find.byType(PeopleYouMayKnowScreen), findsNothing);
+      expect(spy.of('path'), ['/network']);
 
       await tester.tap(find.text('People you may know'));
       await settleTimeline(tester);
-      expect(find.byType(PeopleYouMayKnowScreen), findsOneWidget);
+      expect(spy.of('path'), ['/network', '/network']);
     });
 
     testWidgets('a mutual connection reads as the website words it, with their face; "Active" with the clock', (
@@ -194,72 +212,12 @@ void main() {
     });
   });
 
-  group('the whole People you may know list', () {
-    testWidgets('pages until a page adds nobody, and a Connect there is the module\'s too', (tester) async {
-      await pumpModules(
-        tester,
-        extra: {
-          'GET /network/suggestions': (o) => switch (o.queryParameters['page'] ?? 1) {
-            1 => o.queryParameters['limit'] == 8 ? people(8) : people(20),
-            2 => people(20, from: 20),
-            // Portal `main` ignores `page`: the first page again adds nobody, and the list ends.
-            _ => people(20),
-          },
-        },
-      );
-      await tester.tap(byKeyName('module-all:people'));
-      await settleTimeline(tester);
-      expect(byKeyName('people-list'), findsOneWidget);
-      expect(find.text('People you may know'), findsOneWidget);
-      for (var i = 0; i < 12; i++) {
-        await tester.drag(byKeyName('people-list'), const Offset(0, -900));
-        await settleTimeline(tester);
-      }
-      final pages = [for (final o in api.to('GET', '/network/suggestions')) o.queryParameters['page'] ?? 1];
-      expect(pages, [1, 1, 2, 3], reason: 'the module, then the list until a page adds nobody');
-      expect(byKeyName('module-row:people-list:p39'), findsOneWidget);
-      await tester.tap(byKeyName('module-action:people-list:p30'));
-      await settleTimeline(tester);
-      expect(
-        find.descendant(of: byKeyName('module-action:people-list:p30'), matching: find.text('Pending')),
-        findsOneWidget,
-      );
-
-      await tester.drag(byKeyName('people-list'), const Offset(0, 40000));
-      await tester.pumpAndSettle();
-      await tester.tap(byKeyName('module-action:people-list:p0'));
-      await settleTimeline(tester);
-      expect(controller.people.first.state, ConnectState.pending, reason: 'the module shows it too');
-      expect(
-        find.descendant(of: byKeyName('module-action:people-list:p0'), matching: find.text('Pending')),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('a failed page says so and Try again reads it again', (tester) async {
-      var fail = true;
-      await pumpModules(
-        tester,
-        extra: {
-          'GET /network/suggestions': (o) => o.queryParameters['limit'] == 8
-              ? people(3)
-              : fail
-              ? (500, '{"statusCode":500,"message":"The network is down."}')
-              : people(20, from: 10),
-        },
-      );
-      await tester.tap(byKeyName('module-all:people'));
-      await settleTimeline(tester);
-      expect(find.text('The network is down.'), findsOneWidget);
-      fail = false;
-      await tester.tap(byKeyName('people-retry'));
-      await settleTimeline(tester);
-      expect(byKeyName('module-row:people-list:p10'), findsOneWidget);
-    });
-  });
-
   group('Groups you may like', () {
-    testWidgets('each group with its logo, members, type and reason; the row and Show all go to the website', (
+    Finder toast(String text) => find.descendant(of: byKeyName('li-toast'), matching: find.text(text));
+    Finder pillWord(String id, String word) =>
+        find.descendant(of: byKeyName('module-action:groups:$id'), matching: find.text(word));
+
+    testWidgets('each group with its logo, members, type and reason; a row opens the group; no Show all, no arrow', (
       tester,
     ) async {
       await pumpModules(tester);
@@ -269,43 +227,75 @@ void main() {
       expect(find.text('12 members • Private group'), findsOneWidget);
       expect(find.text('3 of your connections are members'), findsOneWidget);
       expect(find.text('About ESG, which you follow'), findsOneWidget);
+      // GROUPS.md decision 58: the Groups page is the drawer's row, so the module has no way to "show all".
+      expect(byKeyName('module-all:groups'), findsNothing);
+      expect(find.text('Show all'), findsNWidgets(2), reason: "the people's and the jobs' modules keep theirs");
+      final arrows = find.descendant(
+        of: byKeyName('module:groups'),
+        matching: find.byWidgetPredicate((w) => w is LiIcon && w.glyph == LiGlyph.arrowRight),
+      );
+      expect(arrows, findsNothing, reason: 'no title arrow');
+      await tester.tap(find.text('Groups you may like'));
+      await tester.pumpAndSettle();
+      expect(spy.of('path'), isEmpty, reason: 'the title row leads nowhere');
 
       await tester.tap(byKeyName('module-row:groups:g1'));
-      await tester.tap(byKeyName('module-all:groups'));
       await tester.pumpAndSettle();
-      expect(spy.of('path'), ['/groups/slug-g1', GroupsModule.directoryPath]);
+      expect(spy.of('path'), ['/groups/slug-g1'], reason: "the site router opens the app's own group page");
     });
 
-    testWidgets('Join reads Joined; a group whose managers decide asks for a note and reads Requested', (tester) async {
-      await pumpModules(tester);
-      await tester.tap(byKeyName('module-action:groups:g1'));
-      await settleTimeline(tester);
-      expect(api.to('POST', '/groups/slug-g1/join'), hasLength(1));
-      expect(find.descendant(of: byKeyName('module-action:groups:g1'), matching: find.text('Joined')), findsOneWidget);
+    testWidgets(
+      'Join runs the groups flow: "Group successfully joined." and Joined; a group whose managers decide asks '
+      'for a note, says the request was sent and reads Requested',
+      (tester) async {
+        await pumpModules(tester);
+        await tester.tap(byKeyName('module-action:groups:g1'));
+        await settleTimeline(tester);
+        expect(api.to('POST', '/groups/slug-g1/join'), hasLength(1));
+        expect(jsonDecode(jsonEncode(api.to('POST', '/groups/slug-g1/join').single.data)), <String, Object?>{});
+        expect(toast('Group successfully joined.'), findsOneWidget);
+        expect(pillWord('g1', 'Joined'), findsOneWidget);
 
+        await tester.tap(byKeyName('module-action:groups:g2'));
+        await tester.pumpAndSettle();
+        expect(find.text('Ask to join Net-Zero Buildings'), findsOneWidget);
+        expect(
+          find.text("This group's managers decide who joins. You can tell them a little about yourself."),
+          findsOneWidget,
+        );
+        await tester.enterText(byKeyName('group-join-note'), 'I run two chiller plants.');
+        await tester.tap(byKeyName('group-join-send'));
+        await settleTimeline(tester);
+        final asked = api.to('POST', '/groups/slug-g2/join').single;
+        expect(jsonDecode(jsonEncode(asked.data)), {'note': 'I run two chiller plants.'});
+        expect(toast('Your request to join Net-Zero Buildings has been sent to its managers.'), findsOneWidget);
+        expect(pillWord('g2', 'Requested'), findsOneWidget);
+      },
+    );
+
+    testWidgets("the note's field is a line, not a box", (tester) async {
+      await pumpModules(tester);
       await tester.tap(byKeyName('module-action:groups:g2'));
       await tester.pumpAndSettle();
-      expect(find.text('Ask to join Net-Zero Buildings'), findsOneWidget);
-      expect(
-        find.text("This group's managers decide who joins. You can tell them a little about yourself."),
-        findsOneWidget,
-      );
-      await tester.enterText(byKeyName('group-join-note'), 'I run two chiller plants.');
-      await tester.tap(byKeyName('group-join-send'));
-      await settleTimeline(tester);
-      final asked = api.to('POST', '/groups/slug-g2/join').single;
-      expect(jsonDecode(jsonEncode(asked.data)), {'note': 'I run two chiller plants.'});
-      expect(
-        find.descendant(of: byKeyName('module-action:groups:g2'), matching: find.text('Requested')),
-        findsOneWidget,
-      );
+      final field = tester.widget<TextField>(byKeyName('group-join-note'));
+      final rest = field.decoration!.enabledBorder! as UnderlineInputBorder;
+      final focused = field.decoration!.focusedBorder! as UnderlineInputBorder;
+      expect(rest.borderSide.color, const Color(0xFF404040));
+      expect(rest.borderSide.width, 1);
+      expect(focused.borderSide.color, const Color(0xFF0A66C2));
+      expect(focused.borderSide.width, 2);
+      await tester.tap(byKeyName('group-join-cancel'));
+      await tester.pumpAndSettle();
     });
 
-    testWidgets('cancelling the note sends nothing; Joined offers to leave', (tester) async {
+    testWidgets("cancelling the note sends nothing; Joined leaves and Requested withdraws, each in LinkedIn's dialog", (
+      tester,
+    ) async {
       await pumpModules(
         tester,
         extra: {
-          'POST /groups/slug-g1/leave': (_) => {'left': true},
+          'POST /groups/slug-g1/leave': (_) => groupDetailJson('g1', 'Chiller Plant Operators', members: 1203),
+          'POST /groups/slug-g2/leave': (_) => groupDetailJson('g2', 'Net-Zero Buildings', visibility: 'PRIVATE'),
         },
       );
       await tester.tap(byKeyName('module-action:groups:g2'));
@@ -313,16 +303,67 @@ void main() {
       await tester.tap(byKeyName('group-join-cancel'));
       await settleTimeline(tester);
       expect(api.to('POST', '/groups/slug-g2/join'), isEmpty);
+      expect(pillWord('g2', 'Join'), findsOneWidget);
 
       await tester.tap(byKeyName('module-action:groups:g1'));
       await settleTimeline(tester);
       await tester.tap(byKeyName('module-action:groups:g1'));
       await tester.pumpAndSettle();
       expect(find.text('Leave Chiller Plant Operators?'), findsOneWidget);
-      await tester.tap(byKeyName('confirm-yes'));
+      expect(
+        find.text('You will no longer receive updates from this group. Would you still like to leave this group?'),
+        findsOneWidget,
+      );
+      await tester.tap(byKeyName('li-dialog-confirm'));
       await settleTimeline(tester);
       expect(api.to('POST', '/groups/slug-g1/leave'), hasLength(1));
-      expect(find.descendant(of: byKeyName('module-action:groups:g1'), matching: find.text('Join')), findsOneWidget);
+      expect(toast('You have left the group.'), findsOneWidget);
+      expect(pillWord('g1', 'Join'), findsOneWidget);
+
+      await tester.tap(byKeyName('module-action:groups:g2'));
+      await tester.pumpAndSettle();
+      await tester.enterText(byKeyName('group-join-note'), '');
+      await tester.tap(byKeyName('group-join-send'));
+      await settleTimeline(tester);
+      expect(pillWord('g2', 'Requested'), findsOneWidget);
+      await tester.tap(byKeyName('module-action:groups:g2'));
+      await tester.pumpAndSettle();
+      expect(find.text('Withdraw your request?'), findsOneWidget);
+      expect(
+        find.text('Your request to join Net-Zero Buildings will be taken back. You can ask again later.'),
+        findsOneWidget,
+      );
+      // Cancel first: nothing is sent and the request stands.
+      await tester.tap(byKeyName('li-dialog-cancel'));
+      await settleTimeline(tester);
+      expect(api.to('POST', '/groups/slug-g2/leave'), isEmpty);
+      await tester.tap(byKeyName('module-action:groups:g2'));
+      await tester.pumpAndSettle();
+      await tester.tap(byKeyName('li-dialog-confirm'));
+      await settleTimeline(tester);
+      expect(api.to('POST', '/groups/slug-g2/leave'), hasLength(1));
+      expect(toast('Request withdrawn.'), findsOneWidget);
+      expect(pillWord('g2', 'Join'), findsOneWidget);
+    });
+
+    testWidgets('while the call is on its way the pill waits with its words kept, and a second tap sends nothing', (
+      tester,
+    ) async {
+      final answer = Completer<Object?>();
+      await pumpModules(tester, extra: {'POST /groups/slug-g1/join': (_) => answer.future});
+      await tester.tap(byKeyName('module-action:groups:g1'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+      expect(pillWord('g1', 'Join'), findsOneWidget, reason: 'nothing optimistic');
+      expect(tester.widget<LiPill>(byKeyName('module-action:groups:g1')).onTap, isNull);
+      await tester.tap(byKeyName('module-action:groups:g1'));
+      await tester.pump();
+      expect(spy.of('path'), isEmpty, reason: 'the waiting pill keeps the tap: it does not open the row');
+      answer.complete({'outcome': 'JOINED'});
+      await settleTimeline(tester);
+      expect(api.to('POST', '/groups/slug-g1/join'), hasLength(1));
+      expect(pillWord('g1', 'Joined'), findsOneWidget);
+      expect(groupsSpy.calls, isEmpty, reason: 'no welcome note was found, so no welcome screen');
     });
   });
 

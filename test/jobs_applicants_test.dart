@@ -110,7 +110,7 @@ void main() {
       await openPipeline(tester);
       expect(find.text('All 6'), findsOneWidget);
       expect(find.text('Applied 2'), findsOneWidget);
-      expect(find.text('In Review 1'), findsOneWidget);
+      expect(find.text('Screening 1'), findsOneWidget);
       expect(find.text('Interview 1'), findsOneWidget);
       expect(find.text('Offer 1'), findsOneWidget);
       // The tabs run sideways: at the app's 13 sp label size the last ones are past the edge until it is dragged.
@@ -119,7 +119,7 @@ void main() {
       expect(find.text('Hired 0'), findsOneWidget);
       await tester.drag(find.text('Hired 0'), const Offset(-400, 0));
       await tester.pumpAndSettle();
-      expect(find.text('Not Selected 1'), findsOneWidget);
+      expect(find.text('Rejected 1'), findsOneWidget);
     });
 
     testWidgets('a row says who they are, how well they match, and where they stand', (tester) async {
@@ -147,7 +147,7 @@ void main() {
       expect(find.text('Offer sent, awaiting reply'), findsOneWidget);
     });
 
-    testWidgets('a stage tab shows that stage, and an empty one says so and offers everyone back', (tester) async {
+    testWidgets('a stage tab shows that stage, and an empty one says so in the website\'s words', (tester) async {
       final (repo, _, _) = await openPipeline(tester);
       await tapKey(tester, 'stage-INTERVIEW');
       expect(repo.applicantQueries.last.stage, 'INTERVIEW');
@@ -156,9 +156,12 @@ void main() {
 
       await tapKey(tester, 'stage-HIRED');
       expect(find.byKey(_k('applicants-empty')), findsOneWidget);
-      expect(find.text('No Matching Applicants'), findsOneWidget);
-      await tester.tap(find.text('Show All Applicants'));
+      expect(find.text('No Hires Yet'), findsOneWidget);
+      expect(find.text('No hires yet. Accepted offers land here automatically.'), findsOneWidget);
+      expect(find.byType(OutlinedButton), findsNothing, reason: 'nothing to clear: the All tab is the way back');
+      await tester.drag(find.byKey(_k('stage-HIRED')), const Offset(600, 0));
       await tester.pumpAndSettle();
+      await tapKey(tester, 'stage-all');
       expect(repo.applicantQueries.last.stage, isNull);
       expect(find.byKey(_k('applicant-app-aarav')), findsOneWidget);
     });
@@ -252,7 +255,7 @@ void main() {
     testWidgets('the menu offers only the moves the API allows from their stage', (tester) async {
       await openPipeline(tester);
       await menu(tester, 'app-aarav');
-      expect(find.text('Move to Review'), findsOneWidget);
+      expect(find.text('Move to Screening'), findsOneWidget);
       expect(find.text('Move to Interview'), findsOneWidget);
       expect(find.text('Reject'), findsOneWidget);
       expect(find.text('Move to Offer'), findsNothing);
@@ -262,7 +265,7 @@ void main() {
       await menu(tester, 'app-sanjana');
       expect(find.text('Move to Offer'), findsOneWidget);
       expect(find.text('Reject'), findsOneWidget);
-      expect(find.text('Move to Review'), findsNothing);
+      expect(find.text('Move to Screening'), findsNothing);
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
 
@@ -271,25 +274,23 @@ void main() {
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
 
-      await menu(tester, 'app-harsh');
-      expect(find.text('Move to Review'), findsOneWidget);
-      expect(find.text('Move to Interview'), findsOneWidget);
-      expect(find.text('Reject'), findsNothing, reason: 'already not selected');
+      // A rejection is final: nothing leads out of Rejected, so the row has no menu at all.
+      expect(find.byKey(_k('applicant-menu-app-harsh')), findsNothing);
     });
 
     testWidgets('a move shows at once, the counts follow, and the API is told', (tester) async {
       final (repo, _, _) = await openPipeline(tester);
       await menu(tester, 'app-aarav');
-      await tester.tap(find.text('Move to Review'));
+      await tester.tap(find.text('Move to Screening'));
       await tester.pumpAndSettle();
       expect(repo.moves.single, (id: 'app-aarav', stage: 'SCREENING', note: null));
       expect(
-        find.descendant(of: find.byKey(_k('applicant-app-aarav')), matching: find.text('In Review')),
+        find.descendant(of: find.byKey(_k('applicant-app-aarav')), matching: find.text('Screening')),
         findsOneWidget,
       );
-      expect(find.text('Aarav Khanna moved to in review.'), findsOneWidget);
+      expect(find.text('Aarav Khanna moved to screening.'), findsOneWidget);
       expect(find.text('Applied 1'), findsOneWidget);
-      expect(find.text('In Review 2'), findsOneWidget);
+      expect(find.text('Screening 2'), findsOneWidget);
     });
 
     testWidgets('on a stage tab, a moved applicant leaves the tab', (tester) async {
@@ -302,26 +303,32 @@ void main() {
       expect(find.byKey(_k('applicant-app-divya')), findsOneWidget);
     });
 
-    testWidgets('Reject asks for a reason first: Cancel does nothing, Reject sends it with the move', (tester) async {
+    testWidgets('Reject asks for a reason first: the X does nothing, Reject sends it with the move', (tester) async {
       final (repo, _, _) = await openPipeline(tester);
       await menu(tester, 'app-aarav');
       await tester.tap(find.text('Reject'));
       await tester.pumpAndSettle();
-      expect(find.byKey(_k('stage-note-dialog')), findsOneWidget);
+      expect(find.byKey(_k('reject-sheet')), findsOneWidget);
       expect(find.text('Reject Aarav Khanna?'), findsOneWidget);
-      await tester.tap(find.byKey(_k('stage-note-cancel')));
+      await tester.tap(find.byKey(_k('sheet-close')));
       await tester.pumpAndSettle();
       expect(repo.moves, isEmpty);
 
       await menu(tester, 'app-aarav');
       await tester.tap(find.text('Reject'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(_k('stage-note')), 'Not enough audit experience');
-      await tester.tap(find.byKey(_k('stage-note-confirm')));
+      await tester.tap(find.byKey(_k('reject-reason-EXPERIENCE')));
+      await tester.pump();
+      await tester.tap(find.byKey(_k('reject-confirm')));
       await tester.pumpAndSettle();
-      expect(repo.moves.single, (id: 'app-aarav', stage: 'REJECTED', note: 'Not enough audit experience'));
+      expect(repo.moves.single, (id: 'app-aarav', stage: 'REJECTED', note: null));
+      expect(repo.rejections.single.reason, 'EXPERIENCE');
       expect(
-        find.descendant(of: find.byKey(_k('applicant-app-aarav')), matching: find.text('Not Selected')),
+        find.descendant(of: find.byKey(_k('applicant-app-aarav')), matching: find.text('Rejected')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byKey(_k('applicant-app-aarav')), matching: find.text('Not enough experience')),
         findsOneWidget,
       );
     });
@@ -330,7 +337,7 @@ void main() {
       final repo = SpyHiring()..failures['moveStage'] = ApiError('That move is not allowed from here.');
       await openPipeline(tester, repo: repo);
       await menu(tester, 'app-aarav');
-      await tester.tap(find.text('Move to Review'));
+      await tester.tap(find.text('Move to Screening'));
       await tester.pumpAndSettle();
       expect(find.text('That move is not allowed from here.'), findsOneWidget);
       expect(
@@ -374,7 +381,7 @@ void main() {
       await tester.tap(find.byIcon(Symbols.arrow_back));
       await tester.pumpAndSettle();
       expect(
-        find.descendant(of: find.byKey(_k('applicant-app-aarav')), matching: find.text('In Review')),
+        find.descendant(of: find.byKey(_k('applicant-app-aarav')), matching: find.text('Screening')),
         findsOneWidget,
       );
     });
@@ -494,17 +501,17 @@ void main() {
   group('what the team can do from an application', () {
     Finder action(String key) => find.byKey(_k(key));
 
-    testWidgets('a new application: review, interview, book, message, reject', (tester) async {
+    testWidgets('a new application: screening, interview, book, offer, message, reject', (tester) async {
       await openDetail(tester, 'app-aarav');
       expect(action('detail-move-SCREENING'), findsOneWidget);
       expect(action('detail-move-INTERVIEW'), findsOneWidget);
       expect(action('detail-schedule'), findsOneWidget);
       expect(action('detail-message'), findsOneWidget);
       expect(action('detail-reject'), findsOneWidget);
-      expect(action('detail-offer'), findsNothing, reason: 'no offer before they are in review');
+      expect(action('detail-offer'), findsOneWidget, reason: 'the website\'s OFFERABLE_STAGES include Applied');
     });
 
-    testWidgets('one in review can also be offered', (tester) async {
+    testWidgets('one in screening can also be offered', (tester) async {
       await openDetail(tester, 'app-nisha');
       expect(action('detail-move-INTERVIEW'), findsOneWidget);
       expect(action('detail-offer'), findsOneWidget);
@@ -521,41 +528,47 @@ void main() {
       expect(find.text('Sent'), findsOneWidget);
     });
 
-    testWidgets('one who was not selected can be moved back, not rejected again', (tester) async {
+    testWidgets('a rejected applicant can only be messaged: a rejection is final', (tester) async {
       await openDetail(tester, 'app-harsh');
-      expect(action('detail-move-SCREENING'), findsOneWidget);
-      expect(action('detail-move-INTERVIEW'), findsOneWidget);
+      expect(action('detail-message'), findsOneWidget);
+      expect(action('detail-move-SCREENING'), findsNothing);
+      expect(action('detail-move-INTERVIEW'), findsNothing);
       expect(action('detail-reject'), findsNothing);
       expect(action('detail-schedule'), findsNothing);
+      expect(action('detail-offer'), findsNothing);
     });
 
     testWidgets('a move updates the stage, the next steps, the trail, and the pipeline row', (tester) async {
       final (repo, _, _, changes) = await openDetail(tester, 'app-aarav');
       await tapKey(tester, 'detail-move-SCREENING');
       expect(repo.moves.single, (id: 'app-aarav', stage: 'SCREENING', note: null));
-      expect(find.descendant(of: find.byKey(_k('detail-stage')), matching: find.text('In Review')), findsOneWidget);
-      expect(find.text('Moved from applied to in review'), findsOneWidget);
-      expect(find.text('Aarav Khanna moved to in review.'), findsOneWidget);
-      expect(action('detail-offer'), findsOneWidget, reason: 'in review: an offer is possible');
+      expect(find.descendant(of: find.byKey(_k('detail-stage')), matching: find.text('Screening')), findsOneWidget);
+      expect(find.text('Moved from applied to screening'), findsOneWidget);
+      expect(find.text('Aarav Khanna moved to screening.'), findsOneWidget);
+      expect(action('detail-offer'), findsOneWidget, reason: 'in screening: an offer is still possible');
       expect(changes.last.stage, 'SCREENING');
     });
 
     testWidgets('Reject asks why, and sends the reason with the move', (tester) async {
       final (repo, _, _, _) = await openDetail(tester, 'app-aarav');
       await tapKey(tester, 'detail-reject');
-      expect(find.byKey(_k('stage-note-dialog')), findsOneWidget);
-      await tester.tap(find.byKey(_k('stage-note-cancel')));
+      expect(find.byKey(_k('reject-sheet')), findsOneWidget);
+      await tester.tap(find.byKey(_k('sheet-close')));
       await tester.pumpAndSettle();
       expect(repo.moves, isEmpty);
 
       await tapKey(tester, 'detail-reject');
-      await tester.enterText(find.byKey(_k('stage-note')), 'Not a fit');
-      await tester.tap(find.byKey(_k('stage-note-confirm')));
+      await tester.tap(find.byKey(_k('reject-reason-OTHER')));
+      await tester.pump();
+      await tester.tap(find.byKey(_k('reject-send')));
+      await tester.pump();
+      await tester.tap(find.byKey(_k('reject-confirm')));
       await tester.pumpAndSettle();
-      expect(repo.moves.single, (id: 'app-aarav', stage: 'REJECTED', note: 'Not a fit'));
-      expect(find.descendant(of: find.byKey(_k('detail-stage')), matching: find.text('Not Selected')), findsOneWidget);
+      expect(repo.moves.single, (id: 'app-aarav', stage: 'REJECTED', note: null));
+      expect(repo.rejections.single, (id: 'app-aarav', reason: 'OTHER', message: null));
+      expect(find.descendant(of: find.byKey(_k('detail-stage')), matching: find.text('Rejected')), findsOneWidget);
       expect(action('detail-reject'), findsNothing);
-      expect(find.text('Moved from applied to not selected: Not a fit'), findsOneWidget);
+      expect(find.text('Moved from applied to rejected'), findsOneWidget);
     });
 
     testWidgets('a move the API refuses shows its sentence and changes nothing', (tester) async {

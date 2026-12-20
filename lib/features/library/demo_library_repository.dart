@@ -321,6 +321,15 @@ class DemoLibraryRepository implements LibraryRepository {
   @override
   Future<int> myUploadCount() async => _docs.where((d) => d.uploaderId == meId).length;
 
+  /// The member's documents, newest first as the API reads them, counted as the API counts the library's chips.
+  @override
+  Future<LibraryFacets> myFacets() async {
+    calls.add('myFacets');
+    final mine = _docs.where((d) => d.uploaderId == meId).toList()
+      ..sort((a, b) => (b.createdAt ?? now).compareTo(a.createdAt ?? now));
+    return LibraryFacets.of(mine);
+  }
+
   @override
   Future<LibraryDocument> document(String id) async {
     calls.add('document:$id');

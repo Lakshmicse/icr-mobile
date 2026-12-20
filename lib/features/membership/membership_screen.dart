@@ -100,14 +100,15 @@ class _MembershipScreenState extends State<MembershipScreen> {
     if (mounted) showMessage(context, paymentMessage(outcome, what: 'Your plan'));
   }
 
-  /// "Talk to us": the app's contact form, set to membership and naming the plan (the website's `talkToUsHref`).
+  /// "Talk to us" (the button reads Contact Us): the app's contact form, naming the plan, on "Something Else". The
+  /// website's `talkToUsHref` sends `?topic=MEMBERSHIP`, which it has filed under OTHER since 9 Nov 2026.
   void _talkToUs(MembershipPlan plan) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (route) => contactRoute(
           route,
           subject: '${_c.audience.label} ${plan.name} plan',
-          topic: ContactTopic.membership,
+          topic: ContactTopic.other,
           onBell: () => openNotifications(route),
         ),
       ),

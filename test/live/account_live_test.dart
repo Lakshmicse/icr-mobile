@@ -33,7 +33,7 @@ import 'package:icr_mobile/features/account/saved/saved_repository.dart';
 import 'package:icr_mobile/features/auth/recovery_repository.dart';
 import 'package:icr_mobile/features/contact/api_contact_repository.dart';
 import 'package:icr_mobile/features/contact/contact_models.dart';
-import 'package:icr_mobile/features/network/api_network_repository.dart';
+import 'package:icr_mobile/features/network/connections/api_connections_repository.dart';
 import 'package:icr_mobile/features/auth/your_work_step.dart';
 
 import 'live.dart';
@@ -1119,33 +1119,33 @@ void main() {
   // ---------------------------------------------------------------------------------------------------
 
   group('network', () {
-    liveTest('the four lists parse, and a follow from suggestions shows in Following until it is taken back', () async {
-      final repo = ApiNetworkRepository(api: await liveClient(bharat));
-      final me = await repo.viewerId();
-      expect(me, isNotEmpty);
-      final feed = await repo.feed();
-      expect(feed.total, greaterThanOrEqualTo(0));
-      for (final post in feed.items) {
-        expect(post.title, isNotEmpty);
-        expect(post.author.name, isNotEmpty);
-      }
-      final following = await repo.following();
-      expect(following.items, isNotEmpty);
-      final followers = await repo.followers(me);
-      expect(followers.total, greaterThan(0));
-      final suggestions = await repo.suggestions();
-      expect(suggestions, isNotEmpty);
-      final pick = suggestions.firstWhere((p) => !following.items.any((f) => f.id == p.id));
-      expect(pick.reason, isNotNull);
-      try {
-        final counts = await repo.follow(pick.id);
-        expect(counts.viewerFollows, isTrue);
-        expect((await repo.following()).items.map((p) => p.id), contains(pick.id));
-      } finally {
-        await repo.unfollow(pick.id);
-      }
-      expect((await repo.following()).items.map((p) => p.id), isNot(contains(pick.id)));
-    });
+    // My Network's source (NETWORK.md D14: the follow-only network package is retired).
+    liveTest(
+      'the summary and lists parse, and a follow from suggestions shows in Following until it is taken back',
+      () async {
+        final client = await liveClient(bharat);
+        final repo = ApiConnectionsRepository(api: client);
+        final me = (await ApiAccountRepository(api: client).myProfile()).id;
+        expect(me, isNotEmpty);
+        final summary = await repo.summary();
+        expect(summary.connections, greaterThanOrEqualTo(0));
+        final following = await repo.myFollowing(outsideConnections: false);
+        expect(following.rows, isNotEmpty);
+        final followers = await repo.myFollowers(me);
+        expect(followers.total, greaterThan(0));
+        final suggestions = (await repo.suggestions()).people;
+        expect(suggestions, isNotEmpty);
+        final pick = suggestions.firstWhere((p) => !following.rows.any((f) => f.id == p.id));
+        try {
+          final counts = await repo.follow(pick.id);
+          expect(counts.viewerFollows, isTrue);
+          expect((await repo.myFollowing(outsideConnections: false)).rows.map((p) => p.id), contains(pick.id));
+        } finally {
+          await repo.unfollow(pick.id);
+        }
+        expect((await repo.myFollowing(outsideConnections: false)).rows.map((p) => p.id), isNot(contains(pick.id)));
+      },
+    );
   });
 
   group('contact', () {
@@ -1168,7 +1168,7 @@ void main() {
         );
         expect(id, isNotEmpty);
         final bad = await refusalOf(
-          repo.send(const ContactMessage(name: 'X', email: 'not-an-email', topic: ContactTopic.support, message: 'Hi')),
+          repo.send(const ContactMessage(name: 'X', email: 'not-an-email', topic: ContactTopic.other, message: 'Hi')),
         );
         expect(bad.statusCode, 400);
         expect(bad.message, isNotEmpty);

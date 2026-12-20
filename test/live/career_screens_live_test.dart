@@ -10,13 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/features/career/api_career_repository.dart';
 import 'package:icr_mobile/features/career/application_detail_screen.dart';
 import 'package:icr_mobile/features/career/career_hub_screen.dart';
-import 'package:icr_mobile/features/career/company_insights_controller.dart';
 import 'package:icr_mobile/features/career/company_insights_screen.dart';
 import 'package:icr_mobile/features/career/interviews_screen.dart';
 import 'package:icr_mobile/features/career/invitations_screen.dart';
 import 'package:icr_mobile/features/career/job_alerts_screen.dart';
 import 'package:icr_mobile/features/career/my_applications_screen.dart';
 import 'package:icr_mobile/features/career/saved_jobs_screen.dart';
+import 'package:icr_mobile/features/company_page/company_page_models.dart';
 import 'package:icr_mobile/features/jobs/api_jobs_repository.dart';
 
 import '../helpers/fonts.dart';
@@ -51,20 +51,18 @@ void main() {
 
       // The header: the name and the line under it come from GET /companies/:id.
       expect(find.text('Global Infra Solutions'), findsWidgets);
-      expect(find.byKey(const ValueKey('header-rating')), findsOneWidget, reason: 'it has approved reviews');
+      expect(find.byKey(const ValueKey('hero-rating')), findsOneWidget, reason: 'it has approved reviews');
 
-      // Jobs lead.
-      expect(find.text('Senior Facilities Manager'), findsWidgets);
-
+      // The company page's tabs (no Salaries or Interviews since the website dropped them).
       for (final (tab, probe) in [
-        (InsightsTab.people, 'Nikhil Menon'),
-        (InsightsTab.reviews, 'A place that lets facilities people lead'),
-        (InsightsTab.salaries, 'Facilities Manager'),
-        (InsightsTab.interviews, 'Senior Facilities Manager'),
+        (CompanyTab.jobs, 'Senior Facilities Manager'),
+        (CompanyTab.people, 'Nikhil Menon'),
+        (CompanyTab.reviews, 'A place that lets facilities people lead'),
       ]) {
+        await tester.ensureVisible(find.byKey(ValueKey('tab-${tab.name}')));
         await tester.tap(find.byKey(ValueKey('tab-${tab.name}')));
         await settleLive(tester);
-        expect(find.text(probe), findsWidgets, reason: '${tab.label} shows "$probe"');
+        expect(find.text(probe), findsWidgets, reason: '${tab.name} shows "$probe"');
       }
       await finishLive(tester);
     });

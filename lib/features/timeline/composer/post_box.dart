@@ -9,6 +9,7 @@ import '../../feed/forum_json.dart';
 import '../../forum/forum_models.dart' show ForumAttachment, ForumFile;
 import '../../forum/mentions/mention_controller.dart';
 import '../../forum/mentions/mention_text.dart' show mentionedHtml;
+import '../../groups/data/post_places.dart' show PostPlaces;
 import '../data/timeline_models.dart';
 import '../timeline_controller.dart';
 import 'composer_environment.dart';
@@ -52,6 +53,11 @@ class PostBoxOutcome {
 /// A new post, an edit of the reader's own ([editing], read whole; its words are written back into the markup it was
 /// stored with, [PostMarkup], and not sent at all while they are as they were, [keepsBody]), or a repost with thoughts
 /// ([carried]). Only the reader's own blank box keeps a draft ([keepsDraft]), as on the website.
+///
+/// Where the post goes (GROUPS.md §2.21): the timeline, or a [place] (one of the reader's member groups, chapters or
+/// councils). A box opened on a place ([place], a group page's compose button) or on a post written to one (an edit)
+/// keeps it ([placeFixed]); in Home's box the reader may choose one under "Post to … Group" ([setPlace], from
+/// [placeChoices], which [places] gives) and takes it back by choosing who may see the post ([setAudience]).
 class PostBox extends ChangeNotifier {
   PostBox({
     required this.timeline,
@@ -59,14 +65,19 @@ class PostBox extends ChangeNotifier {
     this.editing,
     this.scheduledAt,
     this.carried,
+    FeedGroupRef? place,
+    this.places,
+    String? initialText,
     ComposerDraft? draft,
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now {
+  }) : _now = now ?? DateTime.now,
+       placeFixed = editing?.group != null || (editing == null && place != null),
+       seeded = editing == null && carried == null && initialText != null {
     final edit = editing;
-    final start = edit == null && carried == null ? draft : null;
+    final start = edit == null && carried == null && !seeded ? draft : null;
     final stored = edit?.bodyHtml;
     _markup = stored == null ? null : PostMarkup.parse(stored);
-    final opened = edit == null ? '' : _markup?.text ?? ForumJson.htmlToText(edit.body);
+    final opened = edit == null ? (seeded ? initialText! : '') : _markup?.text ?? ForumJson.htmlToText(edit.body);
     _openedWords = opened;
     words = ComposerTextController(text: start?.text ?? opened, tagged: () => mentions.picked);
     mentions = MentionController(
@@ -117,8 +128,15 @@ class PostBox extends ChangeNotifier {
       commentScope = start?.commentScope ?? CommentScope.anyone;
       _keptTags = carried == null ? const [] : [for (final t in carried!.tags) _bare(t)];
     }
+    // An edit keeps the place its post was written to; a new box its starting place, else the place its draft chose.
+    _place = edit != null ? edit.group : (place ?? start?.place);
+    if (_place != null && edit == null) audience = PostAudience.anyone;
+    placeLogo = _place?.logo;
     _opened = _signature();
     words.addListener(_wordsChanged);
+    unawaited(loadPlaces());
+    final at = _place;
+    if (at != null && at.kind == FeedGroupKind.group) unawaited(_readLogo(at));
   }
 
   final TimelineController timeline;
@@ -134,6 +152,17 @@ class PostBox extends ChangeNotifier {
 
   /// "Repost with thoughts": the post this one carries under its words.
   final FeedPost? carried;
+
+  /// What the reader may post to besides the timeline (GROUPS.md §2.21), read from the context the box was opened
+  /// from; null offers no "Post to … Group" (a test, a context outside the session).
+  final PostPlaces? places;
+
+  /// The box keeps its [place] whatever is chosen: an edit of a post written to one, or a box opened on one (a group
+  /// page's compose button). Only then is "Who can see" left out of the settings and [setAudience] refused.
+  final bool placeFixed;
+
+  /// The box opened on words handed to it (`initialText`, a group's "Share in a post"): no draft is read or kept.
+  final bool seeded;
 
   final DateTime Function() _now;
 
@@ -298,8 +327,25 @@ class PostBox extends ChangeNotifier {
   /// Connections only (who may see, who may comment) exists only with the LinkedIn pass.
   bool get offersConnections => timeline.capabilities.linkedinPass;
 
-  /// A post in a group keeps its place, and its audience with it (the API forces ANYONE there).
-  FeedGroupRef? get place => editing?.group;
+  FeedGroupRef? _place;
+
+  /// Where the post goes: one of the reader's member groups, chapters or councils, or null for the timeline. A placed
+  /// post's audience is Anyone (the API forces it there; who reads it is the place's to decide).
+  FeedGroupRef? get place => _place;
+
+  /// The places "Post to … Group" lists, once [places] answered (`GET /forum/groups/mine`), in the API's order.
+  List<FeedGroupRef> placeChoices = const [];
+
+  /// The logo the badge on the reader's photo draws for a member group ([PostPlaces.logoOf]); null draws the default
+  /// logo art, while it is read or when the group has none.
+  FeedPicture? placeLogo;
+
+  /// The reader's photo carries the place's logo badge: the place is a member group (LI-MEM §9.1).
+  bool get showsBadge => _place?.kind == FeedGroupKind.group;
+
+  /// "Post to … Group" is offered: a new post of the reader's own (not an edit, a repost or a box fixed to a place)
+  /// with places to post to.
+  bool get offersPlaces => !placeFixed && !isEdit && !isRepost && placeChoices.isNotEmpty;
 
   /// Why photos cannot be added now, or null.
   String? get photoRefusal {
@@ -474,9 +520,55 @@ class PostBox extends ChangeNotifier {
     _notify();
   }
 
+  /// Who may see the post. Choosing it takes a chosen place back (the post goes to the timeline again); a box fixed to
+  /// a place keeps the place and its audience.
   void setAudience(PostAudience value) {
-    if (place != null) return;
+    if (placeFixed) return;
+    _place = null;
+    placeLogo = null;
     audience = value;
+    _notify();
+  }
+
+  /// "Post to … Group": the post goes to [value], its audience Anyone (who reads it is the place's to decide), or back
+  /// to the timeline with null. A box fixed to a place keeps it.
+  void setPlace(FeedGroupRef? value) {
+    if (placeFixed) return;
+    _place = value;
+    placeLogo = value?.logo;
+    if (value != null) audience = PostAudience.anyone;
+    _notify();
+    if (value != null && value.kind == FeedGroupKind.group) unawaited(_readLogo(value));
+  }
+
+  /// Reads the reader's places for "Post to … Group" (a new post of the reader's own only, as the website's box reads
+  /// them when it opens); none when [places] is out of reach or cannot be read.
+  Future<void> loadPlaces() async {
+    final source = places;
+    if (source == null || placeFixed || isEdit || isRepost) return;
+    List<FeedGroupRef> read;
+    try {
+      read = await source.load();
+    } catch (_) {
+      read = const [];
+    }
+    if (_disposed) return;
+    placeChoices = read;
+    _notify();
+  }
+
+  /// The badge's logo for [at] (a member group), once [places] answers; kept only while [at] is still the place.
+  Future<void> _readLogo(FeedGroupRef at) async {
+    final source = places;
+    if (source == null) return;
+    FeedPicture? logo;
+    try {
+      logo = await source.logoOf(at);
+    } catch (_) {
+      return;
+    }
+    if (_disposed || logo == null || _place?.id != at.id) return;
+    placeLogo = logo;
     _notify();
   }
 
@@ -558,6 +650,7 @@ class PostBox extends ChangeNotifier {
       repostOfId: repost?.id,
       topicCategory: repost?.categoryKey,
       topicSubcategory: repost?.categoryKey == null ? null : repost?.subcategoryKey,
+      place: _place,
     );
   }
 
@@ -583,7 +676,7 @@ class PostBox extends ChangeNotifier {
       final post = made.post;
       if (post == null) return PostBoxOutcome.failed(made.error ?? ComposerWords.couldNotPost);
       // The draft it was written from is posted; a repost never touches the reader's own draft.
-      if (keepsDraft) ComposerDrafts.clear(memberId);
+      if (keepsDraft) ComposerDrafts.clear(memberId, placeId: _draftPlace);
       return PostBoxOutcome.saved(post, scheduleAt == null ? PostBoxSaved.posted : PostBoxSaved.scheduled);
     }
     final had = edit.file != null;
@@ -605,8 +698,13 @@ class PostBox extends ChangeNotifier {
 
   // --- leaving -------------------------------------------------------------------------------------------------------
 
-  /// Only the reader's own blank box keeps a draft: not an edit, not a repost (the website's rule).
-  bool get keepsDraft => !isEdit && !isRepost;
+  /// Only the reader's own blank box keeps a draft: not an edit, not a repost, not a box opened on words handed to it
+  /// (the website's rule: its `initialBody` and `repostOf` keep none).
+  bool get keepsDraft => !isEdit && !isRepost && !seeded;
+
+  /// The place a fixed box keeps its draft under (one per place, as the website's group box); Home's box keeps its own,
+  /// with any place it chose inside it.
+  String? get _draftPlace => placeFixed ? _place?.id : null;
 
   /// What "Save as draft" keeps: what is typed and stored, never a photo still uploading.
   ComposerDraft snapshot() => ComposerDraft(
@@ -621,6 +719,7 @@ class PostBox extends ChangeNotifier {
     poll: poll,
     audience: audience,
     commentScope: commentScope,
+    place: placeFixed ? null : _place,
   );
 
   /// Closing would lose something: for a new box, its words or what it carries changed since it opened (who may see
@@ -639,9 +738,9 @@ class PostBox extends ChangeNotifier {
   }
 
   /// Keeps the box as a draft, or forgets the draft when nothing is left in it.
-  void keepDraft() => ComposerDrafts.write(memberId, snapshot());
+  void keepDraft() => ComposerDrafts.write(memberId, snapshot(), placeId: _draftPlace);
 
-  void discardDraft() => ComposerDrafts.clear(memberId);
+  void discardDraft() => ComposerDrafts.clear(memberId, placeId: _draftPlace);
 
   void _say(String sentence) => onNotice?.call(sentence);
 
@@ -702,6 +801,7 @@ class _KeptBodyDraft extends PostDraft {
     super.repostOfId,
     super.topicCategory,
     super.topicSubcategory,
+    super.place,
   });
 
   @override

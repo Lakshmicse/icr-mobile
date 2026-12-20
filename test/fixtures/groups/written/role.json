@@ -1,0 +1,13 @@
+{
+  "_request": {
+    "method": "PATCH",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/members/cmuwohhij000hmyas5lcsccm4/role",
+    "viewer": "branchadmin@icr.test",
+    "status": 200,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §8.6"
+  },
+  "body": {
+    "role": "MANAGER"
+  }
+}

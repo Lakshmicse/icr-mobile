@@ -14,6 +14,8 @@ class IcrSearchField extends StatelessWidget {
     this.hint = 'Search jobs, courses, partners...',
     this.height = 30,
     this.trailing,
+    this.onChanged,
+    this.focusNode,
   });
 
   final TextEditingController controller;
@@ -23,6 +25,13 @@ class IcrSearchField extends StatelessWidget {
 
   /// Drawn at the right end, inside the border (a filter glyph, say).
   final Widget? trailing;
+
+  /// Every change of the words as they are typed, and the clear cross's emptying (a screen that suggests as the
+  /// member types: Find Mentors).
+  final ValueChanged<String>? onChanged;
+
+  /// The field's focus, for a screen that shows something only while the box is in use.
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -43,11 +52,13 @@ class IcrSearchField extends StatelessWidget {
               valueListenable: controller,
               builder: (context, value, _) => TextField(
                 controller: controller,
+                focusNode: focusNode,
                 style: AppText.searchInputSmall,
                 // With text, the clear button makes the field taller than a line of
                 // text; without this the text rides at the top instead of the middle.
                 textAlignVertical: TextAlignVertical.center,
                 textInputAction: TextInputAction.search,
+                onChanged: onChanged,
                 onSubmitted: onSubmitted,
                 decoration: InputDecoration(
                   isCollapsed: true,
@@ -64,6 +75,7 @@ class IcrSearchField extends StatelessWidget {
                           iconSize: 16,
                           onPressed: () {
                             controller.clear();
+                            onChanged?.call('');
                             onSubmitted('');
                           },
                           icon: const Icon(LucideIcons.x, color: AppColors.outline),
@@ -73,7 +85,15 @@ class IcrSearchField extends StatelessWidget {
             ),
           ),
           ?trailing,
-          const SizedBox(width: 10),
+          // With words and nothing after it, the clear cross's own 48 dp tap target is the margin: its middle sits
+          // 25 dp in from the edge, where the kit's 28 dp slot 10 dp from the border puts it (kit.css .sfield-clear).
+          if (trailing != null)
+            const SizedBox(width: 10)
+          else
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) => SizedBox(width: value.text.isEmpty ? 10 : 0),
+            ),
         ],
       ),
     );

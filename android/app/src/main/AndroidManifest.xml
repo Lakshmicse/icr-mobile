@@ -30,6 +30,78 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Don't let Flutter push a link's path as a named route: the app has none. A page of the website
+                 opened from outside (LinkActivity, below) reaches Dart through MainActivity's links channel. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        </activity>
+        <!-- Pages of the ICR website opened from outside the app (a link in Chrome, WhatsApp, an email)
+             open in the app (owner, 14 Dec 2026). This activity draws nothing: it hands the page to
+             MainActivity in the app's own task (LinkActivity.kt), so a link sent without NEW_TASK never
+             starts a second copy of the app. One host, the site this build reaches (the appLinkHost
+             placeholder, set by build.gradle.kts from the same dart-defines as AppConfig): a dev build never takes a
+             production link, and a production build's verification never depends on dev's. Verified
+             through the site's /.well-known/assetlinks.json. Only the areas the app draws itself: never
+             /auth (the sign-in return is the CallbackActivity's), /api, /uploads, /payments, /pricing
+             (a custom offer is paid there) or /meet, and never the whole site.
+             lib/core/links/incoming_links.dart opens them; test/incoming_links_test.dart holds this list
+             to the app's router. docs/WEBSITE_HANDOFFS.md, "Links from outside the app". -->
+        <activity
+            android:name=".LinkActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${appLinkHost}" />
+                <data android:pathPrefix="/chapters" />
+                <data android:pathPrefix="/councils" />
+                <data android:pathPrefix="/events" />
+                <data android:pathPrefix="/community" />
+                <data android:pathPrefix="/groups" />
+                <data android:pathPrefix="/network" />
+                <data android:pathPrefix="/members/" />
+                <data android:pathPrefix="/timeline" />
+                <data android:pathPrefix="/blogs" />
+                <data android:pathPrefix="/documents" />
+                <data android:pathPrefix="/get-involved" />
+                <data android:pathPrefix="/jobs" />
+                <data android:pathPrefix="/career" />
+                <data android:pathPrefix="/companies" />
+                <data android:pathPrefix="/company" />
+                <data android:pathPrefix="/talent" />
+                <data android:pathPrefix="/manage/jobs" />
+                <data android:pathPrefix="/manage/interviews" />
+                <data android:pathPrefix="/manage/team" />
+                <data android:pathPrefix="/manage/projects" />
+                <data android:pathPrefix="/manage/certifications" />
+                <data android:pathPrefix="/vendors" />
+                <data android:pathPrefix="/products" />
+                <data android:pathPrefix="/categories" />
+                <data android:pathPrefix="/rfq" />
+                <data android:pathPrefix="/quote" />
+                <data android:pathPrefix="/manage/requirements" />
+                <data android:pathPrefix="/manage/bids" />
+                <data android:pathPrefix="/manage/products" />
+                <data android:pathPrefix="/manage/services" />
+                <data android:pathPrefix="/mentorship" />
+                <data android:pathPrefix="/become-a-mentor" />
+                <data android:pathPrefix="/learning" />
+                <data android:pathPrefix="/dashboard" />
+                <data android:pathPrefix="/profile" />
+                <data android:pathPrefix="/account/companies" />
+                <data android:pathPrefix="/messaging" />
+                <data android:pathPrefix="/notifications" />
+                <data android:pathPrefix="/support" />
+                <data android:pathPrefix="/membership" />
+                <data android:pathPrefix="/refer" />
+                <data android:pathPrefix="/reviews" />
+                <data android:pathPrefix="/contact" />
+            </intent-filter>
         </activity>
         <!-- Google / LinkedIn sign-in returns here: the API sends the browser tab to
              in.org.icr://auth?code=… (or ?signup=… / ?error=…) when the app started it. -->

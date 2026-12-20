@@ -102,10 +102,11 @@ void main() {
       expect(find.text('Monthly leadership coaching'), findsOneWidget);
       expect(find.text('Ongoing plan · ₹2,999 a month'), findsOneWidget);
       expect(find.text('2 sessions a month of 45 min'), findsOneWidget);
-      expect(find.text('2 members'), findsOneWidget);
+      // The website's PlanRow words (T3-12): subscribers, sessions in order, use within.
+      expect(find.text('2 subscribers'), findsOneWidget);
       expect(find.text('Site to portfolio: a 3-session programme'), findsOneWidget);
       expect(find.text('Programme · ₹5,999 (was ₹8,999)'), findsOneWidget);
-      expect(find.text('3 sessions · 3 months to use them'), findsOneWidget);
+      expect(find.text('3 sessions in order · use within 3 months'), findsOneWidget);
       expect(find.text('No Ongoing Plans Yet'), findsNothing);
     });
 
@@ -124,7 +125,7 @@ void main() {
           'GET /mentor-plans/mine': (_) => fail ? refuse('You do not have a mentor profile.', status: 404) : w.plans,
         },
       );
-      expect(find.text('Unable to Load Your Plans'), findsOneWidget);
+      expect(find.text('Unable to Load My Plans'), findsOneWidget);
       expect(find.text('Career clarity call'), findsOneWidget, reason: 'the storefront still shows');
       fail = false;
       await tapText(tester, 'Try Again');
@@ -285,7 +286,7 @@ void main() {
         },
       );
       await openOfferingsTab(tester, 'Group Mentoring');
-      expect(find.text('Unable to Load Your Group Sessions'), findsOneWidget);
+      expect(find.text('Unable to Load My Group Sessions'), findsOneWidget);
       fail = false;
       await tapText(tester, 'Try Again');
       expect(

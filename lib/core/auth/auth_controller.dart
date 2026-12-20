@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../api/api_client.dart';
 import '../api/api_error.dart';
@@ -13,13 +13,15 @@ import 'token_store.dart';
 enum SessionStatus { unknown, signedOut, signedIn }
 
 /// Who is signed in. Drives the app's first screen.
-class AuthController extends ChangeNotifier {
+class AuthController extends ChangeNotifier with WidgetsBindingObserver {
   AuthController({
     required this.api,
     required this.tokens,
     SocialSignIn? social,
     this.retryDelay = const Duration(seconds: 1),
-  }) : social = social ?? SocialSignIn() {
+    DateTime Function()? clock,
+  }) : social = social ?? SocialSignIn(),
+       _now = clock ?? DateTime.now {
     api.onSessionExpired = _expire;
   }
 
@@ -31,10 +33,31 @@ class AuthController extends ChangeNotifier {
   /// was not a refusal. It grows with each try.
   final Duration retryDelay;
 
+  /// The least time [freshen] leaves between two reads of the person when the menu opens.
+  static const freshenGap = Duration(seconds: 30);
+
+  /// The least time it leaves when the app comes back to the front.
+  static const resumeGap = Duration(minutes: 2);
+
+  /// The time now; a test brings its own clock.
+  final DateTime Function() _now;
+
   SessionStatus _status = SessionStatus.unknown;
   SessionUser? _user;
   bool _expired = false;
   bool _disposed = false;
+
+  /// When the API last said who is signed in (a sign-in, `GET /auth/me`); null while nobody is known.
+  DateTime? _readAt;
+
+  /// How many times the session was set ([_set]): an answer [freshen] asked for before the latest is dropped.
+  int _sets = 0;
+
+  /// The [freshen] read under way: a second call waits for it rather than asking again.
+  Future<void>? _freshening;
+
+  /// The binding watched for the app coming back to the front, from [restore] on; null before there is one.
+  WidgetsBinding? _lifecycle;
 
   SessionStatus get status => _status;
   SessionUser? get user => _user;
@@ -52,7 +75,12 @@ class AuthController extends ChangeNotifier {
   /// connection) is not a refusal: the person is asked for a few times before the
   /// app opens without their name and photo, and it keeps asking after that, so
   /// the header fills in without a restart.
+  ///
+  /// This is how the app starts the session (`lib/app.dart`), so from here on the
+  /// person is also read again whenever the app comes back to the front
+  /// ([freshen], at most every [resumeGap]).
   Future<void> restore() async {
+    _watchForeground();
     if (await tokens.refreshToken() == null) {
       _set(SessionStatus.signedOut, null);
       return;
@@ -326,6 +354,60 @@ class AuthController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Reads the person again (`GET /auth/me`) and tells the app only when something the session holds changed: a
+  /// mentor profile listed, paused or withdrawn, a first mentee, another name, photo or role. The website reads the
+  /// session on every page; the app read it at the start and after a few actions ([refreshUser]), so the menu's
+  /// Mentorship rows showed what the member was until the app was restarted (owner, 15 Dec 2026). Now the menu asks
+  /// each time it opens, and the app each time it comes back to the front ([resumeGap]).
+  ///
+  /// Only while signed in, and not within [minGap] of the last read; one read at a time (a second call waits for the
+  /// first). A read that fails keeps the session as it is and tells nobody, and the next call asks again. An answer is
+  /// dropped when the session was set another way while it was asked (a sign-out, another account, [refreshUser]).
+  Future<void> freshen({Duration minGap = freshenGap}) {
+    if (_disposed || _status != SessionStatus.signedIn) return Future<void>.value();
+    final running = _freshening;
+    if (running != null) return running;
+    final last = _readAt;
+    if (last != null && _now().difference(last) < minGap) return Future<void>.value();
+    return _freshening = _freshen().whenComplete(() => _freshening = null);
+  }
+
+  Future<void> _freshen() async {
+    final asked = _sets;
+    final SessionUser user;
+    try {
+      final res = await api.dio.get<Map<String, dynamic>>('/auth/me');
+      user = SessionUser.fromJson(res.data!);
+    } catch (_) {
+      // Offline, busy or refused: the session stays (a token the API refuses is the API client's to end).
+      return;
+    }
+    if (_disposed || _status != SessionStatus.signedIn || _sets != asked) return;
+    if (user == _user) {
+      _readAt = _now();
+      return;
+    }
+    _set(SessionStatus.signedIn, user);
+  }
+
+  /// Watches for the app coming back to the front, once Flutter's binding exists. The app has one by the time it calls
+  /// [restore]; a plain unit test has none, and its controller watches nothing.
+  void _watchForeground() {
+    if (_lifecycle != null || _disposed) return;
+    try {
+      _lifecycle = WidgetsBinding.instance..addObserver(this);
+    } catch (_) {
+      // No binding yet.
+    }
+  }
+
+  /// Back in front: the person is read again, at most every [resumeGap]. Only while something shows the session, as
+  /// the app's first screen does for as long as the app runs.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && hasListeners) unawaited(freshen(minGap: resumeGap));
+  }
+
   void _expire() {
     if (_status != SessionStatus.signedIn) return;
     _expired = true;
@@ -337,12 +419,17 @@ class AuthController extends ChangeNotifier {
     if (_disposed) return;
     _status = status;
     _user = user;
+    _sets++;
+    // The person as the API has just described them (a sign-in, a read); with nobody known, nothing was read.
+    _readAt = user == null ? null : _now();
     notifyListeners();
   }
 
   @override
   void dispose() {
     _disposed = true;
+    _lifecycle?.removeObserver(this);
+    _lifecycle = null;
     super.dispose();
   }
 }

@@ -26,6 +26,7 @@ IconData kindIcon(ConversationKind kind) => switch (kind) {
   ConversationKind.enquiry => LucideIcons.messageCircleQuestion,
   ConversationKind.mentorship => LucideIcons.graduationCap,
   ConversationKind.groupSession => LucideIcons.users,
+  ConversationKind.batch => LucideIcons.users,
   ConversationKind.consultation => LucideIcons.messagesSquare,
   ConversationKind.company => LucideIcons.building2,
   ConversationKind.direct => LucideIcons.user,

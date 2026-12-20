@@ -227,14 +227,15 @@ class RequestCard extends StatelessWidget {
           PersonRow(
             person: who,
             // Whose request it is, in so many words (owner, 16 Nov 2026: "are they my mentors or mentee"): a mentee
-            // asked the member to mentor them, or the member asked a mentor.
+            // asked the member to mentor them, or the member asked a mentor. A mentor's headline is theirs to write
+            // and may run long, so the day the member asked is a line of its own below (device check, 8 Dec 2026).
             subline: received
                 ? [
                     'Mentee',
                     if (r.careerStage != null) careerStages[r.careerStage] ?? r.careerStage,
                     'Asked you on ${dayLabel(r.createdAt)}',
                   ].join(' · ')
-                : '${who.subline ?? 'Mentor'} · You asked on ${dayLabel(r.createdAt)}',
+                : who.subline ?? 'Mentor',
             trailing: StatusPill(
               r.status.label,
               tone: switch (r.status) {
@@ -253,7 +254,7 @@ class RequestCard extends StatelessWidget {
               child: Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: [for (final f in r.focusAreas.take(4)) StatusPill(f, tone: PillTone.blue)],
+                children: [for (final f in r.focusAreas.take(4)) StatusPill(keyWords(f), tone: PillTone.blue)],
               ),
             ),
           if (r.matchScore != null && received)
@@ -268,6 +269,7 @@ class RequestCard extends StatelessWidget {
                 style: MentoringText.quote,
               ),
             ),
+          if (!received) MetaLine(icon: LucideIcons.send, text: 'You asked on ${dayLabel(r.createdAt)}'),
           if (r.status == RequestStatus.pending && r.expiresAt != null)
             MetaLine(icon: LucideIcons.hourglass, text: 'Expires ${daysFromNow(r.expiresAt!)} if not answered'),
           ActionWrap(children: actions),

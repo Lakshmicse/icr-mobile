@@ -7,8 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/api/api_client.dart';
 import 'package:icr_mobile/features/forum/forum_models.dart';
-import 'package:icr_mobile/features/mentorship_my/my_mentoring_controller.dart' show MyTab;
-import 'package:icr_mobile/features/mentorship_my/my_mentoring_screen.dart';
+import 'package:icr_mobile/features/mentorship_my/mentee_side/mentee_sessions_screen.dart';
+import 'package:icr_mobile/features/mentorship_my/sessions/sides.dart' show MenteeTab;
 import 'package:icr_mobile/features/messaging/conversation_screen.dart';
 import 'package:icr_mobile/features/notifications/notification_target.dart';
 import 'package:icr_mobile/features/notifications/notifications_screen.dart';
@@ -25,29 +25,29 @@ void roleBuyerUi() {
   setUpAll(loadAppFonts);
 
   group('controls driven through the screens', () {
-    testWidgets('My mentoring: every tab the account has opens and reads', tags: const ['live'], (tester) async {
+    testWidgets('My Mentoring Sessions: every tab opens and reads', tags: const ['live'], (tester) async {
       if (!await liveScreenReady(tester)) return;
       for (final w in (await tester.runAsync(everyone))!) {
         await loadScreen(
           tester,
-          MyMentoringScreen(repository: mentoringOf(w)),
+          MenteeSessionsScreen(repository: mentoringOf(w)),
           appProviders: [Provider<ApiClient>.value(value: w.api)],
           size: const Size(390, 2200),
         );
-        expectHealthy(tester, 'My mentoring as ${w.email}');
+        expectHealthy(tester, 'My Mentoring Sessions as ${w.email}');
         var opened = 0;
-        for (final tab in MyTab.values) {
-          final label = find.text(tab.label);
-          if (label.evaluate().isEmpty) continue; // tabs a person does not have are not drawn (Saved, Goals...)
+        for (final tab in MenteeTab.values) {
+          // The five tabs are fixed: a tab never comes and goes.
+          final label = find.textContaining(tab.label);
           await tester.ensureVisible(label.first);
           await tester.tap(label.first);
           await afterTap(tester);
-          expectHealthy(tester, 'My mentoring "${tab.label}" as ${w.email}');
+          expectHealthy(tester, 'My Mentoring Sessions "${tab.label}" as ${w.email}');
           opened++;
         }
-        expect(opened, greaterThanOrEqualTo(3), reason: '${w.email}: the tab strip has tabs');
+        expect(opened, MenteeTab.values.length, reason: '${w.email}: the tab strip has its five tabs');
         await unmount(tester);
-        record('Mentorship: My mentoring, every tab opened', w.person, 'works', '$opened tabs');
+        record('Mentorship: My Mentoring Sessions, every tab opened', w.person, 'works', '$opened tabs');
       }
     });
 

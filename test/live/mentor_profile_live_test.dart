@@ -90,7 +90,7 @@ void main() {
 
     // The hero.
     expect(p.name, 'Srikanth Sriramagiri');
-    expect(p.verified, isTrue, reason: 'Verified Mentor: the profile is APPROVED');
+    expect(p.verified, isTrue, reason: 'ICR Mentor: the profile is listed (APPROVED)');
     expect(p.ratingCount, 42);
     expect(p.rating, 5);
     expect(p.yearsExperience, 15);
@@ -146,7 +146,7 @@ void main() {
     ]);
   });
 
-  liveTest('Offerings read as the design, row by row, then the plan card', () async {
+  liveTest('Offerings read as the design, row by row, with no ongoing plan', () async {
     final c = await loaded(liveAnonymous());
     final rows = c.rows;
     expect(rows.map((o) => o.title), [
@@ -184,17 +184,8 @@ void main() {
     c.selectFilter(OfferingFilter.groupSessions);
     expect(c.rows, isEmpty);
 
-    // The plan card.
-    final plan = c.featuredPlan!;
-    expect(plan.title, 'Pro Mentorship Tier');
-    expect(plan.perMonthPaisa, 1250000);
-    expect(plan.seatsNote, isNull, reason: 'no seats to count: the portal keeps no limit on mentees');
-    expect(plan.applyLabel, 'Apply for Pro Mentorship');
-    expect(plan.inclusions, [
-      '2 dedicated live 1:1 strategy calls each month',
-      'Unlimited async Slack / WhatsApp query support',
-      'Direct resume & LinkedIn profile optimization',
-    ]);
+    // The ongoing (RECURRING) plan is not offered, as on the website (11 Dec 2026).
+    expect(c.offerings.where((o) => o.kind == OfferingKind.plan), isEmpty);
   });
 
   liveTest("the sheet's roadmap: the programme's three terms, each with its own sessions and price", () async {
@@ -213,8 +204,7 @@ void main() {
     expect(terms[1].roadmap.single.modules.single.steps, hasLength(12));
     expect(terms.first.roadmap.single.modules.single.badge, 'Month 1');
     expect(terms[2].roadmap.single.modules.single.badge, 'Months 1-6');
-    // The plan card is not a row, and the trial is the free 1:1 session.
-    expect(c.rows.map((o) => o.id), isNot(contains(c.featuredPlan!.id)));
+    // The trial is the free 1:1 session.
     expect(c.trialOffering?.title, 'Personal Interview & GD Preparation');
   });
 
@@ -241,7 +231,7 @@ void main() {
     expect(unread, held);
   });
 
-  liveTest("Verified Mentor and Book Trial: Pooja's profile of Srikanth offers the free session", () async {
+  liveTest("ICR Mentor and Book Trial: Pooja's profile of Srikanth offers the free session", () async {
     final c = await loaded(await signedIn(pooja));
     expect(c.profile!.viewer?.canRequest, isTrue);
     expect(c.profile!.viewer?.isOwner, isFalse);
@@ -427,7 +417,7 @@ void main() {
     expect(await mine(), hasLength(1), reason: 'the same purchase, not another');
   });
 
-  liveTest('Purchase Guide (paid) and Apply for Pro Mentorship: the website, and nothing is bought here', () async {
+  liveTest('Purchase Guide (paid): the website, and nothing is bought here', () async {
     final api = await signedIn(pooja);
     final c = await loaded(api);
     final repo = repoFor(api);
@@ -441,11 +431,6 @@ void main() {
     final bought = await repo.buy(c.profile!, guide);
     expect(bought.state, CheckoutState.website);
     expect(bought.sitePath, '/mentorship/mentors/$srikanthId?book=${guide.id}');
-
-    final plan = c.featuredPlan!;
-    final applied = await repo.buy(c.profile!, plan);
-    expect(applied.state, CheckoutState.website);
-    expect(applied.sitePath, '/mentorship/mentors/$srikanthId');
 
     expect(await purchases(), purchasesBefore);
     expect(await subscriptions(), subscriptionsBefore);

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/api/api_error.dart';
-import 'package:icr_mobile/features/marketplace/catalog_models.dart';
 import 'package:icr_mobile/features/marketplace/marketplace_navigation.dart';
 import 'package:icr_mobile/features/marketplace/quote_models.dart';
 import 'package:icr_mobile/features/marketplace/widgets/supplier_card.dart';
@@ -11,73 +10,16 @@ import 'package:icr_mobile/features/marketplace/widgets/supplier_card.dart';
 import 'helpers/fonts.dart';
 import 'marketplace_fakes.dart';
 import 'marketplace_harness.dart';
+import 'marketplace_quote_harness.dart';
+import 'work_email_fakes.dart';
 
-/// The request-a-quote form: what it asks, what it refuses before the API does,
-/// what it sends (`POST /rfq`, a private requirement for one supplier), and that a
-/// refusal never costs the member what they typed. The real API's answer to the
-/// same request is in `test/live/marketplace_live_test.dart`.
-
-const _id = 'v1';
-
-const _facade = CatalogService(
-  id: 'sv1',
-  companyId: 'co-v1',
-  name: 'Drone Facade Cleaning',
-  category: 'FACILITY_MANAGEMENT',
-  subcategory: 'HOUSEKEEPING',
-  description: 'Precision wash for high-rise glass towers.',
-);
-const _duct = CatalogService(
-  id: 'sv2',
-  companyId: 'co-v1',
-  name: 'HVAC Duct Care',
-  category: 'FACILITY_MANAGEMENT',
-  subcategory: 'HVAC',
-  rate: 45000,
-  rateUnit: 'per visit',
-);
-const _terminal = CatalogProduct(
-  id: 'p1',
-  companyId: 'co-v1',
-  name: 'Biometric Access Terminal',
-  price: 18500,
-  unit: 'piece',
-  stock: ProductStock.inStock,
-);
-
-SpyMarketplaceRepository repoFor({
-  List<CatalogService> services = const [_facade, _duct],
-  List<CatalogProduct> products = const [_terminal],
-}) => SpyMarketplaceRepository()
-  ..searchAnswer = ((f, p) => pageWith([fakeSupplier(_id, name: 'Vikasha Aero Tech')]))
-  ..supplierAnswer = ((id) => fullSupplier(_id))
-  ..servicesAnswer = ((id) => services)
-  ..productsAnswer = ((id) => products);
-
-/// Opens the first supplier's profile and taps its "Request for Quote (RFQ)".
-Future<MartUnderTest> openForm(
-  WidgetTester tester, {
-  SpyMarketplaceRepository? repo,
-  MarketplaceNavigation navigation = MarketplaceNavigation.none,
-}) async {
-  final mart = await pumpMart(tester, repo: repo ?? repoFor(), size: const Size(390, 1000), navigation: navigation);
-  await tester.tap(find.byType(SupplierCard).first);
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('request-quote')));
-  await tester.pumpAndSettle();
-  expect(find.text('Request a Quote'), findsOneWidget);
-  return mart;
-}
-
-Future<void> send(WidgetTester tester) async {
-  final button = find.byKey(const ValueKey('quote-send'));
-  await tester.ensureVisible(button);
-  await tester.tap(button);
-  await tester.pumpAndSettle();
-}
+/// The request-a-quote sheet: what it asks, what it refuses before the API does, what it sends (`POST /rfq`, a private
+/// requirement for one supplier), and that a refusal never costs the member what they typed. The card's tabs and the
+/// work email are in `marketplace_quote_card_test.dart`, the product form in `marketplace_quote_item_test.dart`, and
+/// the real API's answer to the same request in `test/live/marketplace_live_test.dart`.
 
 Future<void> pickService(WidgetTester tester, String name) async {
-  await tester.tap(find.byKey(const ValueKey('quote-service')));
+  await tester.tap(key('quote-service'));
   await tester.pumpAndSettle();
   await tester.tap(find.text(name).last);
   await tester.pumpAndSettle();
@@ -87,8 +29,9 @@ void main() {
   setUpAll(loadAppFonts);
 
   group('the request as it is sent', () {
-    test('a general enquiry: the title names the supplier, the description holds the timeline', () {
+    test('the Quick RFQ Desk with no service: the title names the supplier, the description holds the timeline', () {
       const r = QuoteRequest(vendorId: 'v9', supplierName: 'Vikasha Aero Tech');
+      expect(r.mode, QuoteMode.rfq);
       expect(r.title, 'Quote request — Vikasha Aero Tech');
       expect(r.description, 'Timeline: Immediate');
       expect(r.toJson(), {
@@ -101,11 +44,44 @@ void main() {
       });
     });
 
-    test('a service: its name titles it and its taxonomy keys go in the category fields', () {
+    test('an enquiry is its notes, titled "— enquiry", with who to call', () {
+      const r = QuoteRequest(
+        vendorId: 'v9',
+        supplierName: 'Vikasha Aero Tech',
+        mode: QuoteMode.enquiry,
+        scope: 'never sent',
+        notes: ' Quarterly facade wash. ',
+        contactName: ' Priya Buyer ',
+        contactPhone: '+919876543210',
+        companyName: ' Acme Facilities ',
+      );
+      expect(r.title, 'Enquiry — Vikasha Aero Tech');
+      expect(r.description, 'Quarterly facade wash.');
+      final body = r.toJson();
+      expect(body['contactName'], 'Priya Buyer');
+      expect(body['contactPhone'], '+919876543210');
+      expect(body['companyName'], 'Acme Facilities');
+      expect(body.containsKey('phone'), isFalse);
+      expect(
+        const QuoteRequest(vendorId: 'v', supplierName: 'X', mode: QuoteMode.enquiry, service: quoteFacade).title,
+        'Drone Facade Cleaning — enquiry',
+      );
+      expect(
+        const QuoteRequest(
+          vendorId: 'v',
+          supplierName: 'X',
+          mode: QuoteMode.enquiry,
+        ).toJson().containsKey('description'),
+        isFalse,
+        reason: 'nothing typed, nothing sent',
+      );
+    });
+
+    test('a service on the RFQ tab: its name titles it and its taxonomy keys go in the category fields', () {
       const r = QuoteRequest(
         vendorId: 'v9',
         supplierName: 'X',
-        service: _facade,
+        service: quoteFacade,
         scope: '  50,000 sq ft  ',
         timeline: QuoteTimeline.amc,
         notes: ' Night shifts only. ',
@@ -118,11 +94,26 @@ void main() {
       expect(body.containsKey('items'), isFalse);
     });
 
+    test('the four timelines: the stored words and the chips', () {
+      expect(QuoteTimeline.values.map((t) => t.label), [
+        'Immediate',
+        'Within 30 days',
+        'Within 90 days',
+        'AMC contract',
+      ]);
+      expect(QuoteTimeline.values.map((t) => t.chip), [
+        'Immediate',
+        'Within 30 Days',
+        'Within 90 Days',
+        'AMC Contract',
+      ]);
+    });
+
     test('a product is the requirement\'s one line item, with its quantity and unit, and no category guessed', () {
       const r = QuoteRequest(
         vendorId: 'v9',
         supplierName: 'X',
-        product: _terminal,
+        product: quoteTerminal,
         quantity: 12,
         timeline: QuoteTimeline.within30,
       );
@@ -135,18 +126,21 @@ void main() {
       expect(body['description'], 'Timeline: Within 30 days');
     });
 
-    test('a phone is sent only when there is one', () {
-      expect(
-        const QuoteRequest(vendorId: 'v', supplierName: 'X', phone: '  +91 98765 43210 ').toJson()['phone'],
-        '+91 98765 43210',
-      );
-      expect(const QuoteRequest(vendorId: 'v', supplierName: 'X', phone: '  ').toJson().containsKey('phone'), isFalse);
-      expect(const QuoteRequest(vendorId: 'v', supplierName: 'X').toJson().containsKey('phone'), isFalse);
+    test('the product form: its title is what was typed, and a phone is sent only when there is one', () {
+      QuoteRequest item({String? phone}) =>
+          QuoteRequest(vendorId: 'v', supplierName: 'X', typedTitle: ' Guards ', phone: phone);
+      expect(item().title, 'Guards');
+      expect(item(phone: '  +91 98765 43210 ').toJson()['phone'], '+91 98765 43210');
+      expect(item(phone: '  ').toJson().containsKey('phone'), isFalse);
+      expect(item().toJson().containsKey('phone'), isFalse);
     });
 
     test('a long name never makes a title the API refuses (200 characters at most)', () {
-      final r = QuoteRequest(vendorId: 'v', supplierName: 'S' * 400);
-      expect(r.title.length, QuoteLimits.title);
+      expect(QuoteRequest(vendorId: 'v', supplierName: 'S' * 400).title.length, QuoteLimits.title);
+      expect(
+        QuoteRequest(vendorId: 'v', supplierName: 'S' * 400, mode: QuoteMode.enquiry).title.length,
+        QuoteLimits.title,
+      );
     });
 
     test('the quantity and the mobile are checked the way the API checks them', () {
@@ -167,43 +161,44 @@ void main() {
     testWidgets('opens from the profile\'s Request for Quote, private to the supplier, and asks only what it needs', (
       tester,
     ) async {
-      final mart = await openForm(tester);
+      final repo = await openCard(tester, FakeWorkEmailRepository());
       expect(find.text('Sent privately to Vikasha Aero Tech.'), findsOneWidget);
+      expect(find.text('Name'), findsOneWidget);
+      expect(find.text('Contact No.'), findsOneWidget);
+      expect(find.text('Requested for Company'), findsOneWidget);
       expect(find.text('Required Service'), findsOneWidget);
-      expect(find.text('Not sure: a general enquiry'), findsOneWidget);
-      expect(find.text('Project Scope / Area'), findsOneWidget);
+      expect(find.textContaining('Not sure'), findsNothing);
+      expect(find.text('Project Scope or Area'), findsOneWidget);
       expect(find.text('Target Timeline'), findsOneWidget);
-      expect(find.text('Brief Project Notes'), findsOneWidget);
-      // A member with a number on file is not asked for one.
+      expect(find.text('Brief Requirement'), findsOneWidget);
+      expect(find.text('Submit'), findsOneWidget);
+      // The card asks a contact number of everyone, so it never asks the profile's own mobile.
       expect(find.text('Mobile Number'), findsNothing);
-      expect(mart.repo.calls, containsAll(['hasPhone', 'servicesOf']));
+      expect(repo.calls, containsAll(['hasPhone', 'servicesOf']));
     });
 
-    testWidgets('sent with nothing filled in: a general enquiry that goes out now, then a confirmation', (
-      tester,
-    ) async {
-      final mart = await openForm(tester);
-      await send(tester);
-      final q = mart.repo.quotes.single;
-      expect(q.vendorId, _id);
-      expect(q.service, isNull);
-      expect(q.title, 'Quote request — Vikasha Aero Tech');
+    testWidgets('sent with nothing else filled in: the first service, now, then a confirmation', (tester) async {
+      final repo = await openCard(tester, FakeWorkEmailRepository());
+      await sendQuote(tester);
+      final q = repo.quotes.single;
+      expect(q.vendorId, 'v1');
+      expect(q.service?.id, 'sv1');
+      expect(q.title, 'Drone Facade Cleaning — quote request');
       expect(q.timeline, QuoteTimeline.immediate);
-      expect(find.byKey(const ValueKey('quote-sent')), findsOneWidget);
+      expect(key('quote-sent'), findsOneWidget);
       expect(find.text('Request Sent'), findsOneWidget);
       expect(find.textContaining('Vikasha Aero Tech has received your request'), findsOneWidget);
     });
 
     testWidgets('a chosen service, the scope, a timeline and the notes all go in the request', (tester) async {
-      final mart = await openForm(tester);
+      final repo = await openCard(tester, FakeWorkEmailRepository());
       await pickService(tester, 'HVAC Duct Care');
-      await tester.enterText(find.byKey(const ValueKey('quote-scope')), '14 towers, 600,000 sq ft');
-      await tester.tap(find.byKey(const ValueKey('timeline-amc')));
-      await tester.pump();
-      await tester.enterText(find.byKey(const ValueKey('quote-notes')), 'Night shifts only.');
-      await send(tester);
+      await tester.enterText(key('quote-scope'), '14 towers, 600,000 sq ft');
+      await tapKey(tester, 'timeline-amc');
+      await tester.enterText(key('quote-notes'), 'Night shifts only.');
+      await sendQuote(tester);
 
-      final q = mart.repo.quotes.single;
+      final q = repo.quotes.single;
       expect(q.service?.id, 'sv2');
       expect(q.scope, '14 towers, 600,000 sq ft');
       expect(q.timeline, QuoteTimeline.amc);
@@ -211,35 +206,21 @@ void main() {
       expect(q.description, 'Scope: 14 towers, 600,000 sq ft\nTimeline: AMC contract\nNight shifts only.');
     });
 
-    testWidgets('a service row\'s Get Quote opens the form for that service', (tester) async {
-      final mart = await pumpMart(tester, repo: repoFor(), size: const Size(390, 1000));
-      await tester.tap(find.byType(SupplierCard).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('tab-catalog')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(of: find.byKey(const ValueKey('service-sv1')), matching: find.text('Get Quote')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Request a Quote'), findsOneWidget);
-      expect(find.text('Drone Facade Cleaning'), findsWidgets);
-      await send(tester);
-      expect(mart.repo.quotes.single.title, 'Drone Facade Cleaning — quote request');
+    testWidgets('a service opens the card for that service', (tester) async {
+      final repo = await openSheet(tester, FakeWorkEmailRepository(), service: quoteFacade);
+      expect(find.descendant(of: key('quote-service'), matching: find.text('Drone Facade Cleaning')), findsOneWidget);
+      await sendQuote(tester);
+      expect(repo.quotes.single.title, 'Drone Facade Cleaning — quote request');
     });
 
-    testWidgets('a product: the product, a quantity that must be a whole number up to a million, its unit', (
+    testWidgets('a product opens the product form: a quantity that must be a whole number up to a million, its unit', (
       tester,
     ) async {
-      final mart = await pumpMart(tester, repo: repoFor(), size: const Size(390, 1000));
-      await tester.tap(find.byType(SupplierCard).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('tab-catalog')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.descendant(of: find.byKey(const ValueKey('product-p1')), matching: find.text('Get Quote')));
-      await tester.pumpAndSettle();
+      final repo = await openSheet(tester, FakeWorkEmailRepository(), product: quoteTerminal);
       expect(find.text('Biometric Access Terminal'), findsWidgets);
       expect(find.text('₹18,500 / piece'), findsWidgets);
-      expect(find.text('Project Scope / Area'), findsNothing);
+      expect(find.text('Project Scope or Area'), findsNothing);
+      expect(find.text('Send Request'), findsOneWidget);
 
       const refused = {
         '': 'Enter the quantity you need.',
@@ -249,178 +230,153 @@ void main() {
         'ten': 'Enter a whole number.',
       };
       for (final entry in refused.entries) {
-        await tester.enterText(find.byKey(const ValueKey('quote-quantity')), entry.key);
-        await send(tester);
+        await tester.enterText(key('quote-quantity'), entry.key);
+        await sendQuote(tester);
         expect(find.text(entry.value), findsOneWidget, reason: 'quantity "${entry.key}"');
-        expect(mart.repo.quotes, isEmpty, reason: 'quantity "${entry.key}" is refused before the API is asked');
+        expect(repo.quotes, isEmpty, reason: 'quantity "${entry.key}" is refused before the API is asked');
       }
 
-      await tester.enterText(find.byKey(const ValueKey('quote-quantity')), '24');
-      await send(tester);
-      final body = mart.repo.quotes.single.toJson();
-      expect(body['items'], [
+      await tester.enterText(key('quote-quantity'), '24');
+      await sendQuote(tester);
+      expect(repo.quotes.single.toJson()['items'], [
         {'name': 'Biometric Access Terminal', 'quantity': 24, 'unit': 'piece'},
       ]);
     });
   });
 
-  group('the mobile number', () {
+  group('the mobile number, on the product form', () {
     testWidgets('asked when the profile has none, refused when short, sent and saved when good', (tester) async {
-      final repo = repoFor()..phoneOnFile = false;
-      final mart = await openForm(tester, repo: repo);
+      final repo = await openSheet(
+        tester,
+        FakeWorkEmailRepository(),
+        repo: quoteRepo()..phoneOnFile = false,
+        product: quoteTerminal,
+      );
+      await reveal(tester, key('quote-phone'));
       expect(find.text('Mobile Number'), findsOneWidget);
 
-      await send(tester);
+      await sendQuote(tester);
       expect(find.text('Add a mobile number so the supplier can contact you.'), findsOneWidget);
-      expect(mart.repo.quotes, isEmpty);
+      expect(repo.quotes, isEmpty);
 
-      await tester.enterText(find.byKey(const ValueKey('quote-phone')), '12345');
-      await send(tester);
+      await tester.enterText(key('quote-phone'), '12345');
+      await sendQuote(tester);
       expect(find.textContaining('Enter a valid mobile number'), findsOneWidget);
-      expect(mart.repo.quotes, isEmpty);
+      expect(repo.quotes, isEmpty);
 
-      await tester.enterText(find.byKey(const ValueKey('quote-phone')), '+91 98765 43210');
-      await send(tester);
-      expect(mart.repo.quotes.single.toJson()['phone'], '+91 98765 43210');
+      await tester.enterText(key('quote-phone'), '+91 98765 43210');
+      await sendQuote(tester);
+      expect(repo.quotes.single.toJson()['phone'], '+91 98765 43210');
     });
 
     testWidgets('a profile that cannot be read: the API is asked, and its refusal for a number brings the field up', (
       tester,
     ) async {
-      final repo = repoFor()..failing['hasPhone'] = ApiError('offline');
-      var refuse = true;
-      final mart = await openForm(tester, repo: repo);
+      final repo = quoteRepo()..failing['hasPhone'] = ApiError('offline');
+      await openSheet(tester, FakeWorkEmailRepository(), repo: repo, product: quoteTerminal);
       expect(find.text('Mobile Number'), findsNothing);
-      repo.failing.remove('hasPhone');
-      // The API refuses the first send for want of a number.
-      repo.failing['requestQuote'] = ApiError('Add a mobile number so the supplier can contact you.', statusCode: 400);
-      await tester.enterText(find.byKey(const ValueKey('quote-notes')), 'Keep this text');
-      await send(tester);
+      repo.failing
+        ..remove('hasPhone')
+        ..['requestQuote'] = ApiError('Add a mobile number so the supplier can contact you.', statusCode: 400);
+      await reveal(tester, key('quote-description'));
+      await tester.enterText(key('quote-description'), 'Keep this text');
+      await sendQuote(tester);
+      await reveal(tester, key('quote-phone'));
       expect(find.text('Add a mobile number so the supplier can contact you.'), findsWidgets);
       expect(find.text('Mobile Number'), findsOneWidget);
       expect(find.text('Keep this text'), findsOneWidget);
-      refuse = false;
+
       repo.failing.clear();
-      await tester.enterText(find.byKey(const ValueKey('quote-phone')), '+91 98765 43210');
-      await send(tester);
-      expect(refuse, isFalse);
-      expect(mart.repo.quotes.last.phone, '+91 98765 43210');
-      expect(find.byKey(const ValueKey('quote-sent')), findsOneWidget);
+      await tester.enterText(key('quote-phone'), '+91 98765 43210');
+      await sendQuote(tester);
+      expect(repo.quotes.last.phone, '+91 98765 43210');
+      expect(key('quote-sent'), findsOneWidget);
     });
   });
 
   group('when the API refuses', () {
-    testWidgets('a member who may not post requirements is told what to do, and keeps what they typed', (tester) async {
-      final repo = repoFor()..failing['requestQuote'] = ApiError('Forbidden resource', statusCode: 403);
-      final mart = await openForm(tester, repo: repo);
-      await pickService(tester, 'Drone Facade Cleaning');
-      await tester.enterText(find.byKey(const ValueKey('quote-scope')), '14 towers');
-      await tester.enterText(find.byKey(const ValueKey('quote-notes')), 'Night shifts only.');
-      await send(tester);
+    testWidgets('a member whose role does not send quote requests reads why, and keeps what they typed', (
+      tester,
+    ) async {
+      final repo = quoteRepo()..failing['requestQuote'] = ApiError('Forbidden resource', statusCode: 403);
+      await openCard(tester, FakeWorkEmailRepository(), repo: repo);
+      await pickService(tester, 'HVAC Duct Care');
+      await tester.enterText(key('quote-scope'), '14 towers');
+      await tester.enterText(key('quote-notes'), 'Night shifts only.');
+      await sendQuote(tester);
 
-      expect(find.byKey(const ValueKey('quote-error')), findsOneWidget);
-      expect(find.textContaining('Only a company can ask suppliers for quotes'), findsOneWidget);
-      expect(find.byKey(const ValueKey('quote-create-company')), findsOneWidget);
+      expect(find.descendant(of: key('quote-error'), matching: find.text(quoteIneligibleNote)), findsOneWidget);
+      expect(key('quote-create-company'), findsNothing);
       // Still the form, with every field as it was.
       expect(find.text('Request a Quote'), findsOneWidget);
       expect(find.text('14 towers'), findsOneWidget);
       expect(find.text('Night shifts only.'), findsOneWidget);
-      expect(find.text('Drone Facade Cleaning'), findsWidgets);
-      expect(mart.repo.quotes, hasLength(1));
+      expect(find.text('HVAC Duct Care'), findsWidgets);
+      expect(repo.quotes, hasLength(1));
 
       // Trying again sends the same request.
       repo.failing.clear();
-      await send(tester);
-      expect(mart.repo.quotes, hasLength(2));
-      expect(mart.repo.quotes.last.scope, '14 towers');
-      expect(find.byKey(const ValueKey('quote-sent')), findsOneWidget);
+      await sendQuote(tester);
+      expect(repo.quotes, hasLength(2));
+      expect(repo.quotes.last.scope, '14 towers');
+      expect(key('quote-sent'), findsOneWidget);
     });
 
-    testWidgets(
-      'a buyer with no company reads the API sentence as it is, and is offered Create a company, keeping the form',
-      (tester) async {
-        const said =
-            'Requirements are posted for a company. Register your company, or switch to one you belong to, then post again.';
-        final repo = repoFor()..failing['requestQuote'] = ApiError(said, statusCode: 403);
-        var created = 0;
-        await openForm(
-          tester,
-          repo: repo,
-          navigation: MarketplaceNavigation(onCreateCompany: () => created++),
-        );
-        await tester.enterText(find.byKey(const ValueKey('quote-notes')), 'Night shifts only.');
-        expect(find.byKey(const ValueKey('quote-create-company')), findsNothing, reason: 'nothing was refused yet');
-        await send(tester);
+    testWidgets('"Insufficient role permissions" is never shown as it is', (tester) async {
+      final repo = quoteRepo()..failing['requestQuote'] = ApiError('Insufficient role permissions', statusCode: 403);
+      await openCard(tester, FakeWorkEmailRepository(), repo: repo);
+      await sendQuote(tester);
+      expect(find.text('Insufficient role permissions'), findsNothing);
+      expect(find.text(quoteIneligibleNote), findsOneWidget);
+    });
 
-        // The sentence is the API's, word for word, and the way out is right under it.
-        expect(find.text(said), findsOneWidget);
-        final button = find.byKey(const ValueKey('quote-create-company'));
-        expect(button, findsOneWidget);
-        expect(find.descendant(of: button, matching: find.text('Create a Company')), findsOneWidget);
-
-        await tester.ensureVisible(button);
-        await tester.tap(button);
-        await tester.pump();
-        expect(created, 1, reason: 'the button founds a company, in the app');
-        // The form is still there with what was typed.
-        expect(find.text('Request a Quote'), findsOneWidget);
-        expect(find.text('Night shifts only.'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'a professional is not shown "Insufficient role permissions": the form says why and offers the way out',
-      (tester) async {
-        final repo = repoFor()..failing['requestQuote'] = ApiError('Insufficient role permissions', statusCode: 403);
-        await openForm(tester, repo: repo);
-        await send(tester);
-        expect(find.text('Insufficient role permissions'), findsNothing);
-        expect(find.textContaining('Only a company can ask suppliers for quotes'), findsOneWidget);
-        expect(find.byKey(const ValueKey('quote-create-company')), findsOneWidget);
-      },
-    );
-
-    testWidgets('a refusal that is not about a company offers no Create a company', (tester) async {
-      final repo = repoFor()
+    testWidgets('any other refusal is shown as the API worded it, and a later send leaves nothing behind', (
+      tester,
+    ) async {
+      final repo = quoteRepo()
         ..failing['requestQuote'] = ApiError('You cannot invite your own company.', statusCode: 400);
-      await openForm(tester, repo: repo);
-      await send(tester);
+      await openCard(tester, FakeWorkEmailRepository(), repo: repo);
+      await sendQuote(tester);
       expect(find.text('You cannot invite your own company.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('quote-create-company')), findsNothing);
 
-      // Nor does a 403 about something else, such as a suspended company.
+      // Nor is a 403 about something else, such as a suspended company, read as a role.
       repo.failing['requestQuote'] = ApiError('Your company is suspended.', statusCode: 403);
-      await send(tester);
+      await sendQuote(tester);
       expect(find.text('Your company is suspended.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('quote-create-company')), findsNothing);
+      expect(find.text(quoteIneligibleNote), findsNothing);
 
-      // And a later send that goes through leaves no offer behind.
       repo.failing.clear();
-      await send(tester);
-      expect(find.byKey(const ValueKey('quote-sent')), findsOneWidget);
+      await sendQuote(tester);
+      expect(key('quote-sent'), findsOneWidget);
+      expect(key('quote-error'), findsNothing);
     });
 
-    testWidgets('any other refusal is shown as the API worded it', (tester) async {
-      final repo = repoFor()
-        ..failing['requestQuote'] = ApiError('You cannot invite your own company.', statusCode: 400);
-      await openForm(tester, repo: repo);
-      await send(tester);
-      expect(find.text('You cannot invite your own company.'), findsOneWidget);
+    testWidgets('a work email the API holds unproven is asked in the sheet, with its sentence', (tester) async {
+      const said = 'Confirm your work email before you send an enquiry.';
+      final repo = quoteRepo()..failing['requestQuote'] = ApiError(said, statusCode: 403, code: 'WORK_EMAIL_NEEDED');
+      await openCard(tester, FakeWorkEmailRepository(personalVerified), repo: repo);
+      await tester.enterText(key('quote-company'), 'Zenith Hospitals');
+      await sendQuote(tester);
+      await reveal(tester, key('work-email'));
+      expect(find.descendant(of: key('work-email'), matching: find.text(said)), findsOneWidget);
+      expect(key('work-email-unverified'), findsOneWidget);
+      expect(typed(tester, 'quote-company'), 'Zenith Hospitals');
     });
 
     testWidgets('while it is sending the form cannot be sent twice', (tester) async {
       final gate = Completer<void>();
-      final repo = repoFor()..quoteGate = gate;
-      final mart = await openForm(tester, repo: repo);
-      await tester.tap(find.byKey(const ValueKey('quote-send')));
+      final repo = quoteRepo()..quoteGate = gate;
+      await openCard(tester, FakeWorkEmailRepository(), repo: repo);
+      await tester.ensureVisible(key('quote-send'));
+      await tester.tap(key('quote-send'));
       await tester.pump();
-      expect(find.text('Sending...'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('quote-send')), warnIfMissed: false);
+      expect(find.text('Sending…'), findsOneWidget);
+      await tester.tap(key('quote-send'), warnIfMissed: false);
       await tester.pump();
-      expect(mart.repo.quotes, hasLength(1));
+      expect(repo.quotes, hasLength(1));
       gate.complete();
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('quote-sent')), findsOneWidget);
+      expect(key('quote-sent'), findsOneWidget);
     });
   });
 
@@ -429,25 +385,24 @@ void main() {
       tester,
     ) async {
       final opened = <String>[];
-      await openForm(tester, navigation: MarketplaceNavigation(onOpenRfq: opened.add));
-      await send(tester);
-      await tester.tap(find.byKey(const ValueKey('quote-view')));
-      await tester.pumpAndSettle();
+      await openCard(tester, FakeWorkEmailRepository(), navigation: MarketplaceNavigation(onOpenRfq: opened.add));
+      await sendQuote(tester);
+      await tapKey(tester, 'quote-view');
       expect(opened, ['rfq-1']);
 
       await tester.pumpWidget(const SizedBox());
-      final mart = await openForm(tester);
-      await send(tester);
-      await tester.tap(find.byKey(const ValueKey('quote-view')));
+      final links = RecordingLinks();
+      await openCard(tester, FakeWorkEmailRepository(), links: links);
+      await sendQuote(tester);
+      await tester.tap(key('quote-view'));
       await tester.pump();
-      expect(mart.links.paths, ['/rfq/rfq-1']);
+      expect(links.paths, ['/rfq/rfq-1']);
     });
 
     testWidgets('Done closes the sheet on the profile', (tester) async {
-      await openForm(tester);
-      await send(tester);
-      await tester.tap(find.byKey(const ValueKey('quote-done')));
-      await tester.pumpAndSettle();
+      await openCard(tester, FakeWorkEmailRepository());
+      await sendQuote(tester);
+      await tapKey(tester, 'quote-done');
       expect(find.text('Request Sent'), findsNothing);
       expect(find.text('Request for Quote (RFQ)'), findsOneWidget);
     });
@@ -458,15 +413,15 @@ void main() {
         final asked = <String>[];
         final mart = await pumpMart(
           tester,
-          repo: repoFor(),
+          repo: quoteRepo(),
           size: const Size(390, 1000),
           navigation: MarketplaceNavigation(onRequestQuote: (s, {service, product}) => asked.add(s.id)),
         );
         await tester.tap(find.byType(SupplierCard).first);
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('request-quote')));
+        await tester.tap(key('request-quote'));
         await tester.pumpAndSettle();
-        expect(asked, [_id]);
+        expect(asked, ['v1']);
         expect(find.text('Request a Quote'), findsNothing);
         expect(mart.repo.calls, isNot(contains('hasPhone')));
       },

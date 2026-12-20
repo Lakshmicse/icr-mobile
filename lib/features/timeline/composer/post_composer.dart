@@ -8,7 +8,9 @@ import '../../../core/auth/auth_controller.dart';
 import '../../feed/feed_models.dart';
 import '../../feed/session_viewer.dart' show viewerOf;
 import '../../feed/widgets/feed_avatar.dart';
+import '../../groups/data/post_places.dart' show PostPlaces;
 import '../data/timeline_models.dart';
+import '../look/li_group_art.dart' show GroupLogoArt;
 import '../look/li_icons.dart';
 import '../look/li_look.dart';
 import '../post/timeline_post_screen.dart' show openTimelinePost;
@@ -40,14 +42,28 @@ enum ComposerStart { text, photo, video, document, poll }
 ///
 /// It reads the [TimelineController] and [TimelineNav] above [context] (it is pushed inside the same scope) and, for
 /// a test, a [ComposerEnvironment] (the file choosers, the pickers, the clock, the person writing).
+///
+/// Where the post goes (GROUPS.md §2.21): [place] fixes it to one of the reader's member groups, chapters or councils
+/// (a group page's compose button): the head names the place, the reader's photo carries a member group's logo, the
+/// placeholder is the website's group box's, the draft is kept for that place, and the box says nothing once it is
+/// posted (the page that opened it does). [placeNotice] is a line under the head (a group whose managers review its
+/// posts). [initialText] is the words the box opens with (a group's "Share in a post"); no draft is read or kept for
+/// them. A new post of Home's box may be sent to a place under "Post to … Group", from the [PostPlaces] above
+/// [context]: the box is pushed above the session's providers, so they are read here, before the push, and handed on
+/// (none in reach, a test: no "Group" row).
 Future<FeedPost?> openPostComposer(
   BuildContext context, {
   FeedPost? editing,
   FeedPost? repostOf,
   ComposerStart start = ComposerStart.text,
+  FeedGroupRef? place,
+  String? placeNotice,
+  String? initialText,
 }) {
   final environment = context.read<ComposerEnvironment?>() ?? const ComposerEnvironment();
   final viewer = environment.viewer ?? viewerOf(context.read<AuthController?>()?.user);
+  // A repost goes to no place; an edit keeps its own, and asks only for a member group's logo.
+  final places = repostOf == null ? context.read<PostPlaces?>() : null;
   return TimelineScope.push<FeedPost>(
     context,
     (_) => PostComposerScreen(
@@ -58,6 +74,10 @@ Future<FeedPost?> openPostComposer(
       environment: environment,
       viewer: viewer,
       opener: context,
+      place: editing == null ? place : null,
+      placeNotice: placeNotice,
+      initialText: initialText,
+      places: places,
     ),
     fullscreenDialog: true,
   );
@@ -100,6 +120,10 @@ class PostComposerScreen extends StatefulWidget {
     this.carried,
     this.start = ComposerStart.text,
     this.opener,
+    this.place,
+    this.placeNotice,
+    this.initialText,
+    this.places,
   });
 
   final FeedPost? editing;
@@ -113,6 +137,18 @@ class PostComposerScreen extends StatefulWidget {
 
   /// The screen the box was opened from: where the line after posting shows, and "View post" opens the post.
   final BuildContext? opener;
+
+  /// The place a new post is fixed to (a group page's compose button), GROUPS.md §2.21.
+  final FeedGroupRef? place;
+
+  /// A line under the head (a group whose managers review its posts).
+  final String? placeNotice;
+
+  /// The words the box opens with (a group's "Share in a post"); no draft is read or kept for them.
+  final String? initialText;
+
+  /// The places "Post to … Group" offers, read from the opener's context before the box was pushed.
+  final PostPlaces? places;
 
   @override
   State<PostComposerScreen> createState() => _PostComposerScreenState();
@@ -165,13 +201,18 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
   void _make(FeedPost? editing) {
     final timeline = _timeline;
     final memberId = timeline.viewerId ?? widget.viewer.id;
+    final place = widget.place;
     final box = PostBox(
       timeline: timeline,
       memberId: memberId,
       editing: editing,
       scheduledAt: widget.scheduledAt,
       carried: widget.carried,
-      draft: ComposerDrafts.read(memberId),
+      place: place,
+      places: widget.places,
+      initialText: widget.initialText,
+      // A box fixed to a place keeps its draft under that place; words handed to the box read none.
+      draft: widget.initialText != null ? null : ComposerDrafts.read(memberId, placeId: place?.id),
       now: widget.environment.now,
     )..onNotice = _notice;
     box.attachFocus(_focus);
@@ -327,6 +368,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
             environment: widget.environment,
             viewer: widget.viewer,
             opener: widget.opener,
+            places: widget.places,
           ),
         ),
       ),
@@ -349,9 +391,12 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
     final outcome = await box.submit();
     final post = outcome.post;
     if (post == null || !mounted) return;
-    _say(post, outcome.saved!);
+    final saved = outcome.saved!;
+    _say(post, saved);
     _closing = true;
-    Navigator.of(context).pop(post);
+    // A box fixed to a place answers the post its page puts first in its list; a post scheduled there is in no list
+    // until its time, so that page is answered nothing and the box says when it goes up.
+    Navigator.of(context).pop(box.placeFixed && saved == PostBoxSaved.scheduled ? null : post);
   }
 
   /// The line the timeline shows once the box has closed.
@@ -364,12 +409,19 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
     var view = false;
     switch (saved) {
       case PostBoxSaved.posted:
+        // A box fixed to a place (a group page's compose button) says nothing: the page that opened it says where the
+        // post went (GROUPS.md §2.2.7).
+        if (box.placeFixed) return;
         if (post.pending) {
           text = ComposerWords.postHeld;
         } else if (post.heldForGroup) {
           text = ComposerWords.postHeldForGroup;
         } else if (box.isRepost) {
           text = ComposerWords.reposted;
+        } else if (box.place?.kind == FeedGroupKind.group) {
+          // Sent to one of the reader's groups from "Post to … Group" (a chapter or a council keeps Home's line).
+          text = ComposerWords.postedToGroup;
+          view = true;
         } else {
           text = ComposerWords.postLive;
           view = true;
@@ -389,6 +441,10 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
         key: const ValueKey('composer-done'),
         content: Text(text),
         behavior: SnackBarBehavior.floating,
+        // The website's toast goes after 5 s (ShareUpdateCard). Since Flutter 3.38 a bar with an action stays until
+        // it is pressed unless it says otherwise (tester report B1, 11 Dec 2026).
+        duration: const Duration(seconds: 5),
+        persist: false,
         action: view && opener != null
             ? SnackBarAction(
                 label: ComposerWords.viewPost,
@@ -522,6 +578,7 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.placeNotice != null && !box.isEdit) _PlaceNotice(text: widget.placeNotice!),
             if (box.error != null)
               _Line(key: const ValueKey('composer-error'), text: box.error!, color: ComposerLook.danger),
             if (_reviewed && !box.isEdit)
@@ -614,6 +671,69 @@ class _Line extends StatelessWidget {
   );
 }
 
+/// The line under the head of a box fixed to a place that says how the place treats a post (GROUPS.md §2.21: the
+/// website's caption under a group's box, "Posts in this group are reviewed by its managers before the group sees
+/// them."): 12 sp 400 #666666, at the words' left edge.
+class _PlaceNotice extends StatelessWidget {
+  const _PlaceNotice({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(ComposerLook.wordsLeft, 0, ComposerLook.wordsRight, 0),
+    child: Text(
+      text,
+      key: const ValueKey('composer-place-notice'),
+      style: LiType.composerSubline.copyWith(height: 1.25),
+      textHeightBehavior: liParagraph,
+    ),
+  );
+}
+
+/// The reader's 40 dp photo, carrying the place's logo when the post goes to a member group (LI-MEM §9.1): a 17.9 dp
+/// white square over the photo's lower right, overhanging it 2.3 dp right and 3.8 dp down, holding the logo fitted
+/// (the default logo art while it is read, or when the group has none).
+class _Photo extends StatelessWidget {
+  const _Photo({required this.box, required this.viewer});
+
+  final PostBox box;
+  final FeedAuthor viewer;
+
+  /// The badge's side and how far it overhangs the photo (LI-MEM §9.1).
+  static const _badge = 17.9;
+  static const _overhangRight = 2.3;
+  static const _overhangDown = 3.8;
+
+  /// The white frame around the logo inside the badge: the website's 2 px of its 32 px badge, here 3 px (1.14 dp).
+  static const _frame = 3 * LiLook.refPx;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = FeedAvatar(
+      photo: viewer.photo,
+      initials: viewer.initials,
+      size: LiLook.composerPhoto,
+      label: viewer.name,
+    );
+    if (!box.showsBadge) return photo;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        photo,
+        Positioned(
+          right: -_overhangRight,
+          bottom: -_overhangDown,
+          child: KeyedSubtree(
+            key: const ValueKey('composer-place-badge'),
+            child: GroupLogoArt(logo: box.placeLogo, size: _badge, frame: _frame),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// The head (spec §6.2, `li/composer.xml`): the X in its 48.4 dp box at the left edge, the reader's 40 dp photo, then
 /// "Anyone ▾" over "Comments: Anyone" (both open Post settings), and at the right the clock's 32 dp disc and the
 /// 57.9 x 32 dp Post pill, 8 dp apart and 16 dp from the edge. Everything is centred on the band's middle.
@@ -654,12 +774,7 @@ class _Head extends StatelessWidget {
             padding: const EdgeInsets.only(top: ComposerLook.photoTop),
             child: KeyedSubtree(
               key: const ValueKey('composer-photo'),
-              child: FeedAvatar(
-                photo: viewer.photo,
-                initials: viewer.initials,
-                size: LiLook.composerPhoto,
-                label: viewer.name,
-              ),
+              child: _Photo(box: box, viewer: viewer),
             ),
           ),
           const SizedBox(width: ComposerLook.photoToText),
@@ -848,8 +963,9 @@ class _Disc extends StatelessWidget {
   );
 }
 
-/// The words: LinkedIn's "Share your thoughts ..." (18 sp #666666) at 12.2 dp; what is typed in 18 sp #1A1A1A on the
-/// 1.25 pitch, mentions and `#topics` drawn as links; as many lines as it takes.
+/// The words: LinkedIn's "Share your thoughts ..." (18 sp #666666) at 12.2 dp, or "What do you want to talk about?" in a
+/// box fixed to a place; what is typed in 18 sp #1A1A1A on the 1.25 pitch, mentions and `#topics` drawn as links; as
+/// many lines as it takes.
 class _Words extends StatelessWidget {
   const _Words({required this.box, required this.focus, required this.autofocus});
 
@@ -894,7 +1010,8 @@ class _Words extends StatelessWidget {
           isCollapsed: true,
           border: InputBorder.none,
           contentPadding: EdgeInsets.zero,
-          hintText: ComposerWords.placeholder,
+          // A box fixed to a place asks as the website's group box does (ICR has no per-group prompt).
+          hintText: box.placeFixed ? ComposerWords.groupPlaceholder : ComposerWords.placeholder,
           hintStyle: LiType.composerHint,
         ),
       ),

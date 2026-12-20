@@ -9,12 +9,14 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
+import 'package:icr_mobile/features/career/demo_career_repository.dart';
+import 'package:icr_mobile/features/company_page/company_page_models.dart';
+import 'package:icr_mobile/features/company_page/company_page_screen.dart';
+import 'package:icr_mobile/features/company_page/demo_company_page_repository.dart';
 import 'package:icr_mobile/features/marketplace/demo_marketplace_repository.dart';
 import 'package:icr_mobile/features/marketplace/marketplace_controller.dart';
 import 'package:icr_mobile/features/marketplace/marketplace_filters.dart';
 import 'package:icr_mobile/features/marketplace/marketplace_screen.dart';
-import 'package:icr_mobile/features/marketplace/supplier_controller.dart';
-import 'package:icr_mobile/features/marketplace/supplier_sheet.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/fonts.dart';
@@ -107,52 +109,57 @@ void main() {
     );
   });
 
-  Future<void> sheet(
+  /// A company page at its full height (the 56 dp title bar plus the page's own length, measured on 11 Dec 2026): the
+  /// seller (the demo Vikasha, as the Marketplace opens it) on [tab], or a
+  /// company that only hires (Global Infra Solutions) when [seller] is false.
+  Future<void> page(
     WidgetTester tester, {
-    required SupplierTab tab,
+    required CompanyTab tab,
     required double height,
     required String name,
+    bool seller = true,
   }) async {
     tester.view.physicalSize = Size(780, height * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final repo = DemoMarketplaceRepository();
     final market = MarketplaceController(repo);
-    final controller = SupplierController(repository: repo, seed: DemoMarketplaceRepository.vikasha, tab: tab);
-    await tester.runAsync(() async {
-      await market.start();
-      await controller.load();
-    });
+    addTearDown(market.dispose);
+    await tester.runAsync(market.start);
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
-        home: ChangeNotifierProvider.value(
-          value: market,
-          child: ChangeNotifierProvider.value(
-            value: controller,
-            child: const Scaffold(
-              backgroundColor: Colors.white,
-              body: SupplierSheetFrame(topInset: 0, body: SupplierSheetBody(), bottomBar: SupplierSheetBar()),
-            ),
-          ),
+        home: CompanyPageScreen(
+          companyId: seller ? DemoMarketplaceRepository.vikasha.companyId : DemoCompanyPageRepository.globalInfraId,
+          tab: tab,
+          supplier: seller ? DemoMarketplaceRepository.vikasha : null,
+          repository: DemoCompanyPageRepository(),
+          career: DemoCareerRepository(),
+          market: market,
+          thisYear: 2026,
         ),
       ),
     );
+    await tester.pumpAndSettle();
     await precacheAll(tester);
-    await export(tester, find.byType(SupplierSheetFrame), name);
-    await expectLater(find.byType(SupplierSheetFrame), matchesGoldenFile('goldens/$name.png'));
+    await export(tester, find.byType(CompanyPageScreen), name);
+    await expectLater(find.byType(CompanyPageScreen), matchesGoldenFile('goldens/$name.png'));
   }
 
-  testWidgets('supplier profile, Overview (demo content) at 390 x 780', (tester) async {
-    await sheet(tester, tab: SupplierTab.overview, height: 780, name: 'supplier_overview');
+  testWidgets('company page, a seller on Overview (demo content) at 390 x 1555', (tester) async {
+    await page(tester, tab: CompanyTab.overview, height: 1555, name: 'supplier_overview');
   });
 
-  testWidgets('supplier profile, Products & services (demo content) at 390 x 1095', (tester) async {
-    await sheet(tester, tab: SupplierTab.catalog, height: 1095, name: 'supplier_services');
+  testWidgets('company page, a seller on Services (demo content) at 390 x 1288', (tester) async {
+    await page(tester, tab: CompanyTab.services, height: 1288, name: 'supplier_services');
   });
 
-  testWidgets('supplier profile, Compliances & Proofs (demo content) at 390 x 898', (tester) async {
-    await sheet(tester, tab: SupplierTab.proofs, height: 898, name: 'supplier_compliances');
+  testWidgets('company page, a seller on Reviews (demo content) at 390 x 1637', (tester) async {
+    await page(tester, tab: CompanyTab.reviews, height: 1637, name: 'supplier_reviews');
+  });
+
+  testWidgets('company page, a company that only hires, on Overview (demo content) at 390 x 926', (tester) async {
+    await page(tester, tab: CompanyTab.overview, height: 926, name: 'company_overview', seller: false);
   });
 }

@@ -25,6 +25,7 @@ import 'package:icr_mobile/features/mentor_profile/api_mentor_profile_repository
 import 'package:icr_mobile/features/mentor_profile/mentor_profile_controller.dart';
 import 'package:icr_mobile/features/mentorship_my/mentoring_models.dart';
 import 'package:icr_mobile/features/mentorship_my/mentoring_repository.dart';
+import 'package:icr_mobile/features/shell/app_shell.dart';
 import 'package:icr_mobile/features/shell/icr_bottom_nav.dart';
 
 import '../helpers/fonts.dart';
@@ -40,7 +41,7 @@ void main() {
   group('a staff account signs in to the app and every tab opens', () {
     for (final who in staffPeople) {
       testWidgets(
-        '${who.label}: Home, Learning, Mentorship, Forums, Marketplace and Jobs draw real content, the menu opens, sign out works',
+        '${who.label}: Home, Learning, Mentorship, My Network, Marketplace and Jobs draw real content, the menu opens, sign out works',
         tags: const ['live'],
         timeout: _slow,
         (tester) async {
@@ -58,21 +59,30 @@ void main() {
           await retryWhileFailed(tester, what: 'Home');
           expect(find.text('Try Again'), findsNothing);
 
-          // Each tab, in the bottom bar's order.
+          // Each tab, in the shell's order. A tab in the bottom bar is tapped there; Marketplace has had no slot since
+          // 15 Dec 2026 (My Network took its place) and opens as the app's links, search, Home's rails and the drawer
+          // open it, through `AppShell.goToTab`.
           final probes = {
-            'Learning': 'Test Your Knowledge',
-            'Mentorship': 'Top Mentors in Your Network',
-            'Marketplace': 'Post RFQ',
-            'Jobs': 'Post a Job',
+            AppTab.learning: 'Test Your Knowledge',
+            AppTab.mentorship: 'Top Mentors in My Network',
+            // The landing's first row (LEAD-DECISIONS D4a, LinkedIn's words).
+            AppTab.network: 'Manage my network',
+            AppTab.marketplace: 'Post RFQ',
+            AppTab.jobs: 'Post a Job',
           };
-          for (final entry in probes.entries) {
-            await tester.tap(find.descendant(of: find.byType(IcrBottomNav), matching: find.text(entry.key)).first);
+          for (final MapEntry(key: tab, value: probe) in probes.entries) {
+            final name = tab.label;
+            if (IcrBottomNav.tabs.contains(tab)) {
+              await tester.tap(find.descendant(of: find.byType(IcrBottomNav), matching: find.text(name)).first);
+            } else {
+              AppShell.goToTab(tester.element(find.byType(IcrBottomNav).first), tab);
+            }
             await settleLive(tester, timeout: const Duration(seconds: 20));
-            expect(thrown(tester), isNull, reason: '${entry.key} threw');
-            expectNoRawErrors(tester, entry.key);
-            await retryWhileFailed(tester, what: entry.key);
-            expect(find.text(entry.value), findsWidgets, reason: '${entry.key} shows "${entry.value}"');
-            expect(find.text('Try Again'), findsNothing, reason: '${entry.key} is not in its error state');
+            expect(thrown(tester), isNull, reason: '$name threw');
+            expectNoRawErrors(tester, name);
+            await retryWhileFailed(tester, what: name);
+            expect(find.text(probe), findsWidgets, reason: '$name shows "$probe"');
+            expect(find.text('Try Again'), findsNothing, reason: '$name is not in its error state');
           }
 
           // The menu from Home's photo: the person's name, and Settings opens.
@@ -133,7 +143,7 @@ void main() {
     'my requirements',
     'post a requirement',
     'my mentoring',
-    'the mentor desk',
+    'my mentor engagements',
     'become a mentor',
     'jobs you posted',
     'the career hub',
@@ -180,8 +190,6 @@ void main() {
   // ---------------------------------------------------------------------------------------------------------
 
   group('the SUPER_ADMIN meets the platform limits as sentences', () {
-    const operator = 'Platform administrators run the mentorship programme rather than take part in it.';
-
     liveTest(
       'mentorship is run by staff, not taken part in: every write answers that sentence and changes nothing',
       () async {

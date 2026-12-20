@@ -136,6 +136,68 @@ enum LiGlyph {
 
   /// "Who can comment on this post?" set to no one: a speech bubble struck through. Drawn at 24 dp.
   commentOff,
+
+  // The group screens' glyphs (docs/groups/GROUPS.md §6.3). Each is fitted to the ink LinkedIn's capture measured at
+  // the size named; drawn at another size its outline keeps its 1.5 dp line.
+
+  /// A group: three heads, the middle one taller, their bodies standing on one base line (traced from LI-OUT's type
+  /// line). Drawn at 16 dp (16.0 x 9.9 dp of ink) on the type line and the member highlights; at 24 dp on the post
+  /// page's group row and the Manage and "Post to … Group" rows.
+  groupPeople,
+
+  /// "Pinned by admin" and Pin / Unpin: Lucide's push-pin. Drawn at 24 dp (17.1 x 21.3 dp of ink).
+  pin,
+
+  /// The admin star in a group post's header, and Manage's "Admins": a five-point star, filled. Drawn at 16 dp
+  /// (14.5 dp tall, 15.2 wide as a regular star; LI-MEM's 40 x 38 px).
+  starFilled,
+
+  /// "View group info", a toast, a help button: a rounded square holding a serif "i" (traced). Drawn at 24 dp (17.9 dp
+  /// of ink).
+  info,
+
+  /// The create form's type callout: [info] filled, the "i" knocked out (traced). Drawn at 16 dp (11.8 dp of ink).
+  infoFilled,
+
+  /// The bell sheet's "All": Lucide's ringing bell. Drawn at 24 dp (21.7 x 20.2 dp of ink).
+  bellRinging,
+
+  /// The bell sheet's "Off", and the group page's bell while its posts are not told: Lucide's bell struck through.
+  /// Drawn at 24 dp (19.4 dp of ink).
+  bellOff,
+
+  /// A row that opens a page (the members row, waiting rows, Manage's rows): Lucide's chevron. Drawn at 24 dp
+  /// (6.9 x 13 dp of ink).
+  chevronRight,
+
+  /// "Show N more admins": Lucide's chevron pointing down. Drawn at 24 dp (17.1 x 8.8 dp of ink).
+  chevronDown,
+
+  /// "Share this group": LinkedIn's hollow arrow, its head pointing right and its tail curving down to the lower left
+  /// (traced from g06-group-more and m14-row-more). Drawn at 24 dp (19.4 x 20.2 dp of ink).
+  forward,
+
+  /// "Manage group", the approval rows: Lucide's cog. Drawn at 24 dp: 20.2 dp tall as LinkedIn's; Lucide's six-tooth
+  /// cog is 18.7 dp wide where LinkedIn's eight-tooth one is square, and is kept in its proportion.
+  settings,
+
+  /// "Leave this group", "Withdraw request": Lucide's log-out, a door frame with an arrow out of it. Drawn at 24 dp
+  /// (20.2 dp of ink).
+  leave,
+
+  /// The invite page's filters: LinkedIn's two sliders, each a line with a round knob on it, the upper knob right of
+  /// the middle and the lower one left of it (traced from m09-invite). Drawn at 24 dp (17.9 x 16.4 dp of ink).
+  filters,
+
+  /// A private group's audience on its cards: Lucide's padlock. Drawn at 11 dp (7.6 x 9.1 dp of ink).
+  lock,
+
+  /// The create form's picture buttons: Lucide's bare pencil. Drawn at 16 dp (12.2 dp of ink).
+  pencil,
+
+  /// The group screens' toolbar back (`LiToolbar`): LinkedIn's arrow there, flatter than [back], its arms reaching 6 dp
+  /// from the point and its shaft on to x 20 (traced from g02, m07 and m13). Drawn at 24 dp (16.4 x 12.6 dp of ink).
+  toolbarBack,
 }
 
 /// One of [LiGlyph] at [size], in [color], its outlines [stroke] dp wide whatever the size (LinkedIn's icons keep
@@ -499,7 +561,151 @@ _Art _artOf(LiGlyph glyph) => switch (glyph) {
     24,
     outline: 'M20.5 14.9A9 9 0 0 0 9.1 3.5 M2 2l20 20 M5.6 5.6C3 8.3 2.2 12.5 4 16l-2 6 6-2c3.4 1.8 7.6 1.1 10.3-1.7',
   ),
+
+  // The group screens (docs/groups/GROUPS.md §6.3). The Lucide ones are its v0.400.0 sources, the release whose bell
+  // is [LiGlyph.bell]'s, each subpath written from an absolute "M". Where a line ends flat at its ink's edge, the box
+  // given to the fit is that much larger, so the ink lands on LinkedIn's (the fit allows 0.75 dp past every edge).
+
+  // Traced from the type line and the post page's group row (LI-OUT §4.2, §9.2): three heads and three arches on a
+  // base line, laid out as LinkedIn's 24 dp icon and fitted to its 16 dp one; the base's corners square as LinkedIn's.
+  LiGlyph.groupPeople => _Art(
+    16,
+    outline:
+        '${_circle(12, 3.75, 3)} ${_circle(4.05, 6.19, 2.45)} ${_circle(19.95, 6.19, 2.45)} '
+        'M7.05 15.35 V13.1 A3.15 3.15 0 0 0 0.75 13.1 V15.35 H23.25 V13.1 A3.15 3.15 0 0 0 16.95 13.1 V15.35 '
+        'M8.15 15.35 V11.9 A3.85 3.85 0 0 1 15.85 11.9 V15.35',
+    ink: const Rect.fromLTRB(0, 3.05, 16, 12.95),
+    join: StrokeJoin.miter,
+  ),
+  // The needle ends flat, so its foot is given 0.75 dp lower than the measured one.
+  LiGlyph.pin => const _Art(
+    24,
+    outline:
+        'M12 17v5 M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76'
+        'a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z',
+    ink: Rect.fromLTRB(3.45, 1.35, 20.55, 23.05),
+  ),
+  // A regular five-point star (Lucide's points), filled and outlined in one ink so its points are as soft as
+  // LinkedIn's; kept regular, so 14.5 dp tall makes it 15.2 dp wide (LI-MEM: 40 x 38 px).
+  LiGlyph.starFilled => const _Art(
+    16,
+    outline: _star,
+    fill: _star,
+    ink: Rect.fromLTRB(0.38, 0.75, 15.62, 15.25),
+    uniform: true,
+  ),
+  // Traced from m03's "View group info" (LI-MEM §2.2): a 17.9 dp rounded square, a dot, and an "i" whose top serif
+  // points left and whose foot points right.
+  LiGlyph.info => _Art(
+    24,
+    outline:
+        'M6 3.8 H18 A2.2 2.2 0 0 1 20.2 6 V18 A2.2 2.2 0 0 1 18 20.2 H6 '
+        'A2.2 2.2 0 0 1 3.8 18 V6 A2.2 2.2 0 0 1 6 3.8 Z M10.1 11.1 H12.4 L11 16.35 H13.25',
+    fill: _circle(12.3, 8.1, 1.07),
+    join: StrokeJoin.miter,
+  ),
+  // Traced from the create form's callout (LI-OUT §12.5): the square turns clockwise and the dot and the italic "i"
+  // the other way, so they are holes in it.
+  LiGlyph.infoFilled => _Art(
+    16,
+    fill:
+        'M3.65 2.25 H12.35 A1.4 1.4 0 0 1 13.75 3.65 V12.35 A1.4 1.4 0 0 1 12.35 13.75 H3.65 '
+        'A1.4 1.4 0 0 1 2.25 12.35 V3.65 A1.4 1.4 0 0 1 3.65 2.25 Z ${_circle(9.03, 5.1, 1.31)} '
+        'M7.34 7.34 L6.78 9.22 L6.15 11.09 L6.6 12.03 L9.03 12.03 L9.22 11.28 L8.62 9.78 L9.22 7.34 Z',
+  ),
+  LiGlyph.bellRinging => const _Art(
+    24,
+    outline:
+        'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9 M10.3 21a1.94 1.94 0 0 0 3.4 0 M4 2C2.8 3.7 2 5.7 2 8 '
+        'M22 8c0-2.3-.8-4.3-2-6',
+    ink: Rect.fromLTRB(1.15, 1.9, 22.85, 22.1),
+  ),
+  // The slash's flat ends reach only 0.53 dp past them sideways.
+  LiGlyph.bellOff => const _Art(
+    24,
+    outline:
+        'M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5 M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7 '
+        'M10.3 21a1.94 1.94 0 0 0 3.4 0 M2 2 L22 22',
+    ink: Rect.fromLTRB(2.08, 2.3, 21.92, 21.7),
+  ),
+  // Sharp at the tip as LinkedIn's (its miter reaches 1.06 dp past the point), the flat ends 0.53 dp past theirs.
+  LiGlyph.chevronRight => const _Art(
+    24,
+    outline: 'M9 18 L15 12 L9 6',
+    ink: Rect.fromLTRB(8.33, 5.08, 15.14, 18.92),
+    join: StrokeJoin.miter,
+  ),
+  LiGlyph.chevronDown => const _Art(
+    24,
+    outline: 'M6 9 L12 15 L18 9',
+    ink: Rect.fromLTRB(3.23, 7.38, 20.77, 16.09),
+    join: StrokeJoin.miter,
+  ),
+  // Traced from g06-group-more and m14-row-more (LI-MEM §3.2, the 24 dp box at x 24 of the sheet's row, its middle
+  // 14 px over the words' baseline): one outline, the head's back edge at x 13.24 from 3.1 to 16.5 with its point at
+  // (20.98, 9.86); the body leaving that edge at 6.52 and 13.04 and curving down to a 1.4 dp flat foot on 21.03. Its
+  // corners are sharp, as LinkedIn's.
+  LiGlyph.forward => const _Art(
+    24,
+    outline:
+        'M13.24 3.1 L20.98 9.86 L13.24 16.5 V13.04 C8.09 13.04 6.35 16.63 6.54 21.03 H5.12 '
+        'C1.14 12.63 5.37 6.52 13.24 6.52 Z',
+    join: StrokeJoin.miter,
+  ),
+  LiGlyph.settings => _Art(
+    24,
+    outline:
+        'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73'
+        'l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73'
+        'l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2'
+        'v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73'
+        'l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73'
+        'l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z ${_circle(12, 12, 3)}',
+    ink: const Rect.fromLTRB(1.9, 1.9, 22.1, 22.1),
+    uniform: true,
+  ),
+  LiGlyph.leave => const _Art(
+    24,
+    outline: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17 L21 12 L16 7 M21 12 H9',
+    ink: Rect.fromLTRB(1.9, 1.9, 22.1, 22.1),
+    uniform: true,
+  ),
+  // Traced from m09-invite (LI-MEM §7, the 24 dp box centred at x 379.4 of the search row): two lines from x 3.23 to
+  // 21.21 on 7.47 and 16.97, ending flat, each broken by a knob of 2.73 dp, the upper at x 15.21, the lower at 9.23.
+  // LinkedIn's ink sits 0.2 dp right of and below the box's middle, as drawn here.
+  LiGlyph.filters => _Art(
+    24,
+    outline:
+        'M3.23 7.47 H12.48 M17.94 7.47 H21.21 M3.23 16.97 H6.5 M11.96 16.97 H21.21 '
+        '${_circle(15.21, 7.47, 2.73)} ${_circle(9.23, 16.97, 2.73)}',
+  ),
+  LiGlyph.lock => const _Art(
+    11,
+    outline:
+        'M5 11 H19 A2 2 0 0 1 21 13 V20 A2 2 0 0 1 19 22 H5 A2 2 0 0 1 3 20 V13 A2 2 0 0 1 5 11 Z '
+        'M7 11 V7 A5 5 0 0 1 17 7 V11',
+    ink: Rect.fromLTRB(1.89, 1.14, 9.11, 9.86),
+  ),
+  LiGlyph.pencil => const _Art(
+    16,
+    outline:
+        'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622'
+        'l4.353-1.32a2 2 0 0 0 .83-.497z M15 5 L19 9',
+    ink: Rect.fromLTRB(1.9, 1.9, 14.1, 14.1),
+    uniform: true,
+  ),
+  // Traced from the Groups page, the members page and the group page's toolbars (g02, m07, m13; g05, m03, g07, g11):
+  // the point at (4.75, 12), the arms at 45 degrees to (10.7, 6.05) and (10.7, 17.95), the shaft to x 20, ends flat
+  // and the point sharp. It lies on the box's middle line, so both of the toolbar's placements centre it.
+  LiGlyph.toolbarBack => const _Art(
+    24,
+    outline: 'M10.7 6.05 L4.75 12 L10.7 17.95 M4.75 12 H20',
+    join: StrokeJoin.miter,
+  ),
 };
+
+/// Lucide's star (v0.400.0) as a closed path: [LiGlyph.starFilled].
+const _star = 'M12 2 L15.09 8.26 L22 9.27 L17 14.14 L18.18 21.02 L12 17.77 L5.82 21.02 L7 14.14 L2 9.27 L8.91 8.26 Z';
 
 /// The extent of [path] measured along its curves, which `Path.getBounds` overstates (it counts control points).
 @visibleForTesting
@@ -521,8 +727,8 @@ Rect liTightBounds(Path path) {
 }
 
 /// Reads SVG path data — M L H V C S Q T A Z, absolute and relative, implicit repeats — into a [Path]. It is what the
-/// glyphs above are written in (Lucide's sources are SVG), so a glyph can be copied from an SVG file as it is.
-@visibleForTesting
+/// glyphs above are written in (Lucide's sources are SVG), so a glyph can be copied from an SVG file as it is; the
+/// group screens' illustrations (`li_group_art.dart`) are drawn from the website's SVG the same way.
 Path liReadSvgPath(String data) {
   final tokens = RegExp(
     r'[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?',

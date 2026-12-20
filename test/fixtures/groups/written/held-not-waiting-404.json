@@ -1,0 +1,16 @@
+{
+  "_request": {
+    "method": "POST",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/held-posts/cmx0heldpost0001myheld0001/release",
+    "viewer": "branchadmin@icr.test",
+    "status": 404,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §8.9, §10.2 (no code)"
+  },
+  "body": {
+    "statusCode": 404,
+    "message": "This post is not waiting for review.",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/held-posts/cmx0heldpost0001myheld0001/release",
+    "timestamp": "2026-12-03T06:00:00.000Z"
+  }
+}

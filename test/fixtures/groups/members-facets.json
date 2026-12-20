@@ -1,0 +1,74 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/members/facets",
+    "viewer": "buyer@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:17:53.948Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "location": [
+      {
+        "value": "Bengaluru",
+        "count": 3
+      },
+      {
+        "value": "Pune",
+        "count": 1
+      }
+    ],
+    "company": [
+      {
+        "value": "Acme FM",
+        "count": 3
+      },
+      {
+        "value": "Bharat Estates",
+        "count": 1
+      }
+    ],
+    "industry": [
+      {
+        "value": "FM_SERVICES",
+        "count": 3
+      },
+      {
+        "value": "CRE_SERVICES",
+        "count": 1
+      },
+      {
+        "value": "DATA_CENTRE",
+        "count": 1
+      }
+    ],
+    "school": [
+      {
+        "value": "IIT Madras",
+        "count": 2
+      },
+      {
+        "value": "Anna University",
+        "count": 1
+      }
+    ],
+    "title": [
+      {
+        "value": "Facility Manager",
+        "count": 1
+      },
+      {
+        "value": "Head of Facilities",
+        "count": 1
+      },
+      {
+        "value": "Procurement Lead",
+        "count": 1
+      },
+      {
+        "value": "Talent Partner",
+        "count": 1
+      }
+    ]
+  }
+}

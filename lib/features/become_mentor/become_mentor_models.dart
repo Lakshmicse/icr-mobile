@@ -5,6 +5,7 @@
 library;
 
 import '../mentorship_my/mentoring_clock.dart';
+import '../mentorship_my/mentoring_models.dart' show meetingModes;
 
 DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;
 int _int(Object? v, [int fallback = 0]) => (v as num?)?.toInt() ?? fallback;
@@ -12,12 +13,16 @@ List<String> _strings(Object? v) => (v as List? ?? const []).map((e) => e.toStri
 String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
 
 /// `MentorProfileStatus`, worded as the website words it (`MENTOR_PROFILE_STATUS_LABELS`).
+///
+/// Nobody at ICR reviews a mentor profile (since 30 Nov 2026): submitting a complete one lists it, and the API
+/// answers `APPROVED`. `PENDING` is the rare profile ICR is holding before it goes live, and the owner is never
+/// told why. `REJECTED` is one ICR turned down, or a listing ICR took down, with a note.
 enum MentorStatus {
   draft('DRAFT', 'Draft'),
-  pending('PENDING', 'Awaiting Review'),
+  pending('PENDING', 'Being Checked'),
   approved('APPROVED', 'Listed'),
   paused('PAUSED', 'Paused'),
-  rejected('REJECTED', 'Not Approved');
+  rejected('REJECTED', 'Turned Down');
 
   const MentorStatus(this.api, this.label);
   final String api;
@@ -34,7 +39,7 @@ enum MentorStatus {
 
 /// `MentorAudience`: who a mentor is happy to hear from.
 enum MentorAudience {
-  earlyCareer('EARLY_CAREER', 'Early Career', 'Studying, or under two years of experience'),
+  earlyCareer('EARLY_CAREER', 'Early Career', 'Studying, or under two years in'),
   workingProfessional('WORKING_PROFESSIONAL', 'Working Professional', 'Established in an FM or CRE role'),
   careerSwitcher('CAREER_SWITCHER', 'Career Switcher', 'Coming from another discipline or sector'),
   peopleLeader('PEOPLE_LEADER', 'People Leader', 'Already leading a team or a portfolio'),
@@ -56,13 +61,8 @@ const mentorCadences = <String, String>{
   'ADHOC': 'As Needed',
 };
 
-/// `MentorshipMode`.
-const mentorModes = <String, String>{
-  'VIDEO': 'Video Call',
-  'PHONE': 'Phone',
-  'IN_PERSON': 'In Person',
-  'CHAT': 'Chat / Async',
-};
+/// `MentorshipMode`: the app's one map of the ways a mentor meets (`meetingModes`).
+const mentorModes = meetingModes;
 
 /// The 24 competency domains every ICR certification is mapped to: the labels a mentor's
 /// "areas of expertise" are stored as (the directory filters on them).
@@ -390,7 +390,7 @@ class MentorDocument {
   String get statusLabel => switch (status) {
     'VERIFIED' => 'Verified',
     'REJECTED' => 'Not Accepted',
-    _ => 'Awaiting Review',
+    _ => 'Not Checked Yet',
   };
 
   /// Only a document nobody has reviewed yet can be taken back.

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/api/api_error.dart';
+import '../../core/config.dart';
 import '../../core/util/links.dart';
 import '../mentor_profile/mentor_profile_screen.dart';
 import '../messaging/messaging_launcher.dart';
@@ -84,8 +85,9 @@ class MentorshipLinks {
   final void Function(BuildContext context)? openNotifications;
   final OpenSitePath openSite;
 
-  /// A payment page of the website (PayU runs there, and its return leg is the website's): opened with the phone,
-  /// never the app's own screen for that address, which would only open itself again.
+  /// A payment page of the website (PayU runs there, and its return leg is the website's): opened in the phone's
+  /// browser by default ([openExternal]), never the app's own screen for that address, which would only open itself
+  /// again (Get Featured on My Mentoring's Overview names `/mentorship/my`, the page it sits on).
   final OpenSitePath openPayment;
   final ShareFile shareFile;
 
@@ -102,7 +104,8 @@ class MentorshipLinks {
 
   static void _openBell(BuildContext context) => notifications_screen.openNotifications(context);
 
-  static Future<void> _openPaymentPage(BuildContext context, String path) => openSitePage(context, path);
+  static Future<void> _openPaymentPage(BuildContext context, String path) =>
+      openExternal(context, AppConfig.sitePage(path));
 
   static Future<void> _openThread(BuildContext context, String conversationId) =>
       MessagingLauncher.openConversation(context, conversationId);

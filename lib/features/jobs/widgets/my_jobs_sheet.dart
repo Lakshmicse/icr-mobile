@@ -13,6 +13,7 @@ import '../../career/career_routes.dart';
 import '../../career/saved_jobs_controller.dart';
 import '../employer/hiring_routes.dart';
 import '../job_detail_sheet.dart';
+import '../job_format.dart' show seekerStatus;
 import '../job_models.dart';
 import '../jobs_controller.dart';
 import '../jobs_styles.dart';
@@ -101,17 +102,7 @@ class _MyJobsSheetState extends State<MyJobsSheet> {
     if (data == null) return;
     setState(() {
       _data = MyJobs(
-        applications: [
-          for (final a in data.applications)
-            a.job.id == id
-                ? JobApplication(
-                    id: a.id,
-                    job: a.job.copyWith(saved: saved),
-                    stage: a.stage,
-                    appliedAt: a.appliedAt,
-                  )
-                : a,
-        ],
+        applications: [for (final a in data.applications) a.job.id == id ? a.withJob(a.job.copyWith(saved: saved)) : a],
         saved: [for (final j in data.saved) j.id == id ? j.copyWith(saved: saved) : j],
       );
     });
@@ -278,10 +269,12 @@ class _MyJobsSheetState extends State<MyJobsSheet> {
         if (applied) {
           final a = data.applications[i];
           final when = a.appliedAt == null ? null : 'Applied ${timeAgo(a.appliedAt!)}';
+          // In My Applications' words for the same application: "Viewed", "Interviewing", "Offer Declined".
+          final status = seekerStatus(a.stage, viewedAt: a.viewedAt, offerStatus: a.offerStatus);
           return JobRow(
             key: ValueKey('applied-${a.id}'),
             job: a.job,
-            caption: [a.stageLabel, ?when].join(' • '),
+            caption: [status.label, ?when].join(' • '),
             onTap: () => Navigator.pop(context, a.job),
             onSave: () => _save(a.job),
           );

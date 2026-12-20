@@ -1,0 +1,17 @@
+{
+  "_request": {
+    "method": "PUT",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/join-rules",
+    "viewer": "branchadmin@icr.test",
+    "status": 400,
+    "writtenAt": "2026-12-03",
+    "source": "hand-written from api_contract.md §8.7, §10.1"
+  },
+  "body": {
+    "code": "GROUP.NO_CRITERIA",
+    "statusCode": 400,
+    "message": "Add at least one industry, job title or skill keyword, or choose another way for members to join.",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/join-rules",
+    "timestamp": "2026-12-03T06:00:00.000Z"
+  }
+}

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'hiring_models.dart';
 import 'interview_brief_models.dart';
+import 'pipeline/pipeline_models.dart';
 
 /// Where the employer screens get the company's jobs and applicants: the API, or
 /// sample content.
@@ -55,20 +56,29 @@ abstract class HiringRepository {
 
   // --- a job's applicants ------------------------------------------------------------
 
-  /// The applicants of one job (`GET /jobs/:id/applications`); [stage] narrows to one stage.
+  /// One page of a job's applicants (`GET /jobs/:id/applications`): one stage, or every stage but Withdrawn.
   Future<ApplicantsPage> applicants(
     String jobId, {
     String? stage,
     String sort = 'recent',
     int? minRating,
     bool qualifiedOnly = false,
+    int page = 1,
+    int limit = pipelinePageSize,
   });
+
+  /// The counts around the list (`GET /jobs/:id/applications/summary`), with the list's filters.
+  Future<PipelineSummary> pipelineSummary(String jobId, {String? stage, int? minRating, bool qualifiedOnly = false});
+
+  /// The job's title for the pipeline's header (`GET /jobs/:id`).
+  Future<PipelineJob> pipelineJob(String jobId);
 
   /// One application with its answers, rounds and offers (`GET /applications/:id`) and its activity.
   Future<ApplicantDetail> applicant(String applicationId);
 
-  /// `PATCH /applications/:id/stage`.
-  Future<void> moveStage(String applicationId, String stage, {String? note});
+  /// `PATCH /applications/:id/stage`. A rejection carries [rejectionReason] and, when the team writes one, [message]
+  /// (sent to the candidate, `{first name}` filled in by the API).
+  Future<void> moveStage(String applicationId, String stage, {String? note, String? rejectionReason, String? message});
 
   /// `POST /applications/:id/notes`: an internal note and/or a 1-5 rating.
   Future<void> addNote(String applicationId, {String? note, int? rating});

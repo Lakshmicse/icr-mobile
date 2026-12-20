@@ -214,9 +214,11 @@ Future<void> openTimelinePostBySlug(BuildContext context, String slug, {String? 
 // composer/post_composer.dart     (composer builder)
 enum ComposerStart { text, photo, video, document, poll }
 Future<FeedPost?> openPostComposer(BuildContext context, {FeedPost? editing, FeedPost? repostOf, ComposerStart start = ComposerStart.text});
-// modules/people_you_may_know_screen.dart (screen builder)
-Future<void> openPeopleYouMayKnow(BuildContext context);
 ```
+
+The flat People you may know page (`modules/people_you_may_know_screen.dart`, `openPeopleYouMayKnow`) was retired on
+15 Dec 2026 (My Network, `docs/network/NETWORK.md` D15): the module's "Show all" opens `/network` through
+`TimelineNav.openPath`, which switches to the My Network tab.
 
 Each of these reads `TimelineController` and `TimelineNav` from the context. A sheet or page pushed on the root
 navigator must re-provide them (`ChangeNotifierProvider.value` / `Provider.value`).
@@ -520,7 +522,8 @@ measured at (draw at that size to get LinkedIn's ink): `like`, `comment`, `repos
 (filled), `document`, `image`, `poll`, `video`, `trash`, `commentOff` 24. `like`, `comment`, `repost`, `send`, `more`,
 `close`, `globe`, `search`, `create` and `messaging` were traced from the captures and match LinkedIn's ink boxes to the
 pixel; the rest follow Lucide fitted to the spec's sizes (`test/li_look_test.dart` checks 19 of them).
-`liReadSvgPath(data)` / `liTightBounds(path)` (visible for tests) read SVG path data.
+`liReadSvgPath(data)` reads SVG path data (the glyphs and the group illustrations use it); `liTightBounds(path)`
+(visible for tests) measures a path along its curves.
 
 `reaction_art.dart`: `ReactionArt.of(kind)` (`glyph`, `from`, `to`, `ink`; constants `like` … `funny`, `glyphShare`
 0.6) · `ReactionArt.badge(kind, size, {ring})` → `ReactionBadge` (top-left → bottom-right gradient disc, white Rounded

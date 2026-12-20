@@ -361,6 +361,65 @@ class FileTypeFacet {
   final int count;
 }
 
+/// The member's own documents as filter chips: what My Contributions' chips show in place of the whole
+/// library's (owner, 15 Dec 2026: "I don't have the Uploads but the numbers are showing"). The API's two facet
+/// routes cover every member's published documents and take no "mine", so these are counted from the member's
+/// own documents (`GET /documents?mine=true`), which are in any status: published, in review or not published.
+class LibraryFacets {
+  const LibraryFacets({this.categories = const [], this.fileTypes = const [], this.total = 0});
+
+  /// Counted from [documents] the way the API counts the library's chips: a category once for each document
+  /// filed under it, most used first (a tie keeps the order the documents came in, newest first); a format once
+  /// for each document that holds it, however many of its files are in it, in the catalogue's order
+  /// (`DOCUMENT_FILE_TYPE_ORDER`, which [LibraryFileType] follows) and only when some document holds it. A
+  /// document met twice (pages that moved under an upload) counts once. [total] is the API's own count when
+  /// given, which stays exact past the documents read.
+  factory LibraryFacets.of(Iterable<LibraryDocument> documents, {int? total}) {
+    final seen = <String>{};
+    final firstSeen = <String>[];
+    final perCategory = <String, int>{};
+    final perFormat = <LibraryFileType, int>{};
+    for (final d in documents) {
+      if (!seen.add(d.id)) continue;
+      final category = d.category;
+      if (category != null && category.trim().isNotEmpty) {
+        if (!perCategory.containsKey(category)) firstSeen.add(category);
+        perCategory[category] = (perCategory[category] ?? 0) + 1;
+      }
+      for (final type in {for (final f in d.files) f.fileType}) {
+        perFormat[type] = (perFormat[type] ?? 0) + 1;
+      }
+    }
+    final ranked = [for (final (i, category) in firstSeen.indexed) (category, i)]
+      ..sort((a, b) {
+        final byUse = perCategory[b.$1]!.compareTo(perCategory[a.$1]!);
+        return byUse != 0 ? byUse : a.$2.compareTo(b.$2);
+      });
+    return LibraryFacets(
+      categories: [for (final (category, _) in ranked) category],
+      fileTypes: [
+        for (final type in LibraryFileType.values)
+          if (perFormat.containsKey(type)) FileTypeFacet(type: type, label: type.label, count: perFormat[type]!),
+      ],
+      total: total ?? seen.length,
+    );
+  }
+
+  /// No documents: signed out, or nothing shared yet.
+  static const empty = LibraryFacets();
+
+  /// The member's categories, most used first.
+  final List<String> categories;
+
+  /// The member's formats, each with how many of their documents hold it.
+  final List<FileTypeFacet> fileTypes;
+
+  /// How many documents the member shared, in any status.
+  final int total;
+
+  LibraryFacets withTotal(int total) => LibraryFacets(categories: categories, fileTypes: fileTypes, total: total);
+}
+
 // ---------------------------------------------------------------------------
 // Browsing
 // ---------------------------------------------------------------------------

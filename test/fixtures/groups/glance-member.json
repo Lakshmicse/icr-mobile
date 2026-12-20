@@ -1,0 +1,31 @@
+{
+  "_request": {
+    "method": "GET",
+    "path": "/api/v1/groups/facility-heads-check-mwswohea/glance",
+    "viewer": "buyer@icr.test",
+    "status": 200,
+    "capturedAt": "2026-12-03T05:17:22.396Z",
+    "source": "http://localhost:3001 (portal feat/linkedin-pass = main groups code)"
+  },
+  "body": {
+    "newMembers": 0,
+    "days": 7,
+    "highlights": [
+      {
+        "filter": "school",
+        "value": "IIT Madras",
+        "count": 2
+      },
+      {
+        "filter": "company",
+        "value": "Acme FM",
+        "count": 3
+      },
+      {
+        "filter": "location",
+        "value": "Bengaluru",
+        "count": 3
+      }
+    ]
+  }
+}

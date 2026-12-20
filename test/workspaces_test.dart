@@ -26,7 +26,8 @@ void main() {
   const member = SessionUser(id: 'u1', email: 'a@icr.test', firstName: 'Gita', lastName: 'Guest', role: 'PROFESSIONAL');
 
   group('the pages each row opens', () {
-    test('Mentorship: the member\'s mentoring, and the mentor desk for a mentor or their profile for an applicant', () {
+    test('Mentorship: My Mentoring for everyone, then the two sides by their website pages, the profile for an '
+        'applicant', () {
       const mentor = SessionUser(
         id: 'u2',
         email: 'm@icr.test',
@@ -43,24 +44,17 @@ void main() {
         role: 'PROFESSIONAL',
         mentorStatus: 'PENDING',
       );
-      List<String> paths(SessionUser u) => [for (final i in mentorshipSection(u).items) i.path];
-      expect(
-        [for (final i in mentorshipSection(member).items) i.label],
-        ['My mentoring', 'Sessions', 'Goals', 'Find a mentor', 'Group sessions', 'Cohort programmes', 'CPD record'],
-      );
-      expect(mentorshipSection(member).items[1].path, '/mentorship/my?tab=calendar');
-      // A mentor's own workspace, as the website's Mentor workspace rows (6 Nov 2026).
-      expect(paths(mentor).where((p) => p == '/mentorship/mentor' || p.startsWith('/mentorship/mentor?')), [
-        '/mentorship/mentor',
-        '/mentorship/mentor?tab=services',
-        '/mentorship/mentor?tab=work',
-        '/mentorship/mentor?tab=settings',
-      ]);
-      expect([for (final i in mentorshipSection(mentor).items) i.label], contains('Offerings'));
-      expect(paths(mentor), isNot(contains('/mentorship/become-a-mentor')));
-      expect(paths(applicant), contains('/mentorship/become-a-mentor'));
-      expect(paths(member), isNot(contains('/mentorship/mentor')));
-      expect(paths(member), isNot(contains('/mentorship/become-a-mentor')));
+      List<String> paths(SessionUser u) {
+        final mentorship = workspacesFor(u, opens: (_) => true).firstWhere((w) => w.key == 'mentorship');
+        return [for (final i in mentorship.sections.single.items) i.path];
+      }
+
+      expect(myMentoringPath, '/mentorship/my');
+      expect(mentorEngagementsPath, '/mentorship/my?tab=work');
+      expect(mentoringSessionsPath, '/mentorship/my?tab=purchases');
+      expect(paths(member), [myMentoringPath, mentoringSessionsPath]);
+      expect(paths(mentor), [myMentoringPath, mentorEngagementsPath, mentoringSessionsPath]);
+      expect(paths(applicant), [myMentoringPath, mentoringSessionsPath, '/mentorship/become-a-mentor']);
     });
 
     test('Learning, My Account (the plans) and Referrals: the website\'s pages, by their words and paths', () {
@@ -88,6 +82,28 @@ void main() {
       );
       expect(referralsSection.title, 'Referrals');
       expect([for (final i in referralsSection.items) i.path], ['/refer', '/refer/credits']);
+    });
+
+    test('Learning, My Account and Referrals name their pages in Title Case, as the pages they open do', () {
+      // The owner's rule (Title Case on tabs): each word starts with a capital letter; a small word after the
+      // first stays lower case ("Refer a Friend", "Credits & Redemptions").
+      const small = {'a', 'an', 'and', 'of', 'to', 'the', 'in', 'on', 'for', 'or', 'with', '&'};
+      bool titleCase(String label) {
+        final words = label.split(' ');
+        for (var i = 0; i < words.length; i++) {
+          final ok = i > 0 && small.contains(words[i].toLowerCase())
+              ? small.contains(words[i])
+              : RegExp('^[A-Z]').hasMatch(words[i]);
+          if (!ok) return false;
+        }
+        return true;
+      }
+
+      final labels = [
+        for (final s in [learningSection, myAccountSection, referralsSection])
+          for (final i in s.items) i.label,
+      ];
+      expect(labels.where((l) => !titleCase(l)).toList(), isEmpty);
     });
   });
 
@@ -175,10 +191,11 @@ void main() {
         ]) {
           expect(find.text(caption), findsOneWidget, reason: caption);
         }
-        // The Account row among the main ones; under the rows My Uploads, My Forum and Settings (the owner's
-        // document, 12 Nov 2026; the plans and Refer & Earn are the Account row's pages).
+        // The Account row among the main ones; under the rows My Uploads, My Forum, Groups and Settings (the owner's
+        // document, 12 Nov 2026, and Groups since 3 Dec 2026, GROUPS.md decision 59; the plans and Refer & Earn are
+        // the Account row's pages).
         expect(find.text('Account'), findsOneWidget);
-        for (final row in ['My Uploads', 'My Forum', 'Settings']) {
+        for (final row in ['My Uploads', 'My Forum', 'Groups', 'Settings']) {
           expect(find.text(row), findsOneWidget, reason: row);
         }
         for (final gone in [
@@ -236,8 +253,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('workspace-mentorship')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('workspace-learning-0')), findsNothing);
-      expect(find.text('Mentoring Sessions'), findsOneWidget);
-      expect(find.text('Mentor Dashboard'), findsNothing, reason: 'a member who mentors nobody has no mentor desk');
+      expect(find.text('My Mentoring'), findsOneWidget);
+      expect(find.text('My Mentoring Sessions'), findsOneWidget);
+      expect(find.text('Mentor Dashboard'), findsNothing, reason: 'the dashboard became My Mentoring\'s Overview');
+      expect(
+        find.text('My Mentor Engagements'),
+        findsNothing,
+        reason: 'a member who mentors nobody has nobody to mentor',
+      );
       await tester.tap(find.byKey(const ValueKey('workspace-learning')));
       await tester.pumpAndSettle();
 
@@ -257,7 +280,7 @@ void main() {
       opened = await pumpMenu(tester);
       await tester.tap(find.byKey(const ValueKey('workspace-account')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Refer a friend'));
+      await tester.tap(find.text('Refer a Friend'));
       await tester.pumpAndSettle();
       expect(opened, [('account', 3)]);
     });
@@ -276,6 +299,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('my posts'), findsOneWidget);
       expect(find.byType(ProfileDrawer), findsNothing);
+    });
+
+    testWidgets('Groups, after My Forum, opens the Groups page (/groups)', (tester) async {
+      await pumpMenu(tester, screens: {'/groups': (_) => const Scaffold(body: Text('the groups page'))});
+      final forum = tester.getRect(find.byKey(const ValueKey('account-forum')));
+      final groups = tester.getRect(find.byKey(const ValueKey('account-groups')));
+      final settings = tester.getRect(find.byKey(const ValueKey('account-settings')));
+      expect(forum.top, lessThan(groups.top));
+      expect(groups.top, lessThan(settings.top));
+      await tester.tap(find.text('Groups'));
+      await tester.pumpAndSettle();
+      expect(find.text('the groups page'), findsOneWidget);
+      expect(find.byType(ProfileDrawer), findsNothing, reason: 'the menu closes behind it');
     });
 
     testWidgets('Settings opens the settings screen, where Sign out lives', (tester) async {

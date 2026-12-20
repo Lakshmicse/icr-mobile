@@ -26,8 +26,10 @@ import 'messaging_styles.dart';
 import 'widgets/composer.dart';
 import 'widgets/conversation_tile.dart' show kindIcon;
 import 'widgets/join_session_sheet.dart';
+import 'widgets/members_sheet.dart';
 import 'widgets/message_bubble.dart';
 import 'widgets/record_picker.dart';
+import 'widgets/share_location_sheet.dart';
 import 'widgets/states.dart';
 import '../../core/util/screen_trail.dart';
 
@@ -142,6 +144,9 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
 
   /// "What this is about" is open under the contact card.
   bool _aboutOpen = false;
+
+  /// The Location pill is finding the place, or asking about it.
+  bool _locating = false;
 
   /// The draft in the box is written a second after typing stops; "Draft Saved" shows while one is kept.
   Timer? _draftTimer;
@@ -296,36 +301,71 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
 
   /// "Location": where the phone is, sent as a map link anyone can open (the API has no place message; the website
   /// shows the link). Asks for the permission, and for location services when they are off (owner, 9 Nov 2026).
+  /// Nothing goes until the person says so: the point is shown in "Send This Location?", and only its Send sends it
+  /// (B9, 11 Dec 2026: one tap used to post it at once). It goes alone: the words, the file and the reply in the box
+  /// wait for the person's own Send.
   Future<void> _shareLocation() async {
+    // A fix may take 20 s and its notice lasts 4: a tap meanwhile says it again, and asks the phone nothing.
+    if (_locating) {
+      showMessage(context, 'Finding your location…');
+      return;
+    }
+    _locating = true;
+    try {
+      final found = await _findLocation();
+      if (found == null || !mounted) return;
+      // Clears a notice still queued behind the one sliding out (a tap just before the fix), not only the current one.
+      ScaffoldMessenger.of(context).clearSnackBars();
+      final send = await showShareLocationSheet(
+        context,
+        found: found,
+        onViewMap: () => unawaited(openUrl(context, Uri.parse(found.link))),
+      );
+      if (!send || !mounted) return;
+      unawaited(_c.send(found.message, alone: true));
+      if (_scroll.hasClients) {
+        unawaited(_scroll.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut));
+      }
+    } finally {
+      _locating = false;
+    }
+  }
+
+  /// Where the phone is, or null once the person has been told why not: location services off, the permission
+  /// refused, or no fix within 20 s.
+  Future<FoundLocation?> _findLocation() async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        if (!mounted) return;
+        if (!mounted) return null;
         showMessage(context, 'Turn on location services to share where you are.');
         await Geolocator.openLocationSettings();
-        return;
+        return null;
       }
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.deniedForever) {
-        if (!mounted) return;
+        if (!mounted) return null;
         showMessage(context, "Allow ICR to use your location in the phone's settings to share it.");
         await Geolocator.openAppSettings();
-        return;
+        return null;
       }
       if (permission == LocationPermission.denied) {
         if (mounted) showMessage(context, 'ICR needs your location to share it.');
-        return;
+        return null;
       }
       if (mounted) showMessage(context, 'Finding your location…');
       final here = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)),
       );
-      if (!mounted) return;
-      final lat = here.latitude.toStringAsFixed(6);
-      final lng = here.longitude.toStringAsFixed(6);
-      unawaited(_c.send('📍 My location: https://maps.google.com/?q=$lat,$lng'));
+      return FoundLocation(
+        latitude: here.latitude,
+        longitude: here.longitude,
+        // Measured only when the phone says so; iOS reports a negative accuracy for none.
+        accuracy: here.hasAccuracy && here.accuracy.isFinite && here.accuracy > 0 ? here.accuracy : null,
+      );
     } catch (_) {
       if (mounted) showMessage(context, 'Unable to get your location. Try again outdoors or with Wi-Fi on.');
+      return null;
     }
   }
 
@@ -460,6 +500,21 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
 
   void _openHref(String href) => unawaited(NotificationRouter.of(context).openHref(context, href));
 
+  /// Who is in a room: the header of a room (and its menu's View Members) opens it.
+  void _showMembers() {
+    final conversation = _c.conversation;
+    if (conversation == null) return;
+    unawaited(
+      showConversationMembers(
+        context,
+        conversation: conversation,
+        meId: _c.viewerId,
+        hostId: _c.context?.groupSession?.hostId,
+        onOpen: _openHref,
+      ),
+    );
+  }
+
   void _addToCalendar(MeetingFacts f) {
     unawaited(
       openUrl(
@@ -585,6 +640,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
                         _ContactCard(
                           controller: _c,
                           onProfile: _openHref,
+                          onMembers: _showMembers,
                           onToggle: _toggle,
                           hasAbout: about != null,
                           aboutOpen: _aboutOpen,
@@ -766,34 +822,36 @@ class _SheetRow extends StatelessWidget {
 }
 
 /// The line under a contact's name: the company's role and city when the context gives them, else what the
-/// thread is ("Direct · Global Infra").
+/// thread is ("Direct · Global Infra"). A room always says what it is and how many are in it ("Batch Group · 1
+/// person"): the API names a counterpart company on a batch's group whose other people share one (B10, 11 Dec 2026).
 String contactSubline(ConversationController c) {
-  final company = c.context?.company;
+  final display = c.display;
+  final company = display.avatar == AvatarKind.group ? null : c.context?.company;
   final facts = [
     if (company?.industry != null && company!.industry!.trim().isNotEmpty) company.industry!.trim(),
     if (company?.city != null && company!.city!.trim().isNotEmpty) company.city!.trim(),
   ];
   if (facts.isNotEmpty) return facts.join(' • ');
-  final display = c.display;
   final conversation = c.conversation;
   final kind = c.context?.kind ?? conversation?.kind;
   return [
     ?kind?.label,
     if (display.secondary != null) display.secondary!,
     if (display.avatar == AvatarKind.group && conversation != null)
-      '${conversation.participants.length} people'
+      peopleCount(conversation.participants.length)
     else if (display.avatar == AvatarKind.person && display.company != null)
       display.company!.name,
   ].join(' · ');
 }
 
-/// The thread's header, as the design's contact card: who it is with (a tap opens their page, a long press the
-/// menu), a chevron that opens what the thread is about, and an overflow menu (Star, Pin, and a company
-/// inbox's sorting).
+/// The thread's header, as the design's contact card: who it is with (a tap opens their page, or a room's
+/// members; a long press the menu), a chevron that opens what the thread is about, and an overflow menu (a room's
+/// View Members, Star, Pin, and a company inbox's sorting).
 class _ContactCard extends StatefulWidget {
   const _ContactCard({
     required this.controller,
     required this.onProfile,
+    required this.onMembers,
     required this.onToggle,
     required this.hasAbout,
     required this.aboutOpen,
@@ -802,6 +860,7 @@ class _ContactCard extends StatefulWidget {
 
   final ConversationController controller;
   final ValueChanged<String> onProfile;
+  final VoidCallback onMembers;
   final Future<void> Function(Future<String?> Function() action) onToggle;
   final bool hasAbout;
   final bool aboutOpen;
@@ -819,7 +878,8 @@ class _ContactCardState extends State<_ContactCard> {
     final c = widget.controller;
     final conversation = c.conversation;
     final display = c.display;
-    final verified = c.context?.company?.verified == true;
+    // A room never wears its counterpart company's tick (as `_body` draws its messages).
+    final verified = c.context?.company?.verified == true && display.avatar != AvatarKind.group;
     final sub = contactSubline(c);
     final href = switch (display.avatar) {
       AvatarKind.company when display.company != null && display.company!.id.isNotEmpty => companyHref(
@@ -829,6 +889,7 @@ class _ContactCardState extends State<_ContactCard> {
       _ => null,
     };
     final party = c.myParty;
+    final room = display.avatar == AvatarKind.group && conversation != null;
     return DecoratedBox(
       decoration: const BoxDecoration(
         boxShadow: [BoxShadow(color: Color(0x10000000), blurRadius: 4, offset: Offset(0, 1))],
@@ -842,7 +903,7 @@ class _ContactCardState extends State<_ContactCard> {
               Expanded(
                 child: InkWell(
                   key: const ValueKey('thread-header'),
-                  onTap: href == null ? null : () => widget.onProfile(href),
+                  onTap: href != null ? () => widget.onProfile(href) : (room ? widget.onMembers : null),
                   onLongPress: conversation == null ? null : () => _menu.currentState?.showButtonMenu(),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 13, 0, 13),
@@ -903,6 +964,8 @@ class _ContactCardState extends State<_ContactCard> {
                     padding: EdgeInsets.zero,
                     onSelected: (v) {
                       switch (v) {
+                        case 'members':
+                          widget.onMembers();
                         case 'star':
                           widget.onToggle(c.toggleStar);
                         case 'pin':
@@ -924,6 +987,12 @@ class _ContactCardState extends State<_ContactCard> {
                       }
                     },
                     itemBuilder: (_) => [
+                      if (room)
+                        const PopupMenuItem(
+                          key: ValueKey('thread-menu-members'),
+                          value: 'members',
+                          child: Text('View Members'),
+                        ),
                       PopupMenuItem(
                         value: 'star',
                         child: Text(conversation.starred ? 'Remove Star' : 'Star Conversation'),

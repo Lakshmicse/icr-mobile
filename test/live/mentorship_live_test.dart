@@ -161,7 +161,7 @@ void main() {
         'corporate real estate professionals.',
       );
       expect(o.banner!.photo?.asset, mentorBannerPhoto.asset);
-      expect(o.banner!.link, '/become-a-mentor');
+      expect(o.banner!.link, '/mentorship/become-a-mentor');
 
       // The cohort card.
       expect(o.cohort!.name, 'FM Leadership & ESG Masterclass');
@@ -171,16 +171,17 @@ void main() {
       expect(o.cohort!.cover?.url, isNotNull);
       expect(o.cohort!.link, '/mentorship/programmes/fm-leadership-esg-masterclass');
 
-      // "Featured Advisory Sessions": Rajesh's first three offerings, the first featured.
-      expect(o.services.length, 3);
-      expect(o.services.map((s) => s.pill), [
-        '1:1 Session • 30 Mins • Free',
-        '1:1 Session • 45 Mins • ₹1,499',
-        'Resource • Free', // the design's "Async Query" type is retired by the API
-      ]);
-      expect(o.services.map((s) => s.buttonLabel), ['Book Session (Free)', 'Book Session', 'Get Resource (Free)']);
-      expect(o.services.map((s) => s.featured), [true, false, false]);
-      expect(o.services.map((s) => s.mentorId).toSet(), {o.shelves.first.mentors.first.id});
+      // "Featured Sessions" (the website's landing since 4 Dec 2026, in place of the advisory sessions): the next group
+      // sessions with a seat, soonest first, each with its pill, its when line and its host.
+      expect(o.sessions.length, lessThanOrEqualTo(8));
+      for (final s in o.sessions) {
+        expect(s.title, isNotEmpty, reason: s.id);
+        expect(s.kicker, s.kicker.toUpperCase(), reason: s.id);
+        expect(s.when, matches(RegExp(r'^[A-Z]{3}, \d{1,2} [A-Z]{3}, \d{1,2}:\d{2} [AP]M')), reason: s.id);
+        expect(s.path, '/mentorship/groups/${s.id}');
+      }
+      // The numbers line: what `GET /mentorship/public-stats` counts, zeros left out.
+      expect(o.numbers?.shown.first.$2, 'Mentors');
     });
 
     liveTest('a category chip re-scopes both grids, live, and the lit chip again goes back', () async {
@@ -233,15 +234,16 @@ void main() {
         // "Learn More" opens the programme's website page; the programme is there.
         final programme = await _get(api, '/mentorship/programmes/${o.cohort!.slug}');
         expect(programme['name'], o.cohort!.name);
-        // A session card opens its mentor, whose storefront is live and lists the offering.
-        final storefront = await _get(api, '/mentor-services/mentors/${o.services.first.mentorId}');
-        expect(storefront['live'], isTrue);
-        expect((storefront['services'] as List).map((s) => (s as Map)['id']), contains(o.services.first.id));
+        // A featured session opens its page on the website; the session is there.
+        if (o.sessions.isNotEmpty) {
+          final session = await _get(api, '/mentorship/group-sessions/${o.sessions.first.id}');
+          expect(session['title'], o.sessions.first.title);
+        }
       },
     );
   });
 
-  group('"Top Mentors in Your Network", live', () {
+  group('"Top Mentors in My Network", live', () {
     liveTest('a saved mentor leads the first grid, and taking the bookmark back puts the grid as it was', () async {
       final api = await _client();
       final repo = ApiMentorshipRepository(api: api);
@@ -387,10 +389,10 @@ void main() {
       expect(find.total, greaterThan(tile.mentors));
     });
 
-    liveTest('a company on mentors\' accounts goes to the directory\'s own `companies` filter', () async {
+    liveTest('a company goes to the directory\'s own `companies` filter', () async {
       final repo = ApiMentorshipRepository(api: await _client());
-      // Whoever the API lists for the company has it on their account (none, or the mentors seeded at SpaceX).
-      final page = await repo.search(const MentorFilters(company: 'SpaceX', companyOnAccount: true));
+      // The API matches the company on a mentor's account or in their career (none, or the mentors seeded at SpaceX).
+      final page = await repo.search(const MentorFilters(companies: ['SpaceX']));
       expect(page.mentors.length, page.total);
       expect(page.mentors.every((m) => m.roleLine.endsWith('@ SpaceX')), isTrue);
     });
@@ -410,16 +412,34 @@ void main() {
       },
     );
 
-    liveTest('the free-slot switch asks for mentors with an open slot', () async {
+    liveTest('Top Mentors asks for top mentors only, and every row is one', () async {
       final api = await _client();
-      const filters = MentorFilters(availableOnly: true);
+      const filters = MentorFilters(topOnly: true);
       final rows = await _rawPage(api, filters);
-      expect(rows, isNotEmpty);
-      // The portal keeps no limit on mentees since 27 Oct 2026, so a row carries no `openSlots`; an older API's
-      // count must be positive.
-      expect(rows.every((r) => r['openSlots'] == null || (r['openSlots'] as num) > 0), isTrue);
+      expect(rows.every((r) => r['isTopMentor'] == true), isTrue);
       final page = await ApiMentorshipRepository(api: api).search(filters);
       expect(page.mentors.map((m) => m.id), rows.map((r) => r['id']));
+      expect(page.mentors.every((m) => m.topMentor), isTrue);
+    });
+
+    liveTest('Free Programme asks for mentors who sell no plan', () async {
+      final api = await _client();
+      const filters = MentorFilters(freeOnly: true);
+      final rows = await _rawPage(api, filters);
+      expect(rows, isNotEmpty);
+      expect(rows.every((r) => r['planFromPaisa'] == null), isTrue);
+      final page = await ApiMentorshipRepository(api: api).search(filters);
+      expect(page.mentors.map((m) => m.id), rows.map((r) => r['id']));
+    });
+
+    liveTest('two companies go as one `companies` list, and each is matched', () async {
+      final api = await _client();
+      final facets = await ApiMentorshipRepository(api: api).facets();
+      final two = facets.companies.take(2).map((c) => c.label).toList();
+      if (two.isEmpty) return;
+      final page = await ApiMentorshipRepository(api: api).search(MentorFilters(companies: two));
+      expect(page.mentors, isNotEmpty);
+      expect(page.total, lessThanOrEqualTo(facets.companies.take(2).fold<int>(0, (n, c) => n + c.count)));
     });
 
     liveTest('every sort reaches the API and the cards come back in that order', () async {

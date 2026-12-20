@@ -563,6 +563,7 @@ class FeedGroupRef {
     this.kind = FeedGroupKind.group,
     this.isPrivate = false,
     this.logo,
+    this.authorIsAdmin,
   });
 
   final String id;
@@ -575,6 +576,11 @@ class FeedGroupRef {
 
   /// Declared by the API but not sent yet (`logoUrl`); null until it is.
   final FeedPicture? logo;
+
+  /// The post's author is an owner or a manager of the group now (`group.authorIsAdmin`): sent only in a group's own
+  /// list (`GET /forum/threads?groupSlug=`), so null everywhere else, never false for "not known". The group's feed
+  /// keeps who its reads marked (GROUPS.md decision 32), so a read without it cannot take "★ Admin" away.
+  final bool? authorIsAdmin;
 
   /// Its page on the website (`/groups/<slug>`, `/chapters/<slug>`, `/councils/<slug>`).
   String get sitePath => switch (kind) {
@@ -639,6 +645,7 @@ class RepostedPost {
     this.imageAlts = const [],
     this.videos = const [],
     this.article,
+    this.showFollow = false,
   });
 
   final String id;
@@ -655,11 +662,31 @@ class RepostedPost {
   final List<String> videos;
   final FeedArticle? article;
 
+  /// The reader does not follow the original's author (and is not them): the group card's repost box offers
+  /// "+ Follow" (GROUPS.md §2.3.4). Set as the card's own `showFollow` is, and taken away by a follow made anywhere.
+  final bool showFollow;
+
   /// A discussion's box shows its title over the excerpt; a timeline post's title is only its opening line.
   bool get hasTitle => kind != ThreadKind.post && kind != ThreadKind.celebration;
 
   FeedPicture? get firstImage => images.isEmpty ? null : images.first;
   String? get firstVideo => videos.isEmpty ? null : videos.first;
+
+  /// This box with its follow state changed.
+  RepostedPost copyWith({bool? showFollow}) => RepostedPost(
+    id: id,
+    slug: slug,
+    title: title,
+    author: author,
+    createdAt: createdAt,
+    excerpt: excerpt,
+    kind: kind,
+    images: images,
+    imageAlts: imageAlts,
+    videos: videos,
+    article: article,
+    showFollow: showFollow ?? this.showFollow,
+  );
 }
 
 /// The newest comment a card may preview (`ForumReplyPreviewDto`): who wrote it, its opening, and its picture.
@@ -739,6 +766,7 @@ class FeedPost {
     this.heldForGroup = false,
     this.latestReply,
     this.reason,
+    this.groupPinned = false,
   });
 
   final String id;
@@ -879,6 +907,11 @@ class FeedPost {
   /// Why the timeline ranked it for the reader; null on a forum list.
   final TimelineReason? reason;
 
+  /// Pinned to the top of its group by the group's owners or managers (`groupPinned: true`, sent on every card of the
+  /// post, absent otherwise): "Pinned by admin" in the group's own list. Not the Community board's staff pin
+  /// ([pinned]).
+  final bool groupPinned;
+
   /// Whether a screen draws [title] over the words. Never for a timeline post (its title is its own opening line) nor
   /// a celebration (its certificate carries one), as on the website. A repost with words draws its original's title
   /// in the box instead, which the timeline's card checks itself ([repostOf]); the Forums tab keeps the titles of the
@@ -962,6 +995,7 @@ class FeedPost {
     FeedReplyPreview? latestReply,
     bool clearLatestReply = false,
     TimelineReason? reason,
+    bool? groupPinned,
   }) => FeedPost(
     id: id,
     slug: slug,
@@ -1015,6 +1049,7 @@ class FeedPost {
     heldForGroup: heldForGroup,
     latestReply: clearLatestReply ? null : (latestReply ?? this.latestReply),
     reason: reason ?? this.reason,
+    groupPinned: groupPinned ?? this.groupPinned,
   );
 }
 

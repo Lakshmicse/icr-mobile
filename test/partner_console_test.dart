@@ -179,15 +179,14 @@ void main() {
     ) async {
       await pumpCourses(tester);
       await tapKey(tester, const ValueKey('courses-new'));
-      expect(find.descendant(of: find.byType(EditSheet), matching: find.text('New Course')), findsOneWidget);
-      expect(find.text('Saved as a draft. Add a batch from the list, then publish it.'), findsOneWidget);
+      expect(find.descendant(of: find.byType(EditSheet), matching: find.text('New Scheduled Course')), findsOneWidget);
+      expect(find.text('Saves as a draft. Add a batch next.'), findsOneWidget);
       // Save waits for a name and a category, as the website's button does.
       expect(tester.widget<AccountButton>(find.byKey(const Key('sheet.save'))).onPressed, isNull);
 
       await type(tester, const Key('course.title'), 'Fire Safety Essentials');
       await type(tester, const Key('course.summary'), 'A day on alarms, drills and evacuation for building teams.');
-      await pickFrom(tester, const Key('course.category'), 'Sustainability');
-      await pickFrom(tester, const Key('course.subcategory'), 'Energy Management');
+      await pickFrom(tester, const Key('course.category'), 'Facility Management');
       await type(tester, const Key('course.overview'), 'What the day covers and why it matters.');
       await tapKey(tester, const ValueKey('list-Key Takeaways-add'));
       await type(tester, const ValueKey('list-Key Takeaways-0'), 'Run a fire drill');
@@ -202,8 +201,10 @@ void main() {
       expect(body, containsPair('status', 'DRAFT'));
       expect(body, containsPair('title', 'Fire Safety Essentials'));
       expect(body, containsPair('summary', 'A day on alarms, drills and evacuation for building teams.'));
-      expect(body, containsPair('category', 'SUSTAINABILITY'));
-      expect(body, containsPair('subcategory', 'ENERGY_MANAGEMENT'));
+      expect(body, containsPair('category', 'FACILITY_MANAGEMENT'));
+      expect(body.containsKey('subcategory'), isFalse, reason: 'one flat list: no sub-category is sent');
+      expect(body, containsPair('delivery', 'COHORT'));
+      expect(body, containsPair('certificateEnabled', true));
       expect(body, containsPair('description', 'What the day covers and why it matters.'));
       expect(body, containsPair('learningOutcomes', ['Run a fire drill']));
       expect(body, containsPair('audience', ['Facility teams']));
@@ -252,11 +253,12 @@ void main() {
       expect(chipText(tester, const ValueKey('status-course-2')), 'Live');
 
       await tapKey(tester, const ValueKey('edit-course-1'));
-      expect(find.descendant(of: find.byType(EditSheet), matching: find.text('Edit Course')), findsOneWidget);
+      expect(find.descendant(of: find.byType(EditSheet), matching: find.text('Edit Scheduled Course')), findsOneWidget);
       expect(find.text('Facility Management Fundamentals'), findsWidgets);
       expect(fieldWithText('Apply FM best practices across operations and maintenance'), findsOneWidget);
       expect(fieldWithText('Read a maintenance contract and know what it promises'), findsOneWidget);
-      expect(find.text('Housekeeping'), findsOneWidget, reason: 'the sub-category reads by its name');
+      expect(find.text('Facility Management'), findsOneWidget, reason: 'the category reads by its name');
+      expect(find.text('Sub-category'), findsNothing);
     });
 
     testWidgets("a Trainer's roles see the courses but none of the buttons", (tester) async {

@@ -5,13 +5,35 @@ import 'package:icr_mobile/core/api/api_error.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/features/account/account_models.dart';
 import 'package:icr_mobile/features/account/demo_account_repository.dart';
+import 'package:icr_mobile/features/account/members/member_preview.dart';
+import 'package:icr_mobile/features/account/members/member_profile_screen.dart';
 import 'package:icr_mobile/features/account/profile/my_profile_screen.dart';
 import 'package:icr_mobile/features/account/profile/sheets/contact_info_sheet.dart';
-import 'package:icr_mobile/features/account/widgets/account_kit.dart' show CoverBand;
+import 'package:icr_mobile/features/account/widgets/account_kit.dart' show AccountBar, CoverBand;
 import 'package:icr_mobile/features/account/widgets/photo_picker.dart';
 
 import 'helpers/account_harness.dart';
 import 'helpers/fonts.dart';
+
+/// The sample repository, taking [delay] over each of a member page's two reads (the profile, then the discussions).
+/// A read is logged in [calls] as it answers.
+class _SlowMemberPage extends DemoAccountRepository {
+  _SlowMemberPage(this.delay);
+
+  final Duration delay;
+
+  @override
+  Future<MemberProfile> member(String idOrSlug) async {
+    await Future<void>.delayed(delay);
+    return super.member(idOrSlug);
+  }
+
+  @override
+  Future<List<ForumPost>> memberPosts(String userId, {int limit = 5}) async {
+    await Future<void>.delayed(delay);
+    return super.memberPosts(userId, limit: limit);
+  }
+}
 
 /// The person's own profile: what each section shows, and what every control
 /// of the header, About, Skills and Languages sends and answers (the career
@@ -30,7 +52,7 @@ void main() {
     WidgetTester tester, {
     DemoAccountRepository? repo,
     PhotoPicker? pickPhoto,
-    void Function(String userId)? onOpenPublic,
+    void Function(MemberPreview me)? onOpenPublic,
     VoidCallback? onSettings,
     List<String>? shared,
     VoidCallback? onChanged,
@@ -88,13 +110,15 @@ void main() {
       expect(find.text('Bengaluru, Karnataka'), findsOneWidget);
       expect(find.text('12 years in the profession'), findsOneWidget);
       expect(find.text('Professional'), findsOneWidget);
-      expect(find.text('About'), findsOneWidget);
-      expect(find.textContaining('Operations leader running Grade-A tech parks'), findsOneWidget);
-      for (final title in ['Experience', 'Education', 'Licenses and Certifications', 'Skills', 'Languages']) {
+      // About sits under My Résumé and Analytics now (the website's order on a phone): reached like the rest.
+      for (final title in ['About', 'Experience', 'Education', 'Licenses and Certifications', 'Skills', 'Languages']) {
         await tester.scrollUntilVisible(find.text(title), 300, scrollable: find.byType(Scrollable).first);
         expect(find.text(title), findsOneWidget);
+        if (title == 'About') {
+          expect(find.textContaining('Operations leader running Grade-A tech parks'), findsOneWidget);
+        }
+        if (title == 'Skills') expect(find.text('Vendor SLAs'), findsOneWidget);
       }
-      expect(find.text('Vendor SLAs'), findsOneWidget);
       expect(find.text('Hindi'), findsOneWidget);
     });
 
@@ -123,7 +147,7 @@ void main() {
       await pump(tester, repo: repo);
       await tester.scrollUntilVisible(find.text('Education'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Unable to Load Your Education'), findsOneWidget);
-      expect(find.text('Nikhil Majjagi'), findsOneWidget, reason: 'the rest of the page is fine');
+      expect(find.text('Licenses and Certifications'), findsOneWidget, reason: 'the rest of the page is fine');
       repo.failures.remove('education');
       await tapKey(tester, 'retry.education');
       await tester.scrollUntilVisible(
@@ -171,20 +195,98 @@ void main() {
       expect(copied, ['https://icr.org.in/members/nikhil-majjagi']);
     });
 
-    testWidgets('View public profile opens the member page for this person; the gear calls out', (tester) async {
-      final opened = <String>[];
+    testWidgets('View public profile opens the member page for this person, with what this page holds of them; the '
+        'gear calls out', (tester) async {
+      final opened = <MemberPreview>[];
       var settings = 0;
       await pump(tester, onOpenPublic: opened.add, onSettings: () => settings++);
       await tapKey(tester, 'profile.viewPublic');
       await tester.tap(find.byKey(const Key('profile.settings')));
       await tester.pump();
-      // The page's last control now: pulled fully into view before the tap.
-      await tester.drag(find.byType(ListView).first, const Offset(0, -6000));
+      // Above Recommended Mentors, Languages and AI Résumé Insights now: scrolled to before the tap.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('profile.openPublic')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('profile.openPublic')));
       await tester.pump();
-      expect(opened, ['me', 'me']);
+      expect(opened.map((p) => p.id), ['me', 'me']);
+      for (final p in opened) {
+        expect(p.name, 'Nikhil Majjagi');
+        expect(p.isOwner, isTrue);
+        expect(p.headline, demoProfile.headline);
+        expect(p.coverImage, demoProfile.coverImage);
+        expect(p.avatarUrl, demoProfile.avatarUrl);
+      }
       expect(settings, 1);
+    });
+
+    // B4 (11 Dec 2026): the tester's path. The page used to open as a grey "Member" page over a spinner until both of
+    // its reads had answered.
+    testWidgets('View Public Profile: the first frame of the page is my name and my header, never a page titled '
+        '"Member"', (tester) async {
+      final page = _SlowMemberPage(const Duration(milliseconds: 300))
+        ..members = {
+          'me': MemberProfile(
+            id: demoProfile.id,
+            firstName: demoProfile.firstName,
+            lastName: demoProfile.lastName,
+            profileSlug: demoProfile.profileSlug,
+            avatarUrl: demoProfile.avatarUrl,
+            coverImage: demoProfile.coverImage,
+            headline: demoProfile.headline,
+            city: demoProfile.location,
+            memberSince: '2025-01-10T00:00:00.000Z',
+            yearsExperience: demoProfile.yearsExperience,
+            follow: const FollowState(followers: 255, following: 12, viewerFollows: false),
+            isOwner: true,
+            signedIn: true,
+          ),
+        }
+        ..posts = {'me': const []};
+      usePhone(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: Builder(
+            builder: (ctx) => MyProfileScreen(
+              repository: DemoAccountRepository(),
+              now: DateTime.utc(2026, 10, 26),
+              onOpenPublicProfile: (me) => Navigator.of(ctx).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      MemberProfileScreen(userId: me.id, preview: me, repository: page, onEditProfile: () {}),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AccountBar, 'Profile'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('profile.viewPublic')));
+      await tester.pump(); // the push: the page is built offstage for one frame while the heroes are measured
+      await tester.pump(const Duration(milliseconds: 16)); // the first frame the person sees
+      expect(find.byType(MemberProfileScreen), findsOneWidget);
+      final bar = find.descendant(of: find.byType(MemberProfileScreen), matching: find.byType(AccountBar));
+      expect(tester.widget<AccountBar>(bar).title, 'Nikhil Majjagi');
+      expect(find.byKey(const Key('member.preview')), findsOneWidget);
+      expect(find.byKey(const Key('member.ownerNote')), findsOneWidget);
+      expect(find.widgetWithText(AccountBar, 'Member'), findsNothing);
+      expect(find.text('Member'), findsNothing);
+      expect(page.calls, isEmpty, reason: 'no read has answered yet');
+
+      await tester.pump(const Duration(milliseconds: 300)); // the profile answers
+      await tester.pump();
+      expect(page.calls, ['member:me'], reason: 'the discussions are still on their way');
+      expect(find.byKey(const Key('member.preview')), findsNothing);
+      expect(find.text('255 followers · 12 following · Member since Jan 2025'), findsOneWidget);
+      expect(tester.widget<AccountBar>(bar).title, 'Nikhil Majjagi');
+      await tester.pumpAndSettle();
+      expect(page.calls, ['member:me', 'memberPosts:me']);
     });
 
     testWidgets(
@@ -204,9 +306,50 @@ void main() {
       },
     );
 
-    testWidgets('fits a 320 x 568 phone', (tester) async {
-      await pump(tester, width: 320, height: 568);
-      await tester.drag(find.byType(ListView).first, const Offset(0, -3000));
+    testWidgets('fits a 320 x 568 phone, every card down to the last, with the longest words', (tester) async {
+      // The worst case: a 38-character competency and a résumé title near its limit.
+      const competency = 'Communication & Stakeholder Management';
+      const title = 'Lead Facilities and Workplace Operations Manager Résumé for Integrated FM Roles 2026';
+      final repo = DemoAccountRepository()
+        ..mentorsNow = const [
+          ProfileMentor(
+            id: 'mentor-long',
+            firstName: 'Kavya',
+            lastName: 'Menon',
+            headline: 'Head of Workplace Strategy and Integrated Facility Management, Asia Pacific',
+            yearsExperience: 12,
+            city: 'Chennai',
+            rating: 4.9,
+            sessionsCompleted: 120,
+            competencies: [competency, 'Data Analytics & Business Intelligence'],
+          ),
+        ]
+        ..resumesNow = [
+          ResumeSummary(
+            id: 'res-long',
+            title: title,
+            fileUrl: '/uploads/long.pdf',
+            isDefault: true,
+            applicationCount: 12,
+            updatedAt: DateTime(2026, 9, 14),
+          ),
+        ];
+      await pump(tester, repo: repo, width: 320, height: 568);
+      final list = find.byType(ListView).first;
+      final seen = <String>{};
+      // A lazy list builds only what is near the screen: step down until the last card has been built.
+      final last = find.byKey(const Key('profile.insights'));
+      for (var i = 0; i < 60 && last.evaluate().isEmpty; i++) {
+        await tester.drag(list, const Offset(0, -300));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'step $i');
+        for (final text in [competency, title]) {
+          if (find.text(text).evaluate().isNotEmpty) seen.add(text);
+        }
+      }
+      expect(last, findsOneWidget, reason: 'the foot of the page was reached');
+      expect(seen, {competency, title}, reason: 'the long words were drawn on the way down');
+      await tester.drag(list, const Offset(0, -3000));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
@@ -268,7 +411,7 @@ void main() {
       tester,
     ) async {
       final opened = <String>[];
-      await pump(tester, onOpenPublic: opened.add);
+      await pump(tester, onOpenPublic: (me) => opened.add(me.id));
       await openContactInfo(tester);
       await tapKey(tester, 'contactInfo.addWorkEmail');
       expect(find.byKey(const Key('contact.workEmail')), findsOneWidget, reason: 'the edit sheet is open');
@@ -565,6 +708,7 @@ void main() {
   group('about, skills and languages', () {
     testWidgets('About: the pencil opens the summary; Save sends it trimmed', (tester) async {
       final repo = await pump(tester);
+      await tester.scrollUntilVisible(find.byTooltip('Edit About'), 300, scrollable: find.byType(Scrollable).first);
       await tester.tap(find.byTooltip('Edit About'));
       await tester.pumpAndSettle();
       expect(find.textContaining('/ 2,000'), findsOneWidget);
@@ -583,6 +727,7 @@ void main() {
         }),
       );
       await pump(tester, repo: repo);
+      await tester.scrollUntilVisible(find.text('Add a Summary'), 300, scrollable: find.byType(Scrollable).first);
       await tester.tap(find.text('Add a Summary'));
       await tester.pumpAndSettle();
       await type(tester, 'about.summary', 'Hello.');

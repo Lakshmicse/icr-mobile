@@ -1,6 +1,7 @@
-// The fix round's integration on the Forums side (review R0, R3, R33, 2 Dec 2026): the discussion page knows which
-// server it is on when the Home timeline opens it, it gives a timeline post with nothing else to draw a heading, and a
-// repost of a post that may not be reposted never starts.
+// The fix round's integration on the Forums side (review R0, R33, 2 Dec 2026): the discussion page knows which server
+// it is on when the Home timeline opens it, and it gives a timeline post with nothing else to draw a heading. R3 (no
+// repost of a post that may not be reposted) is held by forums_tab_test.dart, since the Forums screens repost through
+// Home's sheet (tester report B3, 11 Dec 2026).
 
 import 'dart:async';
 
@@ -8,8 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/features/feed/feed_models.dart';
-import 'package:icr_mobile/features/feed/forum_json.dart';
-import 'package:icr_mobile/features/forum/repost.dart';
 import 'package:icr_mobile/features/forum/thread_screen.dart';
 import 'package:icr_mobile/features/timeline/timeline_controller.dart';
 import 'package:provider/provider.dart';
@@ -114,37 +113,6 @@ void main() {
         world: ForumWorld(kind: 'POST', bodyHtml: '<p>Our chiller checklist.</p>'),
       );
       expect(key('thread-title'), findsNothing);
-    });
-  });
-
-  group('repost guard (R3)', () {
-    testWidgets('a followers-only post never opens the repost choice, whoever calls', (tester) async {
-      const json = ForumJson(apiBase: 'http://api.test/api/v1', viewerId: timelineViewerId);
-      final post = json.post(timelineCard('a', audience: 'FOLLOWERS'));
-      expect(post.repostable, isFalse);
-      late BuildContext place;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) {
-              place = context;
-              return const Scaffold();
-            },
-          ),
-        ),
-      );
-      unawaited(
-        repostDiscussion(
-          place,
-          post: post,
-          link: Uri.parse('https://icr.org.in/community/a'),
-          repository: forumOn(FakeForum(const {})),
-          viewer: _reader,
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(key('repost-instant'), findsNothing);
     });
   });
 }

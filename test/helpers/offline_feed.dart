@@ -69,6 +69,7 @@ class OfflinePictures {
       imageAlts: alts,
       videos: r.videos,
       article: article(r.article),
+      showFollow: r.showFollow,
     );
   }
 
@@ -102,7 +103,15 @@ class OfflinePictures {
 
   FeedGroupRef? group(FeedGroupRef? g) => g == null
       ? null
-      : FeedGroupRef(id: g.id, slug: g.slug, name: g.name, kind: g.kind, isPrivate: g.isPrivate, logo: picture(g.logo));
+      : FeedGroupRef(
+          id: g.id,
+          slug: g.slug,
+          name: g.name,
+          kind: g.kind,
+          isPrivate: g.isPrivate,
+          logo: picture(g.logo),
+          authorIsAdmin: g.authorIsAdmin,
+        );
 
   FeedReplyPreview? preview(FeedReplyPreview? r) => r == null
       ? null
@@ -170,6 +179,7 @@ class OfflinePictures {
       heldForGroup: p.heldForGroup,
       latestReply: preview(p.latestReply),
       reason: reason(p.reason),
+      groupPinned: p.groupPinned,
     );
   }
 

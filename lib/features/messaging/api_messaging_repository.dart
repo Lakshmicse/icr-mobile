@@ -580,6 +580,7 @@ class ApiMessagingRepository implements MessagingRepository {
               id: group['id'] as String,
               title: group['title'] as String? ?? '',
               nextAt: _date(group['nextAt']),
+              hostId: _text((group['host'] as Map<String, dynamic>?)?['id']),
             ),
       consultation: consultation == null
           ? null
