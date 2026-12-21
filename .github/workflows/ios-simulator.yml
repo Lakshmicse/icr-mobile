@@ -1,0 +1,105 @@
+name: iOS simulator
+
+# Runs the app on an iPhone simulator on one of GitHub's Macs: builds it for the
+# simulator against dev, opens it, and keeps screenshots, a screen recording and the
+# app's log, plus the build zipped for Appetize.io. GitHub's Macs cost nothing on a
+# public repository. Runs on every push to ci/ios-simulator (and from the Actions tab
+# once this file is on main). README → "Trying the app on iOS without a Mac".
+
+on:
+  push:
+    branches: [ci/ios-simulator]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: Run on an iPhone simulator
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      API_BASE_URL: https://dev.icr.org.in/api/v1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.4
+          channel: stable
+          cache: true
+
+      - name: Versions
+        run: |
+          flutter --version
+          xcodebuild -version
+          pod --version
+
+      # The Mac that made the App Store builds has Swift Package Manager on: the plugins come
+      # from Swift packages and CocoaPods holds only flutter_tts (ios/Podfile.lock).
+      - name: Swift Package Manager on, as on that Mac
+        run: flutter config --enable-swift-package-manager
+
+      - name: Packages
+        run: flutter pub get
+
+      - name: Build for the iOS simulator
+        run: flutter build ios --simulator --dart-define=API_BASE_URL="$API_BASE_URL"
+
+      - name: Zip the build for Appetize.io
+        run: ditto -c -k --sequesterRsrc --keepParent build/ios/iphonesimulator/Runner.app ICR-ios-simulator.zip
+
+      - name: Open the app on an iPhone simulator
+        run: |
+          mkdir -p ios-run
+          LAUNCH=0 bash tool/ios_simulator/open.sh | tee ios-run/simulator.txt
+          UDID="$(sed -n 's/^UDID=//p' ios-run/simulator.txt)"
+
+          xcrun simctl spawn "$UDID" log stream --style compact --level debug \
+            --predicate 'process == "Runner"' > ios-run/app-log.txt 2>&1 &
+          LOG_PID=$!
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force ios-run/ICR-on-iPhone.mp4 &
+          VIDEO_PID=$!
+          sleep 3
+
+          xcrun simctl launch "$UDID" org.icr.icrMobile
+          last=0
+          for at in 5 15 30 45; do
+            sleep $(( at - last )); last=$at
+            xcrun simctl io "$UDID" screenshot "ios-run/after-${at}s.png"
+          done
+
+          kill -INT "$VIDEO_PID" 2>/dev/null || true
+          wait "$VIDEO_PID" || true
+          kill "$LOG_PID" 2>/dev/null || true
+
+          if pgrep -f "Runner.app/Runner" > /dev/null; then
+            echo "The app is still running 45 seconds after launch."
+          else
+            cp ~/Library/Logs/DiagnosticReports/Runner*.ips ios-run/ 2>/dev/null || true
+            echo "::error::The app stopped within 45 seconds of launch: the crash report and log are in the ICR-on-iPhone-simulator download."
+            exit 1
+          fi
+
+      - name: Keep the build for Appetize.io
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ICR-ios-simulator-app
+          path: ICR-ios-simulator.zip
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Keep what the simulator showed
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ICR-on-iPhone-simulator
+          path: ios-run/
+          if-no-files-found: ignore
+          retention-days: 14

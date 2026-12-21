@@ -77,6 +77,16 @@ xcodebuild -exportArchive -archivePath build/ios/archive/Runner.xcarchive \
 
 Uploading needs the app's record in App Store Connect (name ICR, bundle `org.icr.icrMobile`); then send the IPA with Transporter, or change `destination` to `upload` in the export options.
 
+## Trying the app on iOS without a Mac
+
+The iPhone simulator runs only on a Mac, so a Windows PC borrows one. All three ways are free, and each builds the app against dev (`https://dev.icr.org.in/api/v1`). A simulator build is always a debug build, so it runs slower than the App Store app.
+
+- **GitHub Actions, nothing to sign up for.** Every push to the `ci/ios-simulator` branch runs [`.github/workflows/ios-simulator.yml`](.github/workflows/ios-simulator.yml) on one of GitHub's Macs, which cost nothing because this repository is public. It builds the app, opens it on an iPhone and leaves two downloads at the foot of the run's page: `ICR-on-iPhone-simulator` (screenshots 5, 15, 30 and 45 seconds after launch, a screen recording and the app's log; the run fails if the app stopped) and `ICR-ios-simulator-app` (the build, zipped for Appetize). To try newer code, merge `main` into the branch and push.
+- **Codemagic, to use the simulator yourself over VNC.** A free personal account has 250 Mac minutes a month. Add application → HTTPS/SSH → `https://github.com/Lakshmicse/icr-mobile.git`, marked as a public repository. Start new build on `ci/ios-simulator` with the "iOS simulator over VNC" workflow ([`codemagic.yaml`](codemagic.yaml)) and tick **Enable SSH/VNC access**. When the build reaches "Keep the Mac on", "Explore build machine" gives a host, port, username and password: enter `<host>:<port>` in RealVNC Viewer, and the Mac's screen shows the simulator with the app open, for about 45 minutes. Cancel the build when you finish, to save minutes.
+- **Appetize.io, in the browser.** Unzip the `ICR-ios-simulator-app` download and upload the `ICR-ios-simulator.zip` inside it at appetize.io. The free plan is 30 minutes a month, in sessions of 3 minutes.
+
+`bash tool/ios_simulator/open.sh` is the simulator part of all three; on a Mac it opens the app after `flutter build ios --simulator`.
+
 ## Tests
 
 ```

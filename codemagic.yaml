@@ -1,0 +1,29 @@
+# Codemagic: the app on an iPhone simulator you use yourself, over VNC, from any PC.
+# A free personal Codemagic account has 250 Mac minutes a month. Add this public
+# repository by its URL, start "iOS simulator over VNC" on the ci/ios-simulator branch
+# with "Enable SSH/VNC access" ticked, and connect with RealVNC Viewer.
+# README → "Trying the app on iOS without a Mac".
+workflows:
+  ios-simulator-vnc:
+    name: iOS simulator over VNC
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.41.4
+      xcode: latest
+      cocoapods: default
+      vars:
+        API_BASE_URL: https://dev.icr.org.in/api/v1
+    scripts:
+      - name: Swift Package Manager on, as on the Mac that makes the App Store builds
+        script: flutter config --enable-swift-package-manager
+      - name: Packages
+        script: flutter pub get
+      - name: Build for the iOS simulator
+        script: flutter build ios --simulator --dart-define=API_BASE_URL="$API_BASE_URL"
+      - name: Open the app on an iPhone simulator
+        script: OPEN_SIMULATOR_WINDOW=1 bash tool/ios_simulator/open.sh
+      - name: Keep the Mac on for VNC (cancel the build when you are done)
+        script: |
+          echo "Connect now: 'Explore build machine' above the steps gives the VNC host, port, username and password."
+          sleep 2700
