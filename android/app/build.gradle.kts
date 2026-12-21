@@ -1,5 +1,7 @@
+import java.io.FileInputStream
 import java.net.URI
 import java.util.Base64
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -33,6 +35,26 @@ val appLinkHost: String =
         if (host != null && host in appLinkHosts) host else "icr.org.in"
     }
 
+// The Google Play upload key (docs/PLAY_STORE_RELEASE.md). android/key.properties names its keystore and holds its
+// password, and is never committed (android/.gitignore). Without it a release build is signed with the debug key, as
+// every build was until Dec 2026, so `flutter run --release` and a tester's APK still build on any machine; a bundle
+// for the Play Store refuses to, because Play turns away a debug-signed upload.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties =
+    Properties().apply {
+        if (keystorePropertiesFile.exists()) FileInputStream(keystorePropertiesFile).use { load(it) }
+    }
+val hasUploadKey = keystorePropertiesFile.exists()
+fun uploadKey(name: String): String =
+    keystoreProperties.getProperty(name)?.takeIf { it.isNotBlank() }
+        ?: throw GradleException("android/key.properties has no $name (docs/PLAY_STORE_RELEASE.md).")
+if (!hasUploadKey && gradle.startParameter.taskNames.any { it.contains("bundleRelease", ignoreCase = true) }) {
+    throw GradleException(
+        "A Play Store bundle is signed with the upload key: copy key.properties into android/ first " +
+            "(docs/PLAY_STORE_RELEASE.md).",
+    )
+}
+
 android {
     namespace = "org.icr.icr_mobile"
     compileSdk = flutter.compileSdkVersion
@@ -48,8 +70,10 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "org.icr.icr_mobile"
+        // The app's name on the phone and on Google Play (owner's choice, 21 Dec 2026). Play never lets it change
+        // once the app is published. The Kotlin code keeps its `org.icr.icr_mobile` namespace, which is only where
+        // its classes live. The website's assetlinks.json names this ID with every key a build is signed with.
+        applicationId = "com.vinfraa.icr"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -59,11 +83,20 @@ android {
         manifestPlaceholders["appLinkHost"] = appLinkHost
     }
 
+    signingConfigs {
+        if (hasUploadKey) {
+            create("release") {
+                keyAlias = uploadKey("keyAlias")
+                keyPassword = uploadKey("keyPassword")
+                storeFile = file(uploadKey("storeFile"))
+                storePassword = uploadKey("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasUploadKey) "release" else "debug")
         }
     }
 }

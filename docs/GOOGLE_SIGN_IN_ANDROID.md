@@ -15,23 +15,32 @@ its own (Digital Asset Links). So `icr.org.in` must serve
     https://icr.org.in/.well-known/assetlinks.json
 
 The file is in the portal: `frontend/public/.well-known/assetlinks.json` (a
-static file, served by the frontend as-is). It names `org.icr.icr_mobile` and
-the SHA-256 of the key the APK is signed with. **Until the frontend carrying it
-is deployed, Google sign-in from the app cannot come back to the app** (it ends
-on the website's page, which is what happened before).
+static file, served by the frontend as-is). It names the app, `com.vinfraa.icr`
+since 21 Dec 2026 (`org.icr.icr_mobile` before), and the SHA-256 of every key a
+build is signed with. **Until the frontend carrying a key is deployed, Google
+sign-in from a build signed with it cannot come back to the app** (it ends on
+the website's page).
 
-The fingerprint in the file is the debug key of the machine that builds the
-APK (`~/.android/debug.keystore`; `release` builds are signed with it too until
-a release key exists). Add the Play / release key's fingerprint to the same
-list when there is one:
+Three keys sign the app:
+
+- the debug key of the machine that builds the testers' APKs
+  (`~/.android/debug.keystore`), which signs a `release` build too when
+  `android/key.properties` is missing;
+- the Play upload key (`docs/PLAY_STORE_RELEASE.md`), which signs a `release`
+  build when `android/key.properties` is there;
+- the app signing key Google holds once the app is on Play. A Play install is
+  signed with that one, so its fingerprint (Play Console → App signing) must be
+  in the file before sign-in works from the Play Store app.
+
+A keystore's fingerprint:
 
     keytool -list -v -keystore <keystore> -alias <alias>   # SHA256 line
 
 ## Checking it
 
     curl -s https://icr.org.in/.well-known/assetlinks.json          # the file, as JSON
-    adb shell pm verify-app-links --re-verify org.icr.icr_mobile
-    adb shell pm get-app-links org.icr.icr_mobile                    # icr.org.in: verified
+    adb shell pm verify-app-links --re-verify com.vinfraa.icr
+    adb shell pm get-app-links com.vinfraa.icr                       # icr.org.in: verified
 
 Chrome 137 or newer uses the Auth Tab; an older Chrome opens a normal tab and
 the sign-in ends on the website.

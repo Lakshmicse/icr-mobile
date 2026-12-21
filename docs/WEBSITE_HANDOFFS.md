@@ -226,8 +226,10 @@ the app.
   `/api`, `/uploads`, `/payments`, `/pricing` (a custom offer is paid at `/pricing/offer/<code>`), `/meet`, nor the
   whole site. Not `www.icr.org.in`: its `assetlinks.json` answers with a redirect, so Android cannot verify it.
 - **Verified with no website change.** Each site's `/.well-known/assetlinks.json` lists package `org.icr.icr_mobile`
-  with the SHA-256 fingerprint of the debug keystore every build is signed with (`android/app/build.gradle.kts`,
-  signingConfig `debug`). Android checks at install; `adb shell pm get-app-links org.icr.icr_mobile` shows each host
+  with the SHA-256 fingerprint of the debug keystore every build was signed with until 21 Dec 2026. Since then the
+  app is `com.vinfraa.icr` and a release build is signed with the Play upload key when `android/key.properties` is
+  there (`docs/PLAY_STORE_RELEASE.md`), so the file lists `com.vinfraa.icr` with the debug and upload keys too.
+  Android checks at install; `adb shell pm get-app-links com.vinfraa.icr` shows each host
   `verified`. **When the app gets a release key, both sites' `assetlinks.json` must list that key's fingerprint too**
   (beside the debug one for as long as debug builds are installed), or Android stops giving the app these links and
   they open in the browser again. With Play App Signing (the default for a new app on Play) that is the **app signing
