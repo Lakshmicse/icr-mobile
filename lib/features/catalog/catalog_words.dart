@@ -66,6 +66,9 @@ class CatalogWords {
   static String placesCounted(int products, int services) =>
       '${CatalogWords.products(products)} and ${CatalogWords.services(services)}. Your plan counts them together.';
   static const placesFull = ' To add another, remove one you no longer sell or move to a larger plan.';
+
+  /// [placesFull] in the App Store build, which offers no plan (see [StoreRules.offersPlans]).
+  static const placesFullNoPlans = ' To add another, remove one you no longer sell.';
   static const seePlans = 'See Plans';
 
   // Toasts

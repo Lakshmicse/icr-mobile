@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api/api_error.dart';
 import '../../core/config.dart';
+import '../../core/store_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/util/links.dart';
 import '../../core/widgets/section_heading.dart' show Hairline;
@@ -465,7 +466,10 @@ class _GroupViewState extends State<_GroupView> with WidgetsBindingObserver {
   Widget _paperRows(GroupController g, List<AssessPaper> papers) {
     final held = g.member.access?.icrCredits;
     // A mock exam's page offers no plan link when no plan on sale opens more of them.
-    final canPlan = g.kind != PaperKind.mock || g.member.access?.mockUpgradePlan != null || g.member.access == null;
+    // "See Plans" on a closed paper: never in the App Store build, which offers no plan (see [StoreRules]).
+    final canPlan =
+        StoreRules.offersPlans &&
+        (g.kind != PaperKind.mock || g.member.access?.mockUpgradePlan != null || g.member.access == null);
     return Column(
       key: const ValueKey('level-cards'),
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -159,7 +159,11 @@ HeroActions heroActionsFor(BuildContext context, MentorProfileController c) {
   }
   return switch (v?.blocker) {
     AskBlocker.noMenteeProfile => ask('Set My Goals First', () => c.navigation.goals(context)),
-    AskBlocker.planLimit => ask('View Plans', () => openSitePage(context, '/career/plans')),
+    // The App Store build offers no plan: the greyed ask, with the API's reason beneath it (see [StoreRules]).
+    AskBlocker.planLimit =>
+      StoreRules.offersPlans
+          ? ask('View Plans', () => openSitePage(context, '/career/plans'))
+          : ask('Request Mentoring', null, icon: LucideIcons.calendar),
     // Greyed while the API says the viewer may not ask (`AT_CAPACITY` is retired and never sent now; it lands here).
     _ => ask(
       'Request Mentoring',

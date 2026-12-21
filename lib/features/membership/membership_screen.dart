@@ -172,7 +172,12 @@ class _MembershipScreenState extends State<MembershipScreen> {
           children: [
             Text(_c.audience.tagline, style: MembershipText.tagline),
             const SizedBox(height: 4),
-            Text('${_c.audience.description} Prices are per year, before GST.', style: MembershipText.lead),
+            Text(
+              StoreRules.offersPlans
+                  ? '${_c.audience.description} Prices are per year, before GST.'
+                  : _c.audience.description,
+              style: MembershipText.lead,
+            ),
           ],
         ),
       ),
@@ -180,8 +185,8 @@ class _MembershipScreenState extends State<MembershipScreen> {
         _Notice(key: const ValueKey('membership-message'), text: _c.message!, onDismiss: _c.dismissMessage),
       if (mine != null && !canBuy && mine.reason != null)
         _Notice(key: const ValueKey('membership-eligibility'), text: mine.reason!),
-      // The App Store build sells no plan (guideline 3.1.1): one line says so, and the cards carry no buttons.
-      if (canBuy && !StoreRules.sellsDigitalGoods)
+      // The App Store build offers no plan (guidelines 3.1.1, 3.1.3): only the plan held, below, with no price.
+      if (canBuy && !StoreRules.sellsDigitalGoods && StoreRules.offersPlans)
         const _Notice(key: ValueKey('membership-not-sold-in-app'), text: StoreRules.notSoldInApp),
       if (mine != null && canBuy)
         _YourPlanCard(mine: mine, busy: _c.busyPriceId != null, onRenew: _c.renew, onHistory: _history),
@@ -189,6 +194,18 @@ class _MembershipScreenState extends State<MembershipScreen> {
         for (var i = 0; i < 3; i++) const _PlanSkeleton()
       else if (_c.error != null && _c.plans.isEmpty)
         _Empty(title: 'Unable to Load the Plans', body: _c.error!, action: 'Try Again', onAction: _c.refresh)
+      else if (!StoreRules.offersPlans)
+        for (final plan in _c.plans.where(_c.isCurrent))
+          _PlanCard(
+            key: ValueKey('plan-${plan.id}'),
+            plan: plan,
+            current: true,
+            canBuy: false,
+            busy: false,
+            anyBusy: false,
+            onChoose: () {},
+            onTalkToUs: () {},
+          )
       else if (_c.plans.isEmpty)
         _Empty(
           title: 'No Plans on Sale Yet',
@@ -325,11 +342,13 @@ class _YourPlanCard extends StatelessWidget {
               'Changes to ${mine.scheduledChangePlanName}${mine.scheduledChangeAt != null ? ' on ${dayLabel(mine.scheduledChangeAt!)}' : ' at renewal'}.',
               style: MembershipText.yourPlanNote,
             ),
-          if (renewal != null && renewal.priceChanged)
+          if (StoreRules.offersPlans && renewal != null && renewal.priceChanged)
             Text('The plan\'s price has changed since you bought it.', style: MembershipText.yourPlanWarning),
           if (sub != null && mine.planRetired)
             Text(
-              '${sub.planName} is no longer sold. Select another plan below before this term ends.',
+              StoreRules.offersPlans
+                  ? '${sub.planName} is no longer sold. Select another plan below before this term ends.'
+                  : '${sub.planName} is no longer sold.',
               style: MembershipText.yourPlanWarning,
             ),
           if (sub != null) ...[
@@ -412,8 +431,7 @@ class _PlanCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
-          _price(term),
+          if (StoreRules.offersPlans) ...[const SizedBox(height: 6), _price(term)],
           if (plan.description != null && plan.description!.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(plan.description!, style: MembershipText.description),
@@ -480,6 +498,8 @@ class _PlanCard extends StatelessWidget {
 
   List<Widget> _button(PlanPrice? term) {
     final key = ValueKey('plan-choose-${plan.id}');
+    // The App Store build: the plan held is shown for what it includes, with no button at all (see [StoreRules]).
+    if (!StoreRules.offersPlans) return const [];
     if (plan.contactSales) {
       return [
         const SizedBox(height: 12),

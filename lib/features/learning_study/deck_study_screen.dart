@@ -6,6 +6,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../core/store_rules.dart';
 import '../../core/util/links.dart';
 import '../shell/icr_bottom_nav.dart';
 import '../shell/shell_page.dart';
@@ -281,10 +282,13 @@ class _DeckStudyScreenState extends State<DeckStudyScreen> with WidgetsBindingOb
         title: 'This Deck Is Not Open on Your Plan',
         // The API's own sentence says which: sign in, no decks included, or all the plan's places used.
         body: lock.message,
-        action: 'See Plans',
-        onAction: () => openUrl(context, widget.repository.plansLink(lock.pricingSlug)),
-        secondary: 'All Decks',
-        onSecondary: () => Navigator.of(context).maybePop(),
+        // The App Store build offers no plan (see [StoreRules.offersPlans]): All Decks alone.
+        action: StoreRules.offersPlans ? 'See Plans' : 'All Decks',
+        onAction: StoreRules.offersPlans
+            ? () => openUrl(context, widget.repository.plansLink(lock.pricingSlug))
+            : () => Navigator.of(context).maybePop(),
+        secondary: StoreRules.offersPlans ? 'All Decks' : null,
+        onSecondary: StoreRules.offersPlans ? () => Navigator.of(context).maybePop() : null,
       );
     }
     if (_c.error != null) {

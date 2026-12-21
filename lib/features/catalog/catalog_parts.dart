@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../core/store_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/widgets/chips.dart';
@@ -221,7 +222,11 @@ class ListingPlacesLine extends StatelessWidget {
           Text(CatalogWords.placesUsed(used, limit), style: SiteText.strong),
           const SizedBox(height: 4),
           Text(
-            '${CatalogWords.placesCounted(products, services)}${full ? CatalogWords.placesFull : ''}',
+            '${CatalogWords.placesCounted(products, services)}${!full
+                ? ''
+                : StoreRules.offersPlans
+                ? CatalogWords.placesFull
+                : CatalogWords.placesFullNoPlans}',
             style: SiteText.meta,
           ),
           const SizedBox(height: 8),
@@ -234,7 +239,7 @@ class ListingPlacesLine extends StatelessWidget {
               color: full ? AppColors.amber500 : AppColors.primary,
             ),
           ),
-          if (full)
+          if (full && StoreRules.offersPlans)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(

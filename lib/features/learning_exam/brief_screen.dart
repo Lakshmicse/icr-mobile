@@ -634,7 +634,8 @@ class _Access extends StatelessWidget {
             const SizedBox(height: 10),
             Notice(tone: NoticeTone.error, text: brief.actionError!),
           ],
-          if (lock.plan != null) ...[
+          // Never in the App Store build, which offers no plan (see [StoreRules.offersPlans]).
+          if (lock.plan != null && StoreRules.offersPlans) ...[
             const SizedBox(height: 4),
             GestureDetector(
               behavior: HitTestBehavior.opaque,

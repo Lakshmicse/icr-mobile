@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/config.dart';
+import '../../core/store_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/util/links.dart';
 import '../../core/widgets/chips.dart';
@@ -167,7 +168,10 @@ class _FlashCardsScreenState extends State<FlashCardsScreen> with WidgetsBinding
             ],
           ),
         ],
-        if (note != null) ...[const SizedBox(height: 10), _PlanNote(text: note, onSeePlans: _seePlans)],
+        if (note != null) ...[
+          const SizedBox(height: 10),
+          _PlanNote(text: note, onSeePlans: StoreRules.offersPlans ? _seePlans : null),
+        ],
         const SizedBox(height: 12),
         const Hairline(color: AppColors.blockRule),
       ],
@@ -246,10 +250,12 @@ class _FlashCardsScreenState extends State<FlashCardsScreen> with WidgetsBinding
 
 /// The line over the grid: what the plan opens of the decks, and the way to the plans.
 class _PlanNote extends StatelessWidget {
-  const _PlanNote({required this.text, required this.onSeePlans});
+  const _PlanNote({required this.text, this.onSeePlans});
 
   final String text;
-  final VoidCallback onSeePlans;
+
+  /// None in the App Store build, which offers no plan (see [StoreRules.offersPlans]): the line alone.
+  final VoidCallback? onSeePlans;
 
   @override
   Widget build(BuildContext context) {
@@ -257,7 +263,7 @@ class _PlanNote extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Container(
         key: const ValueKey('study-plan-note'),
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
+        padding: EdgeInsets.fromLTRB(12, 12, 12, onSeePlans == null ? 12 : 2),
         decoration: BoxDecoration(color: AppColors.slate100, borderRadius: BorderRadius.circular(12)),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -272,15 +278,16 @@ class _PlanNote extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(text, style: StudyText.note),
-                  TextButton(
-                    onPressed: onSeePlans,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 44),
-                      padding: EdgeInsets.zero,
-                      alignment: Alignment.centerLeft,
+                  if (onSeePlans != null)
+                    TextButton(
+                      onPressed: onSeePlans,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 44),
+                        padding: EdgeInsets.zero,
+                        alignment: Alignment.centerLeft,
+                      ),
+                      child: Text('See Plans', style: StudyText.noteLink),
                     ),
-                    child: Text('See Plans', style: StudyText.noteLink),
-                  ),
                 ],
               ),
             ),

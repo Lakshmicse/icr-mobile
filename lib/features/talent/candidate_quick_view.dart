@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/store_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/util/links.dart' show openSitePage, showMessage;
 import '../../core/widgets/chips.dart';
@@ -632,6 +633,14 @@ class _LockedNotice extends StatelessWidget {
             : 'Verify your company to message candidates.',
         action: 'Verify Company',
         onAction: () => openSitePage(context, '/company?tab=verification'),
+      );
+    }
+    // The App Store build offers no plan (see [StoreRules.offersPlans]): what the plan lacks, with no button.
+    if (!StoreRules.offersPlans) {
+      return _Notice(
+        text: contact
+            ? "Your company's plan doesn't include candidate contact details."
+            : "Your company's plan doesn't include messaging candidates.",
       );
     }
     final canBuy = corporateBuyers.contains(viewer?.role);

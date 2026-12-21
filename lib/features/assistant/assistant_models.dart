@@ -3,6 +3,8 @@
 /// `ChatContext`, `QuickAction`, `AssistantSuggestion`, `suggestionsEn`) and `components/assistant/ChatWidget.tsx`.
 library;
 
+import '../../core/store_rules.dart';
+
 /// Saathi's name, as the website shows it.
 const assistantName = 'Saathi';
 
@@ -217,7 +219,14 @@ const _moduleSuggestions = <IcrModule, List<AssistantSuggestion>>{
 /// Three to six chips for where the person is (the website's `suggestionsEn`): the module's own on a module page,
 /// otherwise a general set that differs for a signed-in member — their role's own doors first (owner, 6 Nov 2026:
 /// a mentor's My Mentoring and offerings, a company's hiring, selling and buying) — and again for one with no company.
-List<AssistantSuggestion> suggestionsFor(AssistantContext ctx) {
+///
+/// The App Store build drops a chip that opens a plans page ([StoreRules.isPlanOffer]).
+List<AssistantSuggestion> suggestionsFor(AssistantContext ctx) => [
+  for (final s in _suggestionsFor(ctx))
+    if (StoreRules.offersPlans || s.href == null || !StoreRules.isPlanOffer(s.href!)) s,
+];
+
+List<AssistantSuggestion> _suggestionsFor(AssistantContext ctx) {
   final module = IcrModule.forPath(ctx.path);
   if (module != null) return _moduleSuggestions[module]!;
   if (ctx.signedIn == true && ctx.hasCompany == false) {

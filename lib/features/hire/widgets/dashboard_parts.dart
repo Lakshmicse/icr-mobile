@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/store_rules.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../career/career_format.dart' show groupIndian;
 import '../../jobs/employer/applicants_controller.dart' show stageWord;
@@ -368,8 +369,11 @@ class PlanLockStrip extends StatelessWidget {
                   children: [
                     Text(title, style: HireText.bodyStrong),
                     Text(message, key: const ValueKey('plan-lock-message'), style: HireText.body),
-                    const SizedBox(height: 8),
-                    HireButton(key: const ValueKey('plan-lock-plans'), label: action, onPressed: onAction),
+                    // No plan button in the App Store build, which offers no plan (see [StoreRules.offersPlans]).
+                    if (StoreRules.offersPlans) ...[
+                      const SizedBox(height: 8),
+                      HireButton(key: const ValueKey('plan-lock-plans'), label: action, onPressed: onAction),
+                    ],
                   ],
                 ),
               ),
