@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/config.dart';
+import '../../../core/store_rules.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../account/profile/profile_kit.dart' show PillAction;
 import '../../site/site_kit.dart';
@@ -514,12 +515,15 @@ class _PlanCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          PillAction(
-            label: free ? CompanyWords.seePlans : CompanyWords.managePlan,
-            filled: free,
-            onPressed: () => onOpenSitePage(path),
-          ),
+          // The App Store build offers no plan (see [StoreRules.offersPlans]): the plan held, with no button.
+          if (StoreRules.offersPlans) ...[
+            const SizedBox(width: 8),
+            PillAction(
+              label: free ? CompanyWords.seePlans : CompanyWords.managePlan,
+              filled: free,
+              onPressed: () => onOpenSitePage(path),
+            ),
+          ],
         ],
       ),
     );
@@ -542,7 +546,10 @@ class _PlanCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: LinkButton(CompanyWords.plansAndReceipts, onPressed: () => onOpenSitePage('/membership')),
+            child: LinkButton(
+              StoreRules.offersPlans ? CompanyWords.plansAndReceipts : CompanyWords.yourPlansAndReceipts,
+              onPressed: () => onOpenSitePage('/membership'),
+            ),
           ),
         ),
       ],

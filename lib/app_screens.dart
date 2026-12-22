@@ -117,6 +117,8 @@ import 'core/widgets/workspace_embed.dart';
 import 'features/mentorship/find_mentors_screen.dart' show openFindMentors;
 import 'features/mentorship/mentorship_models.dart' show MentorFilters;
 
+import 'core/store_rules.dart';
+
 /// An event's sheet by its slug or id (a chapter's meetup, a notification), over whatever called it. The sheet
 /// shows a blank title until the event has been read.
 Future<void> openEventBySlug(BuildContext context, String slugOrId) {
@@ -764,7 +766,8 @@ Map<String, WidgetBuilder> inAppScreens({required FeedAuthor viewer, bool? demo}
     '/membership/benefits': (ctx) => PlanBenefitsScreen(
       onBack: () => Navigator.of(ctx).pop(),
       onBell: () => openNotifications(ctx),
-      onSeePlans: () => openMembership(ctx),
+      // None in the App Store build, which offers no plan (see [StoreRules.offersPlans]).
+      onSeePlans: StoreRules.offersPlans ? () => openMembership(ctx) : null,
     ),
     '/refer/credits': (ctx) => CreditsScreen(
       onBack: () => Navigator.of(ctx).pop(),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api/api_error.dart';
+import '../../core/store_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../jobs/job_links.dart';
 import '../jobs/jobs_navigation.dart';
@@ -315,11 +316,12 @@ class _Quota extends StatelessWidget {
               ],
             ),
           ),
-          TextButton(
-            key: const ValueKey('quota-plans'),
-            onPressed: () => links.openSite(context, '/career/plans'),
-            child: Text('View Plans', style: CareerText.link),
-          ),
+          if (StoreRules.offersPlans)
+            TextButton(
+              key: const ValueKey('quota-plans'),
+              onPressed: () => links.openSite(context, '/career/plans'),
+              child: Text('View Plans', style: CareerText.link),
+            ),
         ],
       ),
     );

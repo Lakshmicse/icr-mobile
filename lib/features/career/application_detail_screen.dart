@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/store_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/util/join_window.dart' show joinShown;
 import '../../core/util/links.dart' show showMessage;
@@ -456,11 +457,19 @@ class _Match extends StatelessWidget {
                       children: [
                         const Icon(LucideIcons.lock, size: 14, color: AppColors.primary),
                         const SizedBox(width: 6),
-                        Expanded(child: Text('The match breakdown is part of Career Plus.', style: CareerText.body)),
-                        TextButton(
-                          onPressed: onPlans,
-                          child: Text('View Plans', style: CareerText.link),
+                        Expanded(
+                          child: Text(
+                            StoreRules.offersPlans
+                                ? 'The match breakdown is part of Career Plus.'
+                                : "The match breakdown isn't included in your plan.",
+                            style: CareerText.body,
+                          ),
                         ),
+                        if (StoreRules.offersPlans)
+                          TextButton(
+                            onPressed: onPlans,
+                            child: Text('View Plans', style: CareerText.link),
+                          ),
                       ],
                     ),
                   ),

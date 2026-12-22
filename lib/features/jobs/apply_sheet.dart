@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/store_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/util/links.dart' show showMessage;
@@ -613,10 +614,13 @@ class QuotaNotice extends StatelessWidget {
               style: JobsText.formHelp.copyWith(color: AppColors.onSurface),
             ),
           ),
-          TextButton(
-            onPressed: onPlans,
-            child: Text('View Plans', style: AppText.link.copyWith(fontSize: 13)),
-          ),
+          if (StoreRules.offersPlans)
+            TextButton(
+              onPressed: onPlans,
+              child: Text('View Plans', style: AppText.link.copyWith(fontSize: 13)),
+            )
+          else
+            const SizedBox(height: 40),
         ],
       ),
     );

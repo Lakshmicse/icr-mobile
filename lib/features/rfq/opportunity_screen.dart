@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/config.dart';
+import '../../core/store_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/util/links.dart' show showMessage;
 import '../../core/widgets/buttons.dart';
@@ -109,7 +110,10 @@ class _OpportunityScreenState extends State<OpportunityScreen> {
 
   String _nameOf(String key) => _hooks.repository.categoryName(key) ?? prettyKey(key);
 
-  VoidCallback get _seePlans => _hooks.onSeePlans ?? () => _hooks.openSite(context, '/pricing/supplier');
+  /// The way to the Market Place plans; none in the App Store build, which offers no plan (see [StoreRules]), so
+  /// every "See Plans" under a refusal is left out there.
+  VoidCallback? get _seePlans =>
+      !StoreRules.offersPlans ? null : _hooks.onSeePlans ?? () => _hooks.openSite(context, '/pricing/supplier');
 
   // ---- Actions ---------------------------------------------------------------------------------------------
 
@@ -274,10 +278,10 @@ class _OpportunityScreenState extends State<OpportunityScreen> {
           icon: LucideIcons.clock,
           title: 'Not Open to Your Plan Yet',
           body: _c.error,
-          action: 'See Plans',
-          onAction: _seePlans,
-          secondary: 'Back',
-          onSecondary: () => Navigator.maybePop(context),
+          action: StoreRules.offersPlans ? 'See Plans' : 'Back',
+          onAction: StoreRules.offersPlans ? _seePlans : () => Navigator.maybePop(context),
+          secondary: StoreRules.offersPlans ? 'Back' : null,
+          onSecondary: StoreRules.offersPlans ? () => Navigator.maybePop(context) : null,
         ),
         404 => RfqNotice(
           icon: LucideIcons.searchX,

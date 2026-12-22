@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/session_user.dart';
 import '../workspaces/workspaces.dart' show actsAsMentor;
+import '../../core/store_rules.dart';
 
 /// One place a person can go in the app, as the search names it. The catalogue
 /// lists what exists; whether the running app can open it is the wiring's call
@@ -442,6 +443,7 @@ List<FeatureMatch> matchFeatures(String query, {Set<String>? available, int limi
   final out = <FeatureMatch>[];
   for (final f in featureCatalogue) {
     if (available != null && !available.contains(f.id)) continue;
+    if (!_offered(f)) continue;
     final score = _score(f, q, words);
     if (score > 0) out.add(FeatureMatch(f, score));
   }
@@ -455,8 +457,11 @@ List<FeatureMatch> matchFeatures(String query, {Set<String>? available, int limi
 /// The features offered before anything is typed.
 List<AppFeature> suggestedFeatures({Set<String>? available}) => [
   for (final f in featureCatalogue)
-    if (f.suggested && (available == null || available.contains(f.id))) f,
+    if (f.suggested && (available == null || available.contains(f.id)) && _offered(f)) f,
 ];
+
+/// The App Store build leaves out "Membership & Plans" (compare plans and upgrade); plan history stays.
+bool _offered(AppFeature f) => StoreRules.offersPlans || f.id != 'plans';
 
 int _score(AppFeature f, String q, List<String> words) {
   final title = _norm(f.title);

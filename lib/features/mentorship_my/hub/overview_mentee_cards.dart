@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/store_rules.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../mentorship/mentorship_models.dart' show Mentor;
 import '../../mentorship/widgets/mentor_card.dart' show MentorCard;
@@ -751,13 +752,20 @@ class _QuotaCard extends StatelessWidget {
         OverviewBar(value: limit == 0 ? 0 : pending / limit),
         const SizedBox(height: 8),
         // Career Plus is a link inside the sentence, as the website's `freeLimitNote` writes it.
-        OverviewLinkText(
-          key: const ValueKey('career-plus'),
-          before: 'Free members can have ${countLabel(limit, 'request')} waiting at a time. ',
-          link: 'Career Plus',
-          after: ' removes the limit.',
-          onTap: () => go(const SiteTarget('/career/plans')),
-        ),
+        if (StoreRules.offersPlans)
+          OverviewLinkText(
+            key: const ValueKey('career-plus'),
+            before: 'Free members can have ${countLabel(limit, 'request')} waiting at a time. ',
+            link: 'Career Plus',
+            after: ' removes the limit.',
+            onTap: () => go(const SiteTarget('/career/plans')),
+          )
+        else
+          Text(
+            'Free members can have ${countLabel(limit, 'request')} waiting at a time.',
+            key: const ValueKey('free-limit'),
+            style: MentoringText.meta,
+          ),
       ],
     );
   }

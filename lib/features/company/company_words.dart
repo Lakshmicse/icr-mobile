@@ -81,6 +81,9 @@ class CompanyWords {
   static String endsOn(String date) => 'Ends on $date';
   static const plansAndReceipts = 'View Plans & Payment History';
 
+  /// [plansAndReceipts] in the App Store build, which offers no plan: the link opens only the plans held.
+  static const yourPlansAndReceipts = 'Your Plans & Payment History';
+
   static const publicPageTitle = 'Company Public Profile';
   static const publicPageCaption = 'Manage and share your company’s public profile with buyers and visitors.';
   static const profileUrl = 'Profile URL';
