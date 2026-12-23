@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// The bottom bar's six glyphs, one painted family (owner, 17 Dec 2026: "Redesign the icons in the bottom bar like the
-/// premium way possible looking odd"; Codex drew them that day): a house, an open book, a person with a star, two
-/// people, a briefcase and a compass. They share a 24 dp canvas, 1.7 dp round strokes and one optical centre, and the
-/// filled and outlined states keep the same shapes. A tab draws its outline until it is the open one, then the filled
-/// glyph (owner, 13 Nov 2026: "before selection it should be outlined icons once selected convert it to filled").
+/// Six glyphs in one painted family (owner, 17 Dec 2026: "Redesign the icons in the bottom bar like the premium way
+/// possible looking odd"; Codex drew them that day): a house, an open book, a person with a star, two people, a
+/// briefcase and a compass. They share a 24 dp canvas, 1.7 dp round strokes and one optical centre, and the filled and
+/// outlined states keep the same shapes.
+///
+/// The bottom bar drew them from 18 to 22 Dec 2026; since 23 Dec it draws the website's icons (`nav_web_icons.dart`;
+/// owner: "Copy the Web icons in the bottom navigation bar ."). The shell's stand-in pages for My Network and Jobs still
+/// draw two of these.
 ///
 /// They are painted here, never taken from `material_symbols_icons`: a release build tree-shakes every icon font, and
 /// the subset it cut from that package drew `school` and `group` as nothing on a phone (27 Oct 2026).
@@ -52,7 +55,7 @@ class NavIcon extends StatelessWidget {
 
   /// A filled glyph's second tone: the open book's right page, the mentor's star, the second person. It is drawn in the
   /// glyph's one coat, opaque, so on the white bar it shows at [color]'s alpha like the rest. Null: [blueAccentOf],
-  /// Codex's tone for ICR blue. The bar passes its ink's own (`NavInk.accentOf` in `icr_bottom_nav.dart`).
+  /// Codex's tone for ICR blue; [greyAccentOf] is the one for a grey ink.
   final Color? accent;
 
   /// The second tone for ICR blue (Codex, 17 Dec 2026): the ink 54 % of the way to light blue.

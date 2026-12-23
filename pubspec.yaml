@@ -53,6 +53,7 @@ flutter:
     - assets/images/demo/
     - assets/images/icons/
     - assets/legal/
+    - assets/nav/
     - assets/images/demo/jobs/
     - assets/images/demo/mentorship/
     - assets/images/demo/learning/

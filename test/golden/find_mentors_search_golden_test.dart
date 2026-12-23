@@ -13,6 +13,7 @@ import 'package:icr_mobile/features/become_mentor/become_mentor_repository.dart'
 import 'package:icr_mobile/features/become_mentor/become_mentor_screen.dart';
 import 'package:icr_mobile/features/mentorship/mentorship_controller.dart';
 import 'package:icr_mobile/features/mentorship_my/mentoring_clock.dart';
+import 'package:icr_mobile/features/shell/nav_web_icons.dart';
 
 import '../become_mentor_fakes.dart';
 import '../helpers/find_mentors_world.dart';
@@ -24,7 +25,11 @@ import '../mentoring_fakes.dart';
 /// build/screens/. The mentors are the local test personas with invented facility-management employers; the keyboard
 /// is not drawn. Refresh with `flutter test --update-goldens --tags golden test/golden/find_mentors_search_golden_test.dart`.
 void main() {
-  setUpAll(loadAppFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    // The bar's icons are parsed off the main isolate, which the fake clock never waits for.
+    await NavWebIcon.precache();
+  });
 
   _golden('suggestions while typing "ener": a domain, a company, then three mentors (design 12)', (tester) async {
     await pumpFindMentors(tester, CastDirectory(), FindCalls());

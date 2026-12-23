@@ -20,6 +20,7 @@ import 'package:icr_mobile/features/profile/profile_drawer.dart';
 import 'package:icr_mobile/features/profile/profile_drawer_data.dart';
 import 'package:icr_mobile/features/shell/app_shell.dart';
 import 'package:icr_mobile/features/shell/icr_bottom_nav.dart';
+import 'package:icr_mobile/features/shell/nav_web_icons.dart';
 import 'package:icr_mobile/features/timeline/data/demo_timeline_repository.dart';
 import 'package:icr_mobile/features/timeline/look/li_look.dart';
 import 'package:icr_mobile/features/timeline/timeline_screen.dart';
@@ -34,7 +35,11 @@ import '../helpers/timeline_harness.dart';
 /// laid over the design image. Refresh with `flutter test --update-goldens
 /// --tags golden`.
 void main() {
-  setUpAll(loadAppFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    // The bar's icons are parsed off the main isolate, which the fake clock never waits for.
+    await NavWebIcon.precache();
+  });
 
   Future<void> precacheAll(WidgetTester tester) async {
     await tester.runAsync(() async {

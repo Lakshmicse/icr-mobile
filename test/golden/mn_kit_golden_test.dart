@@ -10,6 +10,7 @@ import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/features/account/widgets/account_kit.dart' show CoverBand;
 import 'package:icr_mobile/features/network/my_network/look/mn_kit.dart';
 import 'package:icr_mobile/features/shell/icr_bottom_nav.dart';
+import 'package:icr_mobile/features/shell/nav_web_icons.dart';
 import 'package:icr_mobile/features/timeline/look/li_group_art.dart';
 import 'package:icr_mobile/features/timeline/look/li_icons.dart';
 import 'package:icr_mobile/features/timeline/look/li_look.dart';
@@ -23,7 +24,11 @@ import '../helpers/li_phone.dart';
 /// The people are fictional (Member Pnn); nothing of the captures' people is used.
 /// Refresh with `flutter test --no-pub --update-goldens test/golden/mn_kit_golden_test.dart`.
 void main() {
-  setUpAll(loadAppFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    // The bar's icons are parsed off the main isolate, which the fake clock never waits for.
+    await NavWebIcon.precache();
+  });
   setUp(() => CoverBand.loadArt = false);
   tearDown(() => CoverBand.loadArt = true);
 
