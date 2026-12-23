@@ -1106,6 +1106,16 @@ class ApplicantDetail {
   );
 }
 
+/// The time a new round starts at until one is picked, on whatever day is chosen: [now] rounded up to the next 5
+/// minutes, at least a minute ahead, so it is still to come when the API reads it (10:06 gives 10:10). The website's
+/// `DateTimePickerField` starts from now rounded up to its 5-minute step the same way; the app said 10:00 AM even
+/// when that had passed (the owner, 22 Dec 2026).
+DateTime interviewDefaultStart(DateTime now) {
+  final soon = now.add(const Duration(minutes: 1));
+  final mark = DateTime(soon.year, soon.month, soon.day, soon.hour, soon.minute - soon.minute % 5);
+  return mark.isBefore(soon) ? mark.add(const Duration(minutes: 5)) : mark;
+}
+
 /// What "Schedule interview" sends (`CreateInterviewDto`), and its client-side rules.
 class InterviewDraft {
   const InterviewDraft({

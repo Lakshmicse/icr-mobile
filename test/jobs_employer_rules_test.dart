@@ -471,6 +471,23 @@ void main() {
       );
     });
 
+    test('a new round starts at the next 5 minutes, at least a minute ahead (owner, 22 Dec 2026)', () {
+      expect(interviewDefaultStart(DateTime(2026, 10, 26, 10, 6)), DateTime(2026, 10, 26, 10, 10));
+      expect(interviewDefaultStart(DateTime(2026, 10, 26, 9)), DateTime(2026, 10, 26, 9, 5));
+      expect(interviewDefaultStart(DateTime(2026, 10, 26, 10, 4)), DateTime(2026, 10, 26, 10, 5));
+      expect(interviewDefaultStart(DateTime(2026, 10, 26, 10, 4, 30)), DateTime(2026, 10, 26, 10, 10));
+      expect(interviewDefaultStart(DateTime(2026, 10, 26, 10, 9, 59)), DateTime(2026, 10, 26, 10, 15));
+      expect(interviewDefaultStart(DateTime(2026, 10, 26, 23, 58)), DateTime(2026, 10, 27));
+      for (var m = 0; m < 60; m++) {
+        final now = DateTime(2026, 10, 26, 14, m, 17);
+        final start = interviewDefaultStart(now);
+        expect(start.minute % 5, 0);
+        expect(start.difference(now), greaterThanOrEqualTo(const Duration(minutes: 1)));
+        expect(start.difference(now), lessThan(const Duration(minutes: 6)));
+        expect(interview(at: start).problem(now), isNull);
+      }
+    });
+
     test('a meeting link and a map link must be full links', () {
       expect(
         interview(at: DateTime(2026, 10, 27, 10), link: 'meet.google.com/abc').problem(now),

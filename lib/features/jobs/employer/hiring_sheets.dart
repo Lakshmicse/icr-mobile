@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -191,8 +193,27 @@ class _InterviewSheetState extends State<InterviewSheet> {
   bool _busy = false;
   String? _problem;
 
+  /// Until a time is picked, the round starts here ([interviewDefaultStart]): the time button shows it, the time
+  /// picker opens on it and it is what is sent. It moves on with the clock while the sheet is open, so it never
+  /// falls behind the time of day; a time someone picked is never moved.
+  late DateTime _soonest = interviewDefaultStart(widget.clock());
+  late final Timer _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 5), (_) => _keepSoonest());
+  }
+
+  void _keepSoonest() {
+    if (!mounted || _time != null) return;
+    final next = interviewDefaultStart(widget.clock());
+    if (next != _soonest) setState(() => _soonest = next);
+  }
+
   @override
   void dispose() {
+    _ticker.cancel();
     for (final c in [_title, _link, _location, _map, _notes]) {
       c.dispose();
     }
@@ -202,7 +223,7 @@ class _InterviewSheetState extends State<InterviewSheet> {
   DateTime? get _at {
     final d = _date;
     if (d == null) return null;
-    final t = _time ?? const TimeOfDay(hour: 10, minute: 0);
+    final t = _time ?? TimeOfDay.fromDateTime(_soonest);
     return DateTime(d.year, d.month, d.day, t.hour, t.minute);
   }
 
@@ -232,7 +253,7 @@ class _InterviewSheetState extends State<InterviewSheet> {
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(context: context, initialTime: _time ?? const TimeOfDay(hour: 10, minute: 0));
+    final picked = await showTimePicker(context: context, initialTime: _time ?? TimeOfDay.fromDateTime(_soonest));
     if (picked != null && mounted) setState(() => _time = picked);
   }
 
@@ -307,7 +328,7 @@ class _InterviewSheetState extends State<InterviewSheet> {
                 icon: const Icon(LucideIcons.clock, size: 15),
                 label: Text(
                   _time == null
-                      ? (_date == null ? 'Select a Time' : '10:00 AM')
+                      ? (_date == null ? 'Select a Time' : formatTime(_soonest))
                       : formatTime(DateTime(2000, 1, 1, _time!.hour, _time!.minute)),
                 ),
               ),

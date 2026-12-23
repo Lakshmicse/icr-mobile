@@ -90,18 +90,20 @@ bool roundHeldAtInterview(TeamInterview iv, DateTime? since) =>
 /// are null until that page has been read.
 ///
 /// The owner's call of 14 Dec 2026 ("after clicking move to interview … the next option should be 'schedule
-/// interview'"), in the app only: the website still fills the next stage. The booked-round, held-round and Offer-stage
-/// rules are the lead's recommended extension of those words (15 Dec 2026; the owner may change them). Round statuses
-/// are the API's `InterviewStatus`, offer statuses its `OfferStatus`.
+/// interview'"), in the app only: the website still fills the next stage. Once a round is booked or held, the website's
+/// flow: Move to Offer, with Schedule Interview beside it for another round (the owner, 22 Dec 2026: "after scheduling
+/// one round … '+schedule interview' … and after this we have 'Move to offer' … give according to the web"). The
+/// Offer-stage and drafted-offer rules are the lead's extension (15 Dec 2026; the owner may change them). Round
+/// statuses are the API's `InterviewStatus`, offer statuses its `OfferStatus`.
 /// - Applied → Move to Screening; Screening → Move to Interview (the first move forward in [stageMoves]); with a
 ///   drafted offer → none, as at Interview: sending it moves the application straight to Offer, and the offer's card
 ///   carries Send Offer, the one filled button (review, 15 Dec 2026).
 /// - Interview with no round booked and none held → Schedule Interview. A cancelled or no-show round counts as not
 ///   booked.
-/// - Interview with a round booked and not yet held → none: the team waits for the round.
-/// - Interview with a round held in the Interview stage ([roundHeldAtInterview]: marked done, or scored, and not set
-///   before the move into Interview) and none booked → Make an Offer. A round held at Screening leaves Schedule
-///   Interview the next step after the move, as the owner's words ask.
+/// - Interview with a round booked (not yet held), or one held in the Interview stage ([roundHeldAtInterview]: marked
+///   done, or scored, and not set before the move into Interview) → Move to Offer, the website's filled button; Make an
+///   Offer stays beside it outlined. A round held at Screening leaves Schedule Interview the next step after the move,
+///   as the owner's words of 14 Dec ask.
 /// - Interview with a live offer (in practice a draft: sending one moves the application to Offer) → none: the
 ///   offer's card carries Send Offer.
 /// - Offer with no live offer → Make an Offer; an ACCEPTED offer → Mark as Hired; a DRAFT or SENT one → none.
@@ -125,7 +127,8 @@ ApplicantNextStep applicantNextStepOf(
 
 /// The same rule for a pipeline row, from what the list reads with each row: the next round still to come
 /// (`nextInterview`: booked, and not yet started) and the latest offer's status. A row cannot see a round already
-/// held, so it never says Make an Offer at Interview; the applicant's page, which reads every round, may.
+/// held, so with none still to come it says Schedule Interview at Interview, where the applicant's page, which reads
+/// every round, may say Move to Offer.
 ApplicantNextStep applicantRowNextStep(Applicant a) => _nextStep(
   a.stage,
   booked: a.nextInterviewAt != null,
@@ -145,8 +148,7 @@ ApplicantNextStep _nextStep(
     case 'INTERVIEW':
       if (booked == null || held == null || offerStatuses == null) return ApplicantNextStep.none;
       if (liveOffer) return ApplicantNextStep.none;
-      if (booked) return ApplicantNextStep.none;
-      if (held) return ApplicantNextStep.offer;
+      if (booked || held) return const ApplicantNextStep.move('OFFER');
       return ApplicantNextStep.schedule;
     case 'OFFER':
       if (offerStatuses == null) return ApplicantNextStep.none;
@@ -169,9 +171,10 @@ const scheduleSheetAction = 'sheet:schedule';
 const offerSheetAction = 'sheet:offer';
 
 /// The Next Step buttons before Message (and Reject), in order, and which one is filled: [step] first and filled when
-/// the screen offers it; then the other moves forward, Schedule Interview ([canSchedule]) and Make an Offer
-/// ([canOffer]). At Interview with nothing filled, Schedule Interview still leads, for another round. The applicant's
-/// page draws them as buttons; a pipeline row's ⋮ lists the same, less Make an Offer, then Reject last.
+/// the screen offers it; then, in the website's order (`ApplicantActionBar`: Move to …, Interview, Offer), the other
+/// moves forward, Schedule Interview ([canSchedule]) and Make an Offer ([canOffer]). With nothing filled the order is
+/// the website's too. The applicant's page draws them as buttons; a pipeline row's ⋮ lists the same, less Make an
+/// Offer, then Reject last.
 ({List<String> order, String? filled}) applicantNextStepButtons(
   String stage,
   ApplicantNextStep step, {
@@ -191,12 +194,11 @@ const offerSheetAction = 'sheet:offer';
     ApplicantNextStepKind.none => null,
   };
   final filled = rest.contains(wanted) ? wanted : null;
-  final lead = filled ?? (stage == 'INTERVIEW' && canSchedule ? scheduleSheetAction : null);
   return (
     order: [
-      ?lead,
+      ?filled,
       for (final id in rest)
-        if (id != lead) id,
+        if (id != filled) id,
     ],
     filled: filled,
   );
