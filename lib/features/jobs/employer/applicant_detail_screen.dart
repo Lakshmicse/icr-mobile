@@ -289,7 +289,7 @@ class _ApplicantDetailScreenState extends State<ApplicantDetailScreen> {
         if (a.coverNote != null && a.coverNote!.trim().isNotEmpty)
           _card('cover-note', 'Cover Note', [Text(a.coverNote!, style: CareerText.body)]),
         if (d.answers.isNotEmpty) _answers(d.answers),
-        _interviews(d.interviews),
+        _interviews(a, d.interviews),
         if (d.offers.isNotEmpty) _offers(d.offers),
         _notes(),
         _activity(d.events),
@@ -422,10 +422,11 @@ class _ApplicantDetailScreenState extends State<ApplicantDetailScreen> {
     );
   }
 
-  /// The Next Step card. Its filled button is the one next step (`applicantNextStepOf`, the owner's call of 14 Dec
-  /// 2026), put first; the other moves forward, Schedule Interview and Make an Offer follow outlined, then Message and
-  /// Reject (`applicantNextStepButtons`, which a pipeline row's ⋮ reads too). At Interview, while a round is booked (or
-  /// before the rounds are read), Schedule Interview stays first but outlined, for another round.
+  /// The Next Step card. Its filled button is the one next step (`applicantNextStepOf`: at Interview, Schedule
+  /// Interview until a round is booked, the owner's call of 14 Dec 2026, then Move to Offer as on the website, 22 Dec),
+  /// put first; the other moves forward, Schedule Interview and Make an Offer follow outlined in the website's order,
+  /// then Message and Reject (`applicantNextStepButtons`, which a pipeline row's ⋮ reads too). Another round is also
+  /// booked from the Interviews card's own "+ Schedule Interview".
   Widget _actions(Applicant a, ApplicantDetail? d) {
     final moves = stageMoves[a.stage] ?? const <String>[];
     final canSchedule = schedulableStages.contains(a.stage);
@@ -499,20 +500,37 @@ class _ApplicantDetailScreenState extends State<ApplicantDetailScreen> {
         : OutlinedButton.icon(key: ValueKey(key), onPressed: onPressed, icon: glyph, label: Text(label));
   }
 
-  Widget _card(String key, String title, List<Widget> children) => Container(
-    key: ValueKey('section-$key'),
-    margin: const EdgeInsets.only(top: 10),
-    padding: const EdgeInsets.all(14),
-    decoration: cardDecoration(),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: CareerText.heading.copyWith(fontSize: 14)),
-        const SizedBox(height: 8),
-        ...children,
-      ],
-    ),
-  );
+  /// A section card: [title] over [children], with [trailing] at the end of the title's line when the two fit there,
+  /// else under the title (a narrow phone, a large text size), never cut.
+  Widget _card(String key, String title, List<Widget> children, {Widget? trailing}) {
+    final heading = Text(title, style: CareerText.heading.copyWith(fontSize: 14));
+    return Container(
+      key: ValueKey('section-$key'),
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (trailing == null)
+            heading
+          else
+            OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              overflowAlignment: OverflowBarAlignment.start,
+              spacing: 8,
+              overflowSpacing: 6,
+              children: [
+                heading,
+                FittedBox(fit: BoxFit.scaleDown, child: trailing),
+              ],
+            ),
+          const SizedBox(height: 8),
+          ...children,
+        ],
+      ),
+    );
+  }
 
   Widget _answers(List<GradedAnswer> answers) => _card('answers', 'Screening Answers', [
     for (final (i, g) in answers.indexed)
@@ -554,10 +572,34 @@ class _ApplicantDetailScreenState extends State<ApplicantDetailScreen> {
       ),
   ]);
 
-  Widget _interviews(List<TeamInterview> list) => _card('interviews', 'Interviews', [
-    if (list.isEmpty) Text('No interview scheduled yet.', key: const ValueKey('no-interviews'), style: CareerText.meta),
-    for (final iv in list) _interviewCard(iv),
-  ]);
+  /// The rounds under the website's heading ("Interviews · 1 round", `InterviewsTab`), with its "+ Schedule interview"
+  /// beside it at a stage that takes a round: another round is booked from here whatever the Next Step card fills
+  /// (the owner, 22 Dec 2026, "after scheduling one round … we have an option '+schedule interview'").
+  Widget _interviews(Applicant a, List<TeamInterview> list) {
+    final count = list.length;
+    return _card(
+      'interviews',
+      count == 0 ? 'Interviews' : 'Interviews · $count ${count == 1 ? 'Round' : 'Rounds'}',
+      [
+        if (list.isEmpty)
+          Text('No interview scheduled yet.', key: const ValueKey('no-interviews'), style: CareerText.meta),
+        for (final iv in list) _interviewCard(iv),
+      ],
+      trailing: schedulableStages.contains(a.stage)
+          ? OutlinedButton.icon(
+              key: const ValueKey('interviews-schedule'),
+              onPressed: _c.busy ? null : () => _schedule(),
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              icon: const Icon(LucideIcons.plus, size: 15),
+              label: const Text('Schedule Interview'),
+            )
+          : null,
+    );
+  }
 
   Widget _interviewCard(TeamInterview iv) {
     final tone = switch (iv.status) {

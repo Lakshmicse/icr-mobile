@@ -51,6 +51,7 @@ Future<(SpyHiring, RecordingLinks, RecordingNavigation, List<Applicant>)> openDe
   WidgetTester tester,
   String id, {
   SpyHiring? repo,
+  DateTime Function()? clock,
 }) async {
   final hiring = repo ?? SpyHiring();
   final nav = RecordingNavigation();
@@ -65,7 +66,7 @@ Future<(SpyHiring, RecordingLinks, RecordingNavigation, List<Applicant>)> openDe
       links: links,
       navigation: nav.navigation,
       onChanged: changes.add,
-      clock: hiringClock,
+      clock: clock ?? hiringClock,
     ),
     size: const Size(390, 4200),
   );
@@ -684,7 +685,7 @@ void main() {
 
       await pickDateAndTime(tester);
       expect(find.text('Tue 27 Oct'), findsOneWidget);
-      expect(find.text('Tue 27 Oct, 10:00 AM'), findsOneWidget);
+      expect(find.text('Tue 27 Oct, 9:05 AM'), findsOneWidget);
 
       await tester.tap(find.byKey(_k('panel-me')));
       await tester.pump();
@@ -705,6 +706,45 @@ void main() {
       expect(repo.booked, isEmpty, reason: 'nothing was sent while the form was wrong');
     });
 
+    testWidgets('the time starts from the clock and keeps up with it until one is picked (owner, 22 Dec 2026)', (
+      tester,
+    ) async {
+      // The owner picked today at 10:06 AM and was offered 10:00 AM, already past.
+      var now = DateTime(2026, 10, 26, 10, 6);
+      final (repo, _, _, _) = await openDetail(tester, 'app-aarav', clock: () => now);
+      await tapKey(tester, 'detail-schedule');
+      await tester.ensureVisible(find.byKey(_k('interview-date')));
+      await tester.tap(find.byKey(_k('interview-date')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('26'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mon 26 Oct, 10:10 AM'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(_k('interview-time')), matching: find.text('10:10 AM')), findsOneWidget);
+
+      // Minutes pass with the sheet open: the time moves on with them.
+      now = DateTime(2026, 10, 26, 10, 12);
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text('Mon 26 Oct, 10:15 AM'), findsOneWidget);
+
+      // The time picker opens on it; a time picked there is kept whatever the clock does.
+      await tester.tap(find.byKey(_k('interview-time')));
+      await tester.pumpAndSettle();
+      expect(find.text('10'), findsWidgets);
+      expect(find.text('15'), findsWidgets);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      // By 10:14:30 the start it offers would be 10:20; the 10:15 picked stays.
+      now = DateTime(2026, 10, 26, 10, 14, 30);
+      expect(interviewDefaultStart(now), DateTime(2026, 10, 26, 10, 20));
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text('Mon 26 Oct, 10:15 AM'), findsOneWidget);
+
+      await tapKey(tester, 'interview-save');
+      expect(repo.booked.single.draft.scheduledAt, DateTime(2026, 10, 26, 10, 15));
+    });
+
     testWidgets('a good booking is sent with everything set, and shows on the application', (tester) async {
       final (repo, _, _, _) = await openDetail(tester, 'app-aarav');
       await tapKey(tester, 'detail-schedule');
@@ -721,7 +761,7 @@ void main() {
       final booked = repo.booked.single;
       expect(booked.app, 'app-aarav');
       expect(booked.draft.title, 'Technical round');
-      expect(booked.draft.scheduledAt, DateTime(2026, 10, 27, 10));
+      expect(booked.draft.scheduledAt, DateTime(2026, 10, 27, 9, 5));
       expect(booked.draft.durationMins, 45);
       expect(booked.draft.mode, 'VIDEO');
       expect(booked.draft.meetingLink, 'https://meet.google.com/abc-defg-hij');
@@ -731,7 +771,7 @@ void main() {
       expect(find.text('Schedule an Interview'), findsNothing, reason: 'the sheet closed');
       expect(find.byKey(_k('interview-iv-100')), findsOneWidget);
       expect(find.text('Technical round'), findsOneWidget);
-      expect(find.text('Tue 27 Oct, 10:00 AM • 45 min • Video Call'), findsOneWidget);
+      expect(find.text('Tue 27 Oct, 9:05 AM • 45 min • Video Call'), findsOneWidget);
       expect(find.text('Scheduled'), findsOneWidget);
     });
 
@@ -743,7 +783,7 @@ void main() {
       await pickDateAndTime(tester);
       await tapKey(tester, 'interview-save');
       expect(find.text('All interviewers must belong to your company.'), findsOneWidget);
-      expect(find.text('Tue 27 Oct, 10:00 AM'), findsOneWidget);
+      expect(find.text('Tue 27 Oct, 9:05 AM'), findsOneWidget);
       repo.failures.remove('scheduleInterview');
       await tapKey(tester, 'interview-save');
       expect(repo.booked, hasLength(1));
@@ -757,7 +797,7 @@ void main() {
       await tapKey(tester, 'interview-save');
       await tapKey(tester, 'interview-reschedule-iv-100');
       expect(find.text('Reschedule Round 1'), findsOneWidget);
-      expect(find.text('Tue 27 Oct, 10:00 AM'), findsOneWidget, reason: 'starts from the booked time');
+      expect(find.text('Tue 27 Oct, 9:05 AM'), findsOneWidget, reason: 'starts from the booked time');
       await tester.tap(find.byKey(_k('interview-mode-PHONE')));
       await tester.pump();
       await tapKey(tester, 'interview-save');

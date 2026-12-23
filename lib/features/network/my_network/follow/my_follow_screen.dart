@@ -31,6 +31,7 @@ import '../../connections/connection_models.dart';
 import '../../connections/connections_repository.dart';
 import '../look/mn_kit.dart';
 import '../my_network_controller.dart' show MyNetworkController;
+import '../my_network_nav.dart' show MyNetworkNav;
 import '../my_network_words.dart' show mnCouldNotLoad;
 import 'my_follow_controller.dart';
 import 'my_follow_words.dart';
@@ -264,6 +265,10 @@ class _MnFollowTabViewState extends State<_MnFollowTabView> {
     }
     final rows = list.rows;
     if (rows.isEmpty) {
+      // A reader with connections follows them (connecting makes two people follow each other), so an empty Following
+      // says why they are not here and opens them (My Network's summary; nothing more while it is unread).
+      final connected =
+          _tab == MnFollowTab.following && (MyNetworkController.of(context)?.summary?.connections ?? 0) > 0;
       return [
         SliverFillRemaining(
           hasScrollBody: false,
@@ -272,8 +277,23 @@ class _MnFollowTabViewState extends State<_MnFollowTabView> {
             child: Center(
               child: MnEmptyState(
                 title: '',
-                body: _tab == MnFollowTab.following ? mnNoneFollowing : mnNoneFollowers,
+                body: switch (_tab) {
+                  MnFollowTab.following => connected ? mnNoneFollowingConnected : mnNoneFollowing,
+                  MnFollowTab.followers => mnNoneFollowers,
+                },
                 art: const GroupIllustration(GroupArtKind.members),
+                // A hugging pill cannot cut its words: at a large text size it shrinks rather than overflow.
+                action: connected
+                    ? FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: MnPill(
+                          key: const Key('mn-follow-see-connections'),
+                          kind: MnPillKind.connect,
+                          label: mnSeeConnections,
+                          onTap: () => unawaited(MyNetworkNav.openConnections(context)),
+                        ),
+                      )
+                    : null,
                 top: 0,
               ),
             ),

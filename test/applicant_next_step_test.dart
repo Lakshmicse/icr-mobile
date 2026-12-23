@@ -150,6 +150,9 @@ Future<void> _closeMenu(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// At Interview once a round is booked or held: the website's filled button (the owner, 22 Dec 2026).
+const toOffer = ApplicantNextStep.move('OFFER');
+
 void main() {
   setUpAll(loadAppFonts);
 
@@ -191,25 +194,21 @@ void main() {
       );
     });
 
-    test('Interview with a round booked and not yet held: nothing is filled', () {
-      expect(applicantNextStepOf('INTERVIEW', [_round('SCHEDULED')], noOffers), ApplicantNextStep.none);
-      expect(applicantNextStepOf('INTERVIEW', [_round('RESCHEDULED')], noOffers), ApplicantNextStep.none);
-      // A booked round whose time has passed, with no scorecard in, is still booked until someone marks it done or a
-      // no-show (on the round's own card).
-      expect(applicantNextStepOf('INTERVIEW', [_round('SCHEDULED', days: -1)], noOffers), ApplicantNextStep.none);
+    test('Interview with a round booked and not yet held: Move to Offer, as on the website (owner, 22 Dec 2026)', () {
+      expect(applicantNextStepOf('INTERVIEW', [_round('SCHEDULED')], noOffers), toOffer);
+      expect(applicantNextStepOf('INTERVIEW', [_round('RESCHEDULED')], noOffers), toOffer);
+      // A booked round whose time has passed, with no scorecard in, is still a round booked.
+      expect(applicantNextStepOf('INTERVIEW', [_round('SCHEDULED', days: -1)], noOffers), toOffer);
     });
 
-    test('Interview with a round held and none booked: Make an Offer', () {
-      expect(applicantNextStepOf('INTERVIEW', [_round('COMPLETED', days: -2)], noOffers), ApplicantNextStep.offer);
+    test('Interview with a round held and none booked: Move to Offer', () {
+      expect(applicantNextStepOf('INTERVIEW', [_round('COMPLETED', days: -2)], noOffers), toOffer);
       expect(
         applicantNextStepOf('INTERVIEW', [_round('COMPLETED', days: -2), _round('CANCELLED', id: 'iv-2')], noOffers),
-        ApplicantNextStep.offer,
+        toOffer,
       );
-      // An offer that ended (declined, withdrawn, expired) leaves room for a new one.
-      expect(
-        applicantNextStepOf('INTERVIEW', [_round('COMPLETED', days: -2)], [_offer('DECLINED')]),
-        ApplicantNextStep.offer,
-      );
+      // An offer that ended (declined, withdrawn, expired) leaves the move as it was.
+      expect(applicantNextStepOf('INTERVIEW', [_round('COMPLETED', days: -2)], [_offer('DECLINED')]), toOffer);
     });
 
     test('a SCHEDULED round with a scorecard in was held, as the Hire screens read it (review, 15 Dec 2026)', () {
@@ -218,17 +217,14 @@ void main() {
       final scored = _round('SCHEDULED', days: -1, scored: true);
       expect(roundHeld(scored), isTrue);
       expect(roundBooked(scored), isFalse);
-      expect(applicantNextStepOf('INTERVIEW', [scored], noOffers), ApplicantNextStep.offer);
+      expect(applicantNextStepOf('INTERVIEW', [scored], noOffers), toOffer);
       // Only SCHEDULED, as there: a RESCHEDULED round with an older scorecard is booked again.
       final again = _round('RESCHEDULED', scored: true);
       expect(roundHeld(again), isFalse);
       expect(roundBooked(again), isTrue);
-      expect(applicantNextStepOf('INTERVIEW', [again], noOffers), ApplicantNextStep.none);
-      // A scored round and another booked: the booked one is waited for.
-      expect(
-        applicantNextStepOf('INTERVIEW', [scored, _round('SCHEDULED', id: 'iv-2')], noOffers),
-        ApplicantNextStep.none,
-      );
+      expect(applicantNextStepOf('INTERVIEW', [again], noOffers), toOffer);
+      // A scored round and another booked: still Move to Offer.
+      expect(applicantNextStepOf('INTERVIEW', [scored, _round('SCHEDULED', id: 'iv-2')], noOffers), toOffer);
       expect(roundHeld(_round('COMPLETED', days: -2)), isTrue);
       expect(roundHeld(_round('NO_SHOW', days: -2, scored: true)), isFalse);
       expect(roundBooked(_round('CANCELLED')), isFalse);
@@ -245,26 +241,20 @@ void main() {
 
       // Booked at Screening for a time after the move, then held: the Interview stage's round.
       final heldAfter = _round('COMPLETED', id: 'iv-3', days: 1);
-      expect(applicantNextStepOf('INTERVIEW', [heldAfter], noOffers, events: [moved]), ApplicantNextStep.offer);
-      expect(
-        applicantNextStepOf('INTERVIEW', [heldBefore, heldAfter], noOffers, events: [moved]),
-        ApplicantNextStep.offer,
-      );
+      expect(applicantNextStepOf('INTERVIEW', [heldAfter], noOffers, events: [moved]), toOffer);
+      expect(applicantNextStepOf('INTERVIEW', [heldBefore, heldAfter], noOffers, events: [moved]), toOffer);
       // A round set for the moment of the move is in the stage.
       final atTheMove = TeamInterview(id: 'iv-4', round: 1, scheduledAt: moved.at, mode: 'VIDEO', status: 'COMPLETED');
       expect(roundHeldAtInterview(atTheMove, moved.at), isTrue);
 
-      // A round booked at Screening and never marked stays booked: it is waited for until marked done or a no-show.
-      expect(
-        applicantNextStepOf('INTERVIEW', [_round('SCHEDULED', days: -1)], noOffers, events: [moved]),
-        ApplicantNextStep.none,
-      );
+      // A round booked at Screening and never marked stays booked: a round booked, so Move to Offer.
+      expect(applicantNextStepOf('INTERVIEW', [_round('SCHEDULED', days: -1)], noOffers, events: [moved]), toOffer);
     });
 
     test('with no move into Interview read, every held round counts', () {
       final held = _round('COMPLETED', days: -2);
-      expect(applicantNextStepOf('INTERVIEW', [held], noOffers), ApplicantNextStep.offer);
-      expect(applicantNextStepOf('INTERVIEW', [held], noOffers, events: const []), ApplicantNextStep.offer);
+      expect(applicantNextStepOf('INTERVIEW', [held], noOffers), toOffer);
+      expect(applicantNextStepOf('INTERVIEW', [held], noOffers, events: const []), toOffer);
       // Moves into other stages do not say when Interview began.
       expect(
         applicantNextStepOf(
@@ -276,7 +266,7 @@ void main() {
             ActivityEvent(type: 'NOTE', at: hiringNow, note: 'Strong on vendor governance'),
           ],
         ),
-        ApplicantNextStep.offer,
+        toOffer,
       );
       expect(roundHeldAtInterview(held, null), isTrue);
     });
@@ -295,10 +285,10 @@ void main() {
       expect(interviewStageSince([late, early]), late.at, reason: 'the API reads newest first, the demo oldest last');
     });
 
-    test('Interview with a round held and another booked: the booked one is waited for', () {
+    test('Interview with a round held and another booked: Move to Offer', () {
       expect(
         applicantNextStepOf('INTERVIEW', [_round('COMPLETED', days: -2), _round('SCHEDULED', id: 'iv-2')], noOffers),
-        ApplicantNextStep.none,
+        toOffer,
       );
     });
 
@@ -369,9 +359,9 @@ void main() {
   group('applicantRowNextStep: what a pipeline row knows', () {
     final soon = hiringNow.add(const Duration(days: 2));
 
-    test('Interview: Schedule Interview with no round to come, nothing with one booked', () {
+    test('Interview: Schedule Interview with no round to come, Move to Offer with one booked', () {
       expect(applicantRowNextStep(_asha('INTERVIEW')), ApplicantNextStep.schedule);
-      expect(applicantRowNextStep(_asha('INTERVIEW', nextInterviewAt: soon)), ApplicantNextStep.none);
+      expect(applicantRowNextStep(_asha('INTERVIEW', nextInterviewAt: soon)), toOffer);
       expect(applicantRowNextStep(_asha('INTERVIEW', offerStatus: 'DRAFT')), ApplicantNextStep.none);
       expect(applicantRowNextStep(_asha('INTERVIEW', offerStatus: 'DECLINED')), ApplicantNextStep.schedule);
     });
@@ -416,19 +406,24 @@ void main() {
       expect(interview.order, [scheduleSheetAction, 'OFFER', offerSheetAction]);
       expect(interview.filled, scheduleSheetAction);
 
-      final held = applicantNextStepButtons('INTERVIEW', ApplicantNextStep.offer, canSchedule: true, canOffer: true);
-      expect(held.order, [offerSheetAction, 'OFFER', scheduleSheetAction]);
-      expect(held.filled, offerSheetAction);
+      // A round booked or held: the website's bar, Move to Offer filled, then Interview and Offer.
+      final booked = applicantNextStepButtons('INTERVIEW', toOffer, canSchedule: true, canOffer: true);
+      expect(booked.order, ['OFFER', scheduleSheetAction, offerSheetAction]);
+      expect(booked.filled, 'OFFER');
+
+      final offerStep = applicantNextStepButtons('OFFER', ApplicantNextStep.offer, canSchedule: true, canOffer: true);
+      expect(offerStep.order, [offerSheetAction, 'HIRED', scheduleSheetAction]);
+      expect(offerStep.filled, offerSheetAction);
 
       final accepted = applicantNextStepButtons('OFFER', ApplicantNextStep.hire, canSchedule: true, canOffer: false);
       expect(accepted.order, ['HIRED', scheduleSheetAction]);
       expect(accepted.filled, 'HIRED');
     });
 
-    test('at Interview with nothing filled, Schedule Interview still leads, for another round', () {
-      final booked = applicantNextStepButtons('INTERVIEW', ApplicantNextStep.none, canSchedule: true, canOffer: true);
-      expect(booked.order, [scheduleSheetAction, 'OFFER', offerSheetAction]);
-      expect(booked.filled, isNull);
+    test('at Interview with nothing filled (a drafted offer, or before the page is read): the website\'s order', () {
+      final drafted = applicantNextStepButtons('INTERVIEW', ApplicantNextStep.none, canSchedule: true, canOffer: false);
+      expect(drafted.order, ['OFFER', scheduleSheetAction]);
+      expect(drafted.filled, isNull);
     });
 
     test('a step the screen does not offer fills nothing (the row\'s menu has no Make an Offer)', () {
@@ -480,7 +475,13 @@ void main() {
       ]);
       expect(_filled(tester), ['detail-schedule']);
       expect(_isFilled(tester, 'detail-move-OFFER'), isFalse, reason: 'Build 46 filled Move to Offer here');
-      expect(find.text('Schedule Interview'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(_k('detail-actions')), matching: find.text('Schedule Interview')),
+        findsOneWidget,
+      );
+      // The Interviews card has the website's "+ Schedule interview" too, and no count with no round.
+      expect(find.byKey(_k('interviews-schedule')), findsOneWidget);
+      expect(find.text('Interviews'), findsOneWidget);
 
       await _tap(tester, 'detail-schedule');
       expect(find.text('Schedule an Interview'), findsOneWidget, reason: 'the same sheet as before');
@@ -491,51 +492,102 @@ void main() {
       expect(_filled(tester), ['detail-schedule']);
     });
 
-    testWidgets('Interview with a booked round: nothing is filled, Schedule Interview stays first for another round', (
+    testWidgets(
+      'Interview with a booked round: Move to Offer is filled first, as on the website (owner, 22 Dec 2026)',
+      (tester) async {
+        await _open(tester, 'INTERVIEW', interviews: [_round('RESCHEDULED')]);
+        expect(_buttons(tester).first, 'detail-move-OFFER');
+        expect(_filled(tester), ['detail-move-OFFER']);
+
+        await _open(tester, 'INTERVIEW', interviews: [_round('SCHEDULED')]);
+        // The website's bar: Move to offer, Interview, Offer, Message, Reject.
+        expect(_buttons(tester), [
+          'detail-move-OFFER',
+          'detail-schedule',
+          'detail-offer',
+          'detail-message',
+          'detail-reject',
+        ]);
+        expect(_filled(tester), ['detail-move-OFFER']);
+
+        // Another round is booked from the Interviews card's "+ Schedule Interview", under the website's heading.
+        expect(find.text('Interviews · 1 Round'), findsOneWidget);
+        await _tap(tester, 'interviews-schedule');
+        expect(find.text('Schedule an Interview'), findsOneWidget, reason: 'the same sheet as the Next Step button');
+      },
+    );
+
+    testWidgets('the Interviews heading keeps its button on its line on a wide phone, under it on a narrow one', (
       tester,
     ) async {
-      await _open(tester, 'INTERVIEW', interviews: [_round('SCHEDULED')]);
-      expect(_buttons(tester), [
-        'detail-schedule',
-        'detail-move-OFFER',
-        'detail-offer',
-        'detail-message',
-        'detail-reject',
-      ]);
-      expect(_filled(tester), isEmpty);
+      Future<void> openAt(double width) async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        final seed = _asha('INTERVIEW');
+        final hiring = SpyHiring(applicants: [seed])
+          ..applicantAnswer = (id) async => ApplicantDetail(
+            applicant: seed,
+            jobTitle: 'Facilities Operations Lead',
+            interviews: [
+              _round('SCHEDULED'),
+              _round('COMPLETED', id: 'iv-2', days: -2),
+            ],
+          );
+        await openOnPhone(
+          tester,
+          (context, links) => ApplicantDetailScreen(repository: hiring, applicant: seed, clock: hiringClock),
+          size: Size(width, 4200),
+        );
+      }
 
-      await _open(tester, 'INTERVIEW', interviews: [_round('RESCHEDULED')]);
-      expect(_buttons(tester).first, 'detail-schedule');
-      expect(_filled(tester), isEmpty);
+      double centreOf(Finder f) => tester.getCenter(f).dy;
+      final title = find.text('Interviews · 2 Rounds');
+      final button = find.byKey(_k('interviews-schedule'));
+
+      await openAt(412);
+      expect(tester.takeException(), isNull);
+      expect((centreOf(button) - centreOf(title)).abs(), lessThan(2), reason: 'one line on a 412 dp phone');
+
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final scale in [1.3, 2.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        await openAt(360);
+        expect(tester.takeException(), isNull, reason: 'nothing overflows at $scale');
+        expect(tester.getTopLeft(button).dy, greaterThan(tester.getBottomLeft(title).dy), reason: 'under the title');
+        expect(tester.getSize(title).height, lessThan(30 * scale), reason: 'the title is whole on one line');
+        expect(
+          tester.getRect(button).right,
+          lessThanOrEqualTo(tester.getRect(find.byKey(_k('section-interviews'))).right),
+        );
+      }
     });
 
-    testWidgets('Interview with a held round: Make an Offer is filled first, Move to Offer and Schedule follow', (
+    testWidgets('Interview with a held round: Move to Offer is filled first; Make an Offer stays beside it', (
       tester,
     ) async {
       await _open(tester, 'INTERVIEW', interviews: [_round('COMPLETED', days: -2)]);
       expect(_buttons(tester), [
-        'detail-offer',
         'detail-move-OFFER',
         'detail-schedule',
+        'detail-offer',
         'detail-message',
         'detail-reject',
       ]);
-      expect(_filled(tester), ['detail-offer']);
+      expect(_filled(tester), ['detail-move-OFFER']);
 
       expect(find.byKey(_k('offer-amount')), findsNothing);
       await _tap(tester, 'detail-offer');
       expect(find.byKey(_k('offer-amount')), findsOneWidget, reason: 'the offer sheet opened');
     });
 
-    testWidgets('Interview with a round scored but never marked done: Make an Offer is filled', (tester) async {
+    testWidgets('Interview with a round scored but never marked done: Move to Offer is filled', (tester) async {
       await _open(tester, 'INTERVIEW', interviews: [_round('SCHEDULED', days: -1, scored: true)]);
-      expect(_buttons(tester).first, 'detail-offer');
-      expect(_filled(tester), ['detail-offer']);
+      expect(_buttons(tester).first, 'detail-move-OFFER');
+      expect(_filled(tester), ['detail-move-OFFER']);
     });
 
     testWidgets('Interview with a draft offer: nothing is filled and no second offer is offered', (tester) async {
       await _open(tester, 'INTERVIEW', interviews: [_round('COMPLETED', days: -2)], offers: [_offer('DRAFT')]);
-      expect(_buttons(tester), ['detail-schedule', 'detail-move-OFFER', 'detail-message', 'detail-reject']);
+      expect(_buttons(tester), ['detail-move-OFFER', 'detail-schedule', 'detail-message', 'detail-reject']);
       expect(_filled(tester), isEmpty, reason: 'Send Offer is on the offer card, not in Next Step');
       expect(find.byKey(_k('offer-send-draft-offer-1')), findsOneWidget);
     });
@@ -597,7 +649,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(_buttons(tester), ['detail-schedule', 'detail-move-OFFER', 'detail-message', 'detail-reject']);
+      expect(_buttons(tester), ['detail-move-OFFER', 'detail-schedule', 'detail-message', 'detail-reject']);
       expect(_filled(tester), isEmpty);
 
       read.complete(ApplicantDetail(applicant: seed));
@@ -669,20 +721,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a round booked, then held: Make an Offer is filled', (tester) async {
+    testWidgets('a round booked, then held: Move to Offer is filled throughout (owner, 22 Dec 2026)', (tester) async {
       final repo = SpyHiring(applicants: [_asha('INTERVIEW')]);
       await repo.scheduleInterview(
         'app-asha',
         InterviewDraft(scheduledAt: hiringNow.subtract(const Duration(hours: 2)), interviewerIds: const ['me']),
       );
       await _open(tester, 'INTERVIEW', repo: repo);
-      expect(_filled(tester), isEmpty, reason: 'the round is booked and not marked done');
-      expect(_buttons(tester).first, 'detail-schedule');
+      expect(_filled(tester), ['detail-move-OFFER'], reason: 'a round is booked');
+      expect(_buttons(tester).first, 'detail-move-OFFER');
 
       await _tap(tester, 'interview-done-iv-100');
       expect(find.text('Round 1 is marked done.'), findsOneWidget);
-      expect(_filled(tester), ['detail-offer']);
-      expect(_buttons(tester).first, 'detail-offer');
+      expect(_filled(tester), ['detail-move-OFFER']);
+      expect(_buttons(tester).first, 'detail-move-OFFER');
     });
 
     testWidgets('moved to Interview with a round already booked: no Schedule on the snack', (tester) async {
@@ -695,8 +747,8 @@ void main() {
       await _tap(tester, 'detail-move-INTERVIEW');
       expect(find.text('Asha Rao moved to interview.'), findsOneWidget);
       expect(find.byKey(_k('detail-moved-schedule')), findsNothing, reason: 'it would not agree with the card');
-      expect(_filled(tester), isEmpty);
-      expect(_buttons(tester).first, 'detail-schedule');
+      expect(_filled(tester), ['detail-move-OFFER']);
+      expect(_buttons(tester).first, 'detail-move-OFFER');
     });
 
     testWidgets(
@@ -728,7 +780,7 @@ void main() {
       },
     );
 
-    testWidgets('a round booked at Screening and held after the move: Make an Offer is filled', (tester) async {
+    testWidgets('a round booked at Screening and held after the move: Move to Offer stays filled', (tester) async {
       final repo = SpyHiring(applicants: [_asha('SCREENING')]);
       // Booked at Screening for an hour after the move below (the demo moves at its own clock, hiringNow).
       await repo.scheduleInterview(
@@ -738,12 +790,13 @@ void main() {
       await repo.moveStage('app-asha', 'INTERVIEW');
       // Three hours on, the round has been held: its card offers Mark as Done.
       await _open(tester, 'INTERVIEW', repo: repo, clock: () => hiringNow.add(const Duration(hours: 3)));
-      expect(_filled(tester), isEmpty, reason: 'booked and not yet marked done');
+      expect(_filled(tester), ['detail-move-OFFER'], reason: 'a round is booked');
 
       await _tap(tester, 'interview-done-iv-100');
       expect(find.text('Round 1 is marked done.'), findsOneWidget);
-      expect(_filled(tester), ['detail-offer'], reason: 'held in the Interview stage');
-      expect(_buttons(tester).first, 'detail-offer');
+      // Held in the Interview stage, so not Schedule Interview as for a round held at Screening.
+      expect(_filled(tester), ['detail-move-OFFER'], reason: 'held in the Interview stage');
+      expect(_buttons(tester).first, 'detail-move-OFFER');
     });
 
     testWidgets('a move the API refuses shows its sentence with no Schedule', (tester) async {
@@ -757,12 +810,12 @@ void main() {
   });
 
   group('the pipeline\'s row agrees with the page (review, 15 Dec 2026)', () {
-    testWidgets('at Interview the row\'s ⋮ leads with Schedule Interview and ends with Reject', (tester) async {
+    testWidgets('at Interview the row\'s ⋮ leads as the page does and ends with Reject', (tester) async {
       await _openList(tester);
-      // Sanjana has a round booked: the page leads with Schedule Interview, outlined, for another round.
+      // Sanjana has a round booked: the page fills Move to Offer (owner, 22 Dec 2026); the menu leads with it.
       expect(await _menu(tester, 'app-sanjana'), [
-        'schedule-app-sanjana',
         'move-app-sanjana-OFFER',
+        'schedule-app-sanjana',
         'move-app-sanjana-REJECTED',
       ]);
       await _closeMenu(tester);

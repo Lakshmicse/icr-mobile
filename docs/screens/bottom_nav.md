@@ -1,10 +1,10 @@
 # Bottom bar
 
-`lib/features/shell/icr_bottom_nav.dart` (`IcrBottomNav`), glyphs in `nav_icons.dart` (one painted family since
-18 Dec 2026). Six tabs: Home, Learning, Mentorship, My Network, Jobs, Discover. White, a hairline over it, a 3 dp line
-over the open tab, 90 % black for the open tab and 60 % for the rest. One constant, `IcrBottomNav.ink`, switches
-those colours to ICR blue (18 Dec, below). My Network carries the red count of invitations waiting. Forums and
-Marketplace are tabs of the shell with no slot in the bar (below).
+`lib/features/shell/icr_bottom_nav.dart` (`IcrBottomNav`), icons in `nav_web_icons.dart` (the website's own icons
+since 23 Dec 2026, files in `assets/nav/`). Six tabs: Home, Learning, Mentorship, My Network, Jobs, Discover. White, a
+hairline over it, a 3 dp line over the open tab, 90 % black for the open tab and 60 % for the rest. One constant,
+`IcrBottomNav.ink`, switches those colours to ICR blue (18 Dec, below). My Network carries the red count of
+invitations waiting. Forums and Marketplace are tabs of the shell with no slot in the bar (below).
 
 ## 13 Nov 2026: even spacing, outlined until selected
 
@@ -132,6 +132,41 @@ Discover lit while its sheet is open, and its place for the red count (R8 and R1
   meet edge to edge. Codex's equal slots below 350 dp (53.3 dp each at 320 dp) were not taken; that is open for the
   owner.
 
+## 23 Dec 2026: the website's icons
+
+The owner asked first to "copy the home Icon to the mobile from the web", then, the same day: "Copy the Web icons in
+the bottom navigation bar ." So the bar now draws the icons the website's header draws, in place of the painted
+family of 18 Dec.
+
+- **The files.** `assets/nav/` holds the website's own SVGs, copied byte for byte from the portal's
+  `frontend/public/header-icons` (the designer's ICR set, the files `NAV_ICON_GLYPH` in
+  `components/header/navIcons.ts` names): `learning` (a screen with a play button), `mentorship` (a person with a
+  star), `network` (two people), `jobs` (a briefcase) and `discover` (four circles), each an outline and a `-filled`
+  twin. The website's bar has no Home tile, so it has no house; Home is the same designer's house from the pack's
+  Ridepal folder (`Home.svg`, outlined and filled), where the website's bell comes from too.
+- **How they are drawn.** `NavWebGlyph(icon, color:, filled:)` (`nav_web_icons.dart`, `NavWebIcon` names the six)
+  draws the file at its own size (20 to 24 dp wide, 19 or 20 dp tall), centred in the 24 dp box, painted whole in the
+  bar's ink (`ColorFilter.mode(ink, BlendMode.srcIn)`). That is what the website does: it paints the same file as a
+  CSS mask at its own size (`maskSize: 'auto'`) in the tile's colour. flutter_svg lays the colour over the whole
+  picture in one layer, so LinkedIn's translucent greys stay one flat coat where the designer's lines cross (the test
+  reads the pixels).
+- **Outline until open** stays (13 Nov): the outline at rest, the filled twin on the open tab, as the website fills
+  the icon of the page it is on.
+- **No second tone.** The website's icons are one colour, so `NavInk.accentOf` is gone and the switch sets only the
+  two inks. `NavIcon.greyAccentOf` and `blueAccentOf` stay with the painted family.
+- **Ready before the first screen.** An SVG is parsed off the main isolate, so a picture not yet parsed is drawn a
+  frame or more late. `main()` starts `NavWebIcon.precache()` before `runApp`, so the bar never opens with an empty
+  slot. A widget test's fake clock never waits for that isolate, so a test that reads the bar's pixels (the goldens
+  below) calls `NavWebIcon.precache()` in its `setUpAll`. Other widget tests that draw the bar leave the icons
+  unparsed and check nothing about them.
+- **The painted family** (`nav_icons.dart`) stays only for the shell's two stand-in pages (18 Dec, "Stand-in pages").
+- **The count** is where it was (`left` 19.5 dp, `top` -3.5 dp from the glyph box). Over the website's two people
+  the red covers the right edge of the second person's head; both people still read. The website, too, puts its
+  count on the icon's top-right corner (a 15 px MUI `Badge` on the icon, `HomeHeader.tsx`).
+- Re-recorded, each after checking that its diff lay only on the bar's icons: `bottom_nav.png`, `home_demo.png`,
+  `discover_sheet.png`, `bottom_nav_states.png`, `mn_bar_badge.png`, and the Find Mentors and Learning images listed
+  below.
+
 Images that draw the bar, to re-record after any change to it, each after a look at its diff: `bottom_nav.png`,
 `home_demo.png` and `discover_sheet.png` (`test/golden/screens_golden_test.dart`); `bottom_nav_states.png`
 (`test/golden/bottom_nav_golden_test.dart`, every tab open in turn, counts on two rows); `mn_bar_badge.png`
@@ -143,13 +178,14 @@ and six of `test/golden/learning_study_golden_test.dart` (`study_card_back`, `_c
 `_deck_course_lock`, `_locked`, `_summary`).
 
 Tests: `test/bottom_nav_spacing_test.dart` (equal gaps for the six tabs at 360, 390 and 412 dp, the glyph over its
-label, the large-font fallback, outline and filled per tab, each tab's own glyph in the bar's colours with the ink's
-second tone, My Network fourth with the two people, one centre line at 320 dp at text 1.0 and 1.3 with "99+" clear of
-the briefcase, the second person's head showing and the red below the open tab's line, "99+" drawn whole where it
-reaches past My Network's slot at 320 dp and text 1.3 (read from the pixels), one flat coat for all six glyphs in
-both of LinkedIn's greys, the switch's two sides, Marketplace and Forums with no slot and nothing lit while one is
-open, each item opening its own tab, the count hidden at 0 and said to the screen reader, the six tabs at text scale
-1.15 and 1.3), `test/shell_six_tabs_test.dart` (the shell's six tabs, My Network's page and count, the Mart through
+label, the large-font fallback, outline and filled per tab, each tab's own website icon file in the bar's colours,
+every file in the app at the size it is drawn, each drawn at the designer's size centred in its box, one flat coat
+for every website icon in both of LinkedIn's greys (read from the pixels), My Network fourth with its website icon,
+one centre line at 320 dp at text 1.0 and 1.3 with "99+" clear of the briefcase, covering only a corner of the icon
+and below the open tab's line, "99+" drawn whole where it reaches past My Network's slot at 320 dp and text 1.3 (read
+from the pixels), the switch's two sides, the painted family's one coat and second tones, Marketplace and Forums with
+no slot and nothing lit while one is open, each item opening its own tab, the count hidden at 0 and said to the
+screen reader, the six tabs at text scale 1.15 and 1.3), `test/shell_six_tabs_test.dart` (the shell's six tabs, My Network's page and count, the Mart through
 `goToTab` with nothing lit, the tab restored by name, the count on a pushed page's bar) and `test/discover_test.dart`
 (the bar lights Discover while its sheet is open, and the tab under it again after Back). The live role test
 (`test/live/role_staff_live_test.dart`) opens the Mart with `AppShell.goToTab`, as the app's own ways in do.

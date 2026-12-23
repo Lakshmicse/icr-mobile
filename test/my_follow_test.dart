@@ -12,10 +12,13 @@ import 'package:icr_mobile/features/forum/follow_events.dart';
 import 'package:icr_mobile/features/network/connections/api_connections_repository.dart';
 import 'package:icr_mobile/features/network/connections/connection_models.dart';
 import 'package:icr_mobile/features/network/connections/demo_connections_repository.dart';
+import 'package:icr_mobile/features/network/my_network/connections/my_connections_screen.dart';
 import 'package:icr_mobile/features/network/my_network/follow/my_follow_controller.dart';
 import 'package:icr_mobile/features/network/my_network/follow/my_follow_screen.dart';
 import 'package:icr_mobile/features/network/my_network/follow/my_follow_words.dart';
+import 'package:icr_mobile/features/network/my_network/my_network_controller.dart';
 import 'package:icr_mobile/features/network/network_events.dart';
+import 'package:provider/provider.dart';
 
 import 'helpers/account_harness.dart';
 import 'helpers/fonts.dart';
@@ -411,6 +414,50 @@ void main() {
       await tester.tap(find.byKey(const Key('mn-follow-tab-followers')));
       await tester.pumpAndSettle();
       expect(find.text(mnNoneFollowers), findsOneWidget);
+      // With no summary read (no My Network above), nothing is said of connections.
+      expect(find.byKey(const Key('mn-follow-see-connections')), findsNothing);
+    });
+
+    testWidgets('an empty Following for a reader with connections says why they are not in it, and opens them', (
+      tester,
+    ) async {
+      // A tester's report (22 Dec 2026): each connection's profile said "Following" while this tab was empty.
+      server = _Server(following: 0, followers: 0);
+      final network = MyNetworkController(repository: server);
+      addTearDown(network.dispose);
+      await tester.runAsync(() => network.refreshSummary(force: true));
+      expect(network.summary!.connections, greaterThan(0));
+      usePhone(tester);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<MyNetworkController>.value(
+          value: network,
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            home: MyFollowScreen(repository: server, viewerId: 'u-me', viewerFirstName: 'Asha'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        mnNoneFollowingConnected,
+        'You are not following anyone outside your connections. When you connect with someone, you follow each '
+        'other, and they are listed in Connections.',
+      );
+      expect(find.text(mnNoneFollowingConnected), findsOneWidget);
+      expect(find.text(mnNoneFollowing), findsNothing);
+      expect(find.text(mnSeeConnections), findsOneWidget);
+
+      // Followers says nothing of it: connections are in that list.
+      await tester.tap(find.byKey(const Key('mn-follow-tab-followers')));
+      await tester.pumpAndSettle();
+      expect(find.text(mnNoneFollowers), findsOneWidget);
+      expect(find.byKey(const Key('mn-follow-see-connections')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('mn-follow-tab-following')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('mn-follow-see-connections')));
+      await tester.pumpAndSettle();
+      expect(find.byType(MyConnectionsScreen), findsOneWidget);
     });
 
     testWidgets('a first page on its way, then failed, then Try again', (tester) async {

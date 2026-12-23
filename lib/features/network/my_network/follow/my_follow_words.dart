@@ -30,6 +30,16 @@ String mnFollowersCount(int n) => '${groupedCount(n)} ${n == 1 ? 'person follows
 /// over a list that holds connections too) would not be true here. Worded for this list, in the count line's terms.
 const mnNoneFollowing = 'You are not following anyone outside your connections.';
 
+/// An empty Following list for a reader with connections: the same sentence, then why their connections are not in
+/// it, with [mnSeeConnections] under it to open them. Connecting makes the two follow each other, so each
+/// connection's profile says "Following" while this tab, which leaves connections out as the website's does, is
+/// empty: a tester read the two together as a fault (22 Dec 2026).
+const mnNoneFollowingConnected =
+    '$mnNoneFollowing When you connect with someone, you follow each other, and they are listed in Connections.';
+
+/// The button under [mnNoneFollowingConnected]: opens the reader's Connections.
+const mnSeeConnections = 'See connections';
+
 /// An empty Followers list: not captured on LinkedIn, so the website's (`noneFollowers`).
 const mnNoneFollowers = 'Nobody follows you yet.';
 
