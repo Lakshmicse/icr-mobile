@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/auth/auth_controller.dart';
+import '../../../account/widgets/photo_picker.dart' show editIfPicture;
 import '../../../feed/feed_models.dart';
 import '../../../feed/session_viewer.dart' show viewerOf;
 import '../../../feed/widgets/feed_avatar.dart';
+import '../../../forum/forum_models.dart' show ForumFile;
 import '../../../forum/mentions/mention_controller.dart';
 import '../../../forum/mentions/mention_widgets.dart' show MentionEscape;
 import '../../look/li_icons.dart';
@@ -99,7 +101,18 @@ class _Box extends StatelessWidget {
 
   Future<void> _photo(BuildContext context) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final error = await session.attachPhoto();
+    final error = await session.attachPhoto(
+      // The picture editor at the photo's own shape first (owner, 24 Dec 2026), as every picture the app uploads.
+      edit: (file) async => !context.mounted
+          ? null
+          : editIfPicture(
+              context,
+              file,
+              bytes: file.bytes,
+              name: file.name,
+              rebuild: (bytes, name) => ForumFile(bytes: bytes, name: name),
+            ),
+    );
     if (error != null) liToast(messenger, error);
   }
 

@@ -479,6 +479,41 @@ class PostBox extends ChangeNotifier {
     return e.message;
   }
 
+  /// Puts [edited], the photo as the picture editor drew it, in [photo]'s place, keeping its ALT text, and stores it
+  /// as [addPhotos] stores a new one. The photo comes back as it was when the edited one cannot be stored.
+  Future<void> replacePhoto(ComposerPhoto photo, ForumFile edited) async {
+    final at = photos.indexWhere((p) => p.key == photo.key);
+    if (at < 0) return;
+    if (edited.bytes.length > PostLimits.pictureBytes) return _say(ComposerWords.fileTooBig);
+    final next = ComposerPhoto(
+      key: _nextKey++,
+      name: edited.name,
+      bytes: edited.bytes is Uint8List ? edited.bytes as Uint8List : Uint8List.fromList(edited.bytes),
+      alt: photo.alt,
+    );
+    photos = [
+      for (final p in photos)
+        if (p.key == photo.key) next else p,
+    ];
+    _notify();
+    try {
+      final stored = await timeline.repository.forum.upload(edited);
+      if (_disposed) return;
+      photos = [
+        for (final p in photos)
+          if (p.key == next.key) p.copyWith(uploadId: stored.uploadId) else p,
+      ];
+    } catch (e) {
+      if (_disposed) return;
+      photos = [
+        for (final p in photos)
+          if (p.key == next.key) photo else p,
+      ];
+      _say(_uploadSentence(e, edited.name));
+    }
+    _notify();
+  }
+
   void removePhoto(int key) {
     photos = [
       for (final p in photos)

@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/api/api_error.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../account/widgets/photo_picker.dart' show PictureFrame, editIfPicture;
 import '../../mentorship_my/mentoring_format.dart' show inr;
 import '../../mentorship_my/widgets/forms.dart';
 import '../../mentorship_my/widgets/kit.dart';
@@ -134,11 +135,16 @@ class FileRow extends StatelessWidget {
 }
 
 /// Picks a file, checks it as the API would, and uploads it. Answers the stored file, or sets [problem] and answers null.
+/// A picture goes through the picture editor in [context] first (owner, 24 Dec 2026: every picture the app uploads can
+/// be cropped, filtered and adjusted), a cover at the website's 2:1 ([PictureFrame.offeringCover]) and a resource's
+/// picture at its own shape, made fit within [editMax]; backing out of the editor uploads nothing.
 Future<StoredUpload?> pickAndUpload({
+  required BuildContext context,
   required OfferingFilePicker pick,
   required Future<StoredUpload> Function(PickedUpload file) upload,
   required bool imageOnly,
   required void Function(String? problem) problem,
+  int editMax = maxUploadBytes,
 }) async {
   PickedUpload? file;
   try {
@@ -147,6 +153,16 @@ Future<StoredUpload?> pickAndUpload({
     problem("Unable to open your files. Try again.");
     return null;
   }
+  if (file == null || !context.mounted) return null;
+  file = await editIfPicture(
+    context,
+    file,
+    bytes: file.bytes,
+    name: file.name,
+    frame: imageOnly ? PictureFrame.offeringCover : PictureFrame.ownShape,
+    max: editMax,
+    rebuild: (bytes, name) => PickedUpload(bytes: bytes, name: name, mimeType: 'image/png'),
+  );
   if (file == null) return null;
   final bad = uploadProblem(file, imageOnly: imageOnly);
   if (bad != null) {

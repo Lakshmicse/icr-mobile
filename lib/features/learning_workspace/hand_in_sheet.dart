@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api/api_error.dart';
 import '../../core/theme/app_colors.dart';
+import '../account/widgets/photo_picker.dart' show editIfPicture;
 import '../feed/forum_json.dart';
 import 'workspace_controller.dart';
 import 'workspace_kit.dart';
@@ -136,6 +137,17 @@ class _HandInSheetState extends State<HandInSheet> {
     } catch (_) {
       picked = null;
     }
+    if (picked == null || !mounted) return;
+    // A picture goes through the picture editor first (owner, 24 Dec 2026), at its own shape; a document as it is.
+    final chosen = picked;
+    picked = await editIfPicture(
+      context,
+      chosen,
+      bytes: chosen.bytes,
+      name: chosen.name,
+      max: workMaxBytes,
+      rebuild: (bytes, name) => PickedWork(bytes: bytes, name: name),
+    );
     if (picked == null || !mounted) return;
     final problem = workFileProblem(picked.name, picked.size);
     if (problem != null) {

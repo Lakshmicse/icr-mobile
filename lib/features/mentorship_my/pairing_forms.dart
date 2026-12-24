@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api/api_error.dart';
+import '../account/widgets/photo_picker.dart' show editIfPicture;
 import 'mentoring_clock.dart';
 import 'mentoring_format.dart';
 import 'mentoring_models.dart';
@@ -977,6 +978,18 @@ Future<PickedShare?> pickShareFile() async {
   return PickedShare(bytes: await file.readAsBytes(), name: file.name, mimeType: shareMimeOf(file.name));
 }
 
+/// [f], a file chosen to share, through the picture editor first when it is a picture (owner, 24 Dec 2026: every picture
+/// the app uploads can be cropped, filtered and adjusted), at its own shape and within [maxShareBytes]; a PDF as it
+/// is; null when the person backs out of the editor.
+Future<PickedShare?> editSharePicture(BuildContext context, PickedShare f) => editIfPicture(
+  context,
+  f,
+  bytes: f.bytes,
+  name: f.name,
+  max: maxShareBytes,
+  rebuild: (bytes, name) => PickedShare(bytes: bytes, name: name, mimeType: 'image/png'),
+);
+
 /// Why a picked file would be refused before it is sent, or null.
 String? shareFileProblem(PickedShare f) {
   final dot = f.name.lastIndexOf('.');
@@ -1018,7 +1031,9 @@ class _ResourceLinkFormState extends State<ResourceLinkForm> {
   }
 
   Future<void> _choose() async {
-    final f = await widget.pickFile();
+    final chosen = await widget.pickFile();
+    if (chosen == null || !mounted) return;
+    final f = await editSharePicture(context, chosen);
     if (f == null || !mounted) return;
     final bad = shareFileProblem(f);
     setState(() {

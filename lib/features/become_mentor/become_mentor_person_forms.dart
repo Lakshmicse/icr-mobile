@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../account/widgets/photo_picker.dart' show editIfPicture;
 import '../mentorship_my/mentoring_format.dart';
 import '../mentorship_my/widgets/forms.dart';
 import '../mentorship_my/widgets/kit.dart';
@@ -57,7 +58,17 @@ class _DocumentFormState extends State<DocumentForm> with SheetState<DocumentFor
   }
 
   Future<void> _choose() async {
-    final f = await widget.pick();
+    final chosen = await widget.pick();
+    if (chosen == null || !mounted) return;
+    // A picture goes through the picture editor first (owner, 24 Dec 2026), at its own shape; a PDF as it is.
+    final f = await editIfPicture(
+      context,
+      chosen,
+      bytes: chosen.bytes,
+      name: chosen.name,
+      max: maxEvidenceBytes,
+      rebuild: (bytes, name) => PickedFile(bytes: bytes, name: name, mimeType: 'image/png'),
+    );
     if (f == null || !mounted) return;
     setState(() {
       _file = f;

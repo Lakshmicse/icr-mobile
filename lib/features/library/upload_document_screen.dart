@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../account/widgets/photo_picker.dart' show editPicturesIn;
 import '../chapters/community_kit.dart';
 import 'library_device.dart' show LibraryDeviceSite;
 import 'library_format.dart';
@@ -121,8 +122,18 @@ class _UploadDocumentScreenState extends State<UploadDocumentScreen> {
   }
 
   Future<void> _pick() async {
-    final files = await widget.handoffs.device.pickFiles();
-    if (files.isEmpty) return;
+    final picked = await widget.handoffs.device.pickFiles();
+    if (picked.isEmpty || !mounted) return;
+    // Each picture goes through the picture editor first (owner, 24 Dec 2026); a document as it is.
+    final files = await editPicturesIn(
+      context,
+      picked,
+      bytesOf: (f) => f.bytes,
+      nameOf: (f) => f.name,
+      max: LibraryLimits.maxBytes,
+      rebuild: (f, bytes, name) => PickedFile(name: name, bytes: bytes, mimeType: 'image/png'),
+    );
+    if (files.isEmpty || !mounted) return;
     _c.pick(files);
   }
 

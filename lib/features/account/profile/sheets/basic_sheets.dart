@@ -359,13 +359,16 @@ class _PhotoSheetState extends State<PhotoSheet> {
 
   Future<void> _choose() async {
     if (_saving) return;
-    final PickedPhoto? file;
+    final PickedPhoto? chosen;
     try {
-      file = await widget.pick();
+      chosen = await widget.pick();
     } catch (_) {
       setState(() => _error = 'Unable to open your photos. Allow ICR to access them and try again.');
       return;
     }
+    if (chosen == null || !mounted) return;
+    // Through the picture editor first (owner, 24 Dec 2026), in the round frame the photo is shown in.
+    final file = await editPickedPhoto(context, chosen, PictureFrame.avatar);
     if (file == null || !mounted) return;
     final problem = photoProblem(file);
     if (problem != null) {
@@ -489,13 +492,16 @@ class _CoverSheetState extends State<CoverSheet> {
 
   Future<void> _upload() async {
     if (_busyOn != null) return;
-    final PickedPhoto? file;
+    final PickedPhoto? chosen;
     try {
-      file = await widget.pick();
+      chosen = await widget.pick();
     } catch (_) {
       setState(() => _error = 'Unable to open your photos. Allow ICR to access them and try again.');
       return;
     }
+    if (chosen == null || !mounted) return;
+    // Through the picture editor first (owner, 24 Dec 2026), as a 4:1 background, LinkedIn's.
+    final file = await editPickedPhoto(context, chosen, PictureFrame.profileCover);
     if (file == null || !mounted) return;
     final problem = photoProblem(file);
     if (problem != null) {

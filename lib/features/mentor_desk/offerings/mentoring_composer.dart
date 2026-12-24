@@ -660,6 +660,8 @@ class _MentoringComposerState extends State<MentoringComposer> {
       _coverProblem = null;
     });
     final stored = await pickAndUpload(
+      context: context,
+      editMax: _coverMaxBytes,
       pick: widget.pickFile,
       upload: (f) async {
         if (f.bytes.length > _coverMaxBytes) {

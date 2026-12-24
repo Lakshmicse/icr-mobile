@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/util/links.dart' show showMessage;
 import '../account/widgets/account_kit.dart';
+import '../account/widgets/photo_picker.dart' show editPicturesIn;
 import '../library/library_models.dart' show DocumentBytes, PreviewKind, previewKindFor;
 import '../library/widgets/document_viewer_screen.dart';
 import 'support_controller.dart' show refusalOf;
@@ -216,6 +217,16 @@ class _AttachmentTrayState extends State<AttachmentTray> {
     } catch (_) {
       return;
     }
+    if (chosen.isEmpty || !mounted) return;
+    // Each picture goes through the picture editor first (owner, 24 Dec 2026); a PDF as it is.
+    chosen = await editPicturesIn(
+      context,
+      chosen,
+      bytesOf: (f) => f.bytes,
+      nameOf: (f) => f.name,
+      max: SupportWords.maxFileBytes,
+      rebuild: (f, bytes, name) => SupportPickedFile(bytes: bytes, name: name, mimeType: 'image/png'),
+    );
     if (chosen.isEmpty || !mounted) return;
     setState(() {
       _uploading = true;

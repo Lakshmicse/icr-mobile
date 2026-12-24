@@ -16,7 +16,7 @@ import '../../account/companies/create_company_controller.dart'
         needsIncorporationProof,
         websiteProblem;
 import '../../account/widgets/account_kit.dart';
-import '../../account/widgets/photo_picker.dart' show PhotoPicker;
+import '../../account/widgets/photo_picker.dart' show PhotoPicker, PictureFrame, editPickedPhoto;
 import '../company_controller.dart';
 import '../company_fields.dart';
 import '../company_models.dart';
@@ -332,7 +332,10 @@ class _SectionSheetState extends State<SectionSheet> {
   // --- the documents -------------------------------------------------------------------------------------------
 
   Future<void> _uploadDocument(CompanyDocument doc) async {
-    final file = await widget.pickDocument();
+    final chosen = await widget.pickDocument();
+    if (chosen == null || !mounted) return;
+    // A picture goes through the picture editor first (owner, 24 Dec 2026), at its own shape; a PDF as it is.
+    final file = await editPickedPhoto(context, chosen, PictureFrame.ownShape, max: documentMaxBytes);
     if (file == null || !mounted) return;
     setState(() => _docErrors.remove(doc));
     if (!_documentTypes.contains(file.contentType) || file.bytes.length > documentMaxBytes) {
