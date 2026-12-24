@@ -29,6 +29,7 @@ import 'package:provider/provider.dart';
 import 'helpers/feed_fixtures.dart';
 import 'helpers/fonts.dart';
 import 'helpers/li_phone.dart';
+import 'helpers/picture_editor_steps.dart';
 
 /// The day the tests are written on, on the phone's clock: schedules and polls count from it.
 final _now = DateTime(2026, 12, 1, 9, 5);
@@ -631,6 +632,52 @@ void main() {
       expect(sent['imageIds'], ['stored-plant.jpg', 'stored-lobby.png']);
       expect(sent['imageAlts'], ['The chiller plant on level 2', '']);
       expect(sent['bodyHtml'], '');
+    }, timeout: _limit);
+
+    testWidgets("a photo's pencil opens the picture editor; Apply puts the edited photo in its place, ALT kept", (
+      tester,
+    ) async {
+      final phone = _Phone()..photos = [photo('roof.jpg'), photo('plant.jpg')];
+      final box = await open(tester, phone: phone);
+      await tester.tap(_key('composer-media'));
+      await tester.pumpAndSettle();
+      await tester.tap(_key('composer-photo-alt:1'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_key('composer-alt-field'), 'The chiller plant on level 2');
+      await tester.tap(_key('composer-alt-save'));
+      await tester.pumpAndSettle();
+      // Owner, 24 Dec 2026: every picture can be cropped, filtered and adjusted before it goes up.
+      expect(_key('composer-photo-edit:0'), findsOneWidget);
+      expect(_key('composer-photo-edit:1'), findsOneWidget);
+      expect(find.bySemanticsLabel('Edit this photo'), findsNWidgets(2));
+
+      await tester.tap(_key('composer-photo-edit:1'));
+      await tester.pump();
+      await settleReal(tester, pictureEditorReady);
+      expect(find.text('Edit photo'), findsOneWidget);
+      await answerPictureEditor(tester);
+      await settleReal(tester, () => box.api.to('POST', '/uploads').length == 3);
+      await tester.pumpAndSettle();
+      expect(_key('composer-photo:1'), findsOneWidget, reason: 'the edited photo takes the same place');
+      await post(tester);
+      final sent = box.sent('POST', '/forum/threads');
+      expect(sent['imageIds'], ['stored-roof.jpg', 'stored-plant.png']);
+      expect(sent['imageAlts'], ['', 'The chiller plant on level 2']);
+    }, timeout: _limit);
+
+    testWidgets('backing out of the editor leaves the photo as it was, and nothing more is uploaded', (tester) async {
+      final phone = _Phone()..photos = [photo('roof.jpg')];
+      final box = await open(tester, phone: phone);
+      await tester.tap(_key('composer-media'));
+      await tester.pumpAndSettle();
+      await tester.tap(_key('composer-photo-edit:0'));
+      await tester.pump();
+      await answerPictureEditor(tester, button: 'editor-back');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('image-editor')), findsNothing);
+      expect(box.api.to('POST', '/uploads'), hasLength(1));
+      await post(tester);
+      expect(box.sent('POST', '/forum/threads')['imageIds'], ['stored-roof.jpg']);
     }, timeout: _limit);
 
     testWidgets('ten photos at most, each 10 MB at most, each sentence said', (tester) async {

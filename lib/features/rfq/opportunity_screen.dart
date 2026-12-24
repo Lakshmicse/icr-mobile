@@ -118,8 +118,11 @@ class _OpportunityScreenState extends State<OpportunityScreen> {
   // ---- Actions ---------------------------------------------------------------------------------------------
 
   Future<void> _pickFiles() async {
-    final files = await _hooks.links.pickFiles();
-    if (files.isNotEmpty) await _uploader.add(files);
+    final picked = await _hooks.links.pickFiles();
+    if (picked.isEmpty || !mounted) return;
+    // Each picture goes through the picture editor first (owner, 24 Dec 2026); a document as it is.
+    final files = await editRfqPictures(context, picked);
+    if (files.isNotEmpty && mounted) await _uploader.add(files);
   }
 
   Future<String?> _send(BidDraft draft) async {

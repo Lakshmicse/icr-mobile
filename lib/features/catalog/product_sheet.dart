@@ -6,6 +6,7 @@ import '../../core/api/api_error.dart';
 import '../../core/theme/app_colors.dart';
 import '../account/account_models.dart' show PickedPhoto;
 import '../account/widgets/account_kit.dart';
+import '../account/widgets/photo_picker.dart' show PictureFrame, editPickedPhoto;
 import '../site/site_kit.dart';
 import 'catalog_models.dart';
 import 'catalog_parts.dart';
@@ -352,7 +353,15 @@ class _ProductPhotoFieldState extends State<ProductPhotoField> {
 
   Future<void> _pick() async {
     setState(() => _error = null);
-    final photo = await widget.picker.pick();
+    final chosen = await widget.picker.pick();
+    if (chosen == null || !mounted) return;
+    // A file of a type the API refuses is said at once; a picture goes through the picture editor first (owner,
+    // 24 Dec 2026), at the 4:3 the website's `ProductPhotoField` crops to, and its weight is checked after.
+    if (catalogPhotoProblem(chosen) == CatalogWords.wrongType) {
+      setState(() => _error = CatalogWords.wrongType);
+      return;
+    }
+    final photo = await editPickedPhoto(context, chosen, PictureFrame.productPhoto, max: catalogPhotoMaxBytes);
     if (photo == null || !mounted) return;
     final problem = catalogPhotoProblem(photo);
     if (problem != null) {

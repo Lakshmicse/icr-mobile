@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api/api_error.dart';
 import '../account/widgets/account_kit.dart';
+import '../partner_console/upload_picture.dart';
 import 'community_manage_kit.dart';
 import 'community_manage_models.dart';
 import 'community_manage_repository.dart';
@@ -164,7 +165,16 @@ class _ChapterSheetState extends State<ChapterSheet> {
   /// Picks a picture, checks it as the website does, uploads it under [purpose] and hands back its path.
   Future<void> _upload(String field, String purpose, int maxBytes, void Function(String url) done) async {
     setState(() => _uploadErrors.remove(field));
-    final file = await widget.pickers.pickImage(maxBytes: maxBytes);
+    final chosen = await widget.pickers.pickImage(maxBytes: maxBytes);
+    if (chosen == null || !mounted) return;
+    // Through the picture editor first (owner, 24 Dec 2026), at the website's shapes: the banner 4:1 and the picture
+    // round (`ChapterImageDialog`), a gallery photo 4:3 (`GalleryUploadField`).
+    final frame = switch (field) {
+      'cover' => PictureFrame.chapterCover,
+      'logo' => PictureFrame.chapterLogo,
+      _ => PictureFrame.galleryPhoto,
+    };
+    final file = await editUploadPicture(context, chosen, frame, maxBytes: maxBytes);
     if (file == null || !mounted) return;
     final problem = pictureProblem(file, maxBytes: maxBytes);
     if (problem != null) {
@@ -429,7 +439,12 @@ class _CouncilSheetState extends State<CouncilSheet> {
 
   Future<void> _upload(String field, String purpose, int maxBytes, void Function(String url) done) async {
     setState(() => _uploadErrors.remove(field));
-    final file = await widget.pickers.pickImage(maxBytes: maxBytes);
+    final chosen = await widget.pickers.pickImage(maxBytes: maxBytes);
+    if (chosen == null || !mounted) return;
+    // Through the picture editor first (owner, 24 Dec 2026). A council's cover is drawn in two shapes (its card and its
+    // page heading), so it keeps its own; a gallery photo is 4:3, as the website's `GalleryUploadField` crops it.
+    final frame = field == 'gallery' ? PictureFrame.galleryPhoto : PictureFrame.ownShape;
+    final file = await editUploadPicture(context, chosen, frame, maxBytes: maxBytes);
     if (file == null || !mounted) return;
     final problem = pictureProblem(file, maxBytes: maxBytes);
     if (problem != null) {

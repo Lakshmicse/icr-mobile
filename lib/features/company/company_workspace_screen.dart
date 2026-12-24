@@ -9,7 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/util/links.dart' show openSitePage, showMessage;
 import '../../core/widgets/title_bar.dart';
 import '../account/phone/phone_sheets.dart' show copyWithNotice;
-import '../account/widgets/photo_picker.dart' show PhotoPicker, pickEvidenceFromDevice, pickImageFromDevice;
+import '../account/widgets/photo_picker.dart' show PhotoPicker, PictureFrame, pickAndEditPhoto, pickEvidenceFromDevice;
 import '../notifications/notifications_screen.dart';
 import '../site/site_kit.dart';
 import 'company_controller.dart';
@@ -174,8 +174,9 @@ class _CompanyWorkspaceScreenState extends State<CompanyWorkspaceScreen> {
   /// A missing item of the company check opens the section that holds it.
   void _openField(CompanyFieldKey key) => _editSection(companyFields[key]!.section);
 
+  /// A new logo, through the picture editor first (owner, 24 Dec 2026).
   Future<void> _changeLogo() async {
-    final photo = await (widget.pickPhoto ?? pickImageFromDevice)();
+    final photo = await pickAndEditPhoto(context, PictureFrame.companyLogo, pick: widget.pickPhoto);
     if (photo == null || !mounted) return;
     setState(() => _logoBusy = true);
     final refusal = await changeLogo(_c, photo);

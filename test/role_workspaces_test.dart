@@ -59,7 +59,7 @@ void main() {
       // The owner's document "Mobile Profile Screen Text Changes" (12 Nov 2026): no search rows (the tabs are
       // those searches); My Requirements and "Enquiries and RFQ" under Marketplace; under Mentorship, My Mentoring and
       // My Mentoring Sessions for a member who mentors nobody (owner, 7 Dec 2026, decision 2; My Mentoring, 10 Dec),
-      // then Become a Mentor for one who may apply (owner, 24 Dec 2026: it left the removed "Explore more on ICR").
+      // and no Become a Mentor (owner, 24 Dec 2026: it is the Mentorship page's banner, not a row).
       expect(pages(w, 'Jobs'), ['/career/applications', '/career/saved']);
       // My Calendar, the learner's class calendar (11 Dec 2026, P13).
       expect(pages(w, 'Learning'), [
@@ -68,7 +68,7 @@ void main() {
         '/learning/attempts',
         '/learning/certificates',
       ]);
-      expect(pages(w, 'Mentorship'), ['/mentorship/my', '/mentorship/my?tab=purchases', '/mentorship/become-a-mentor']);
+      expect(pages(w, 'Mentorship'), ['/mentorship/my', '/mentorship/my?tab=purchases']);
       // Categories, the category browser for every member (11 Dec 2026, MART-9).
       expect(pages(w, 'Marketplace'), ['/manage/requirements', '/rfq', '/categories']);
       expect(w.firstWhere((x) => x.label == 'Jobs').sections.single.items.map((i) => i.label), [
@@ -84,7 +84,6 @@ void main() {
       expect(w.firstWhere((x) => x.label == 'Mentorship').sections.single.items.map((i) => i.label), [
         'My Mentoring',
         'My Mentoring Sessions',
-        'Become a Mentor',
       ]);
       expect(w.firstWhere((x) => x.label == 'Marketplace').sections.single.items.map((i) => i.label), [
         'My Requirements',
@@ -216,27 +215,43 @@ void main() {
       expect(pages(manager, 'Jobs'), isNot(contains('/manage/jobs')));
     });
 
-    test('anyone who may mentor is offered Become a Mentor under Mentorship, with or without a company', () {
-      // The website's sidebar row (`canOfferToMentor`). Owner, 24 Dec 2026: the "Explore more on ICR" block that held
-      // it for a member acting as themselves was removed, so the row offers it to them too.
-      // It opens the form, as the website's console row and every "Become a mentor" button (`useBecomeMentorHref`);
-      // the page about mentoring on ICR is for a link from outside the app.
+    test('no one is offered Become a Mentor under Mentorship; an applicant keeps My Mentor Profile', () {
+      // Owner, 24 Dec 2026: "Remove Become a Mentor from the Mentorship row" (the website's sidebar still has one). A
+      // member applies from the Mentorship page's banner, search and Saathi's chips instead.
       List<String> labels(SessionUser u) {
         final mentorship = workspacesFor(u, opens: everything).firstWhere((x) => x.label == 'Mentorship');
         return [for (final i in mentorship.sections.single.items) i.label];
       }
 
       for (final u in [user('RECRUITER'), user('COMPANY_ADMIN'), user('PROFESSIONAL', companyId: null)]) {
-        expect(pages(workspacesFor(u, opens: everything), 'Mentorship').last, '/mentorship/become-a-mentor');
-        expect(labels(u).last, 'Become a Mentor', reason: '${u.role}, company ${u.companyId}');
+        final reason = '${u.role}, company ${u.companyId}';
+        expect(labels(u), isNot(contains('Become a Mentor')), reason: reason);
+        expect(
+          pages(workspacesFor(u, opens: everything), 'Mentorship'),
+          isNot(contains('/mentorship/become-a-mentor')),
+          reason: reason,
+        );
+        expect(
+          pages(workspacesFor(u, opens: everything), 'Mentorship'),
+          isNot(contains('/become-a-mentor')),
+          reason: reason,
+        );
       }
-      expect(
-        pages(workspacesFor(user('COMPANY_ADMIN', mentorStatus: 'PENDING'), opens: everything), 'Mentorship').last,
-        '/mentorship/become-a-mentor',
-        reason: 'an applicant sees My mentor profile, the same page',
-      );
-      // Not offered to someone who applied (in any state) or who mentors already.
-      for (final status in ['DRAFT', 'PENDING', 'REJECTED', 'APPROVED', 'PAUSED']) {
+      // Someone who applied, in a state still theirs to edit or follow, keeps My Mentor Profile: the same form.
+      for (final status in ['DRAFT', 'PENDING', 'REJECTED']) {
+        for (final u in [
+          user('COMPANY_ADMIN', mentorStatus: status),
+          user('PROFESSIONAL', companyId: null, mentorStatus: status),
+        ]) {
+          expect(labels(u).last, 'My Mentor Profile', reason: '$status, ${u.role}');
+          expect(
+            pages(workspacesFor(u, opens: everything), 'Mentorship').last,
+            '/mentorship/become-a-mentor',
+            reason: '$status, ${u.role}',
+          );
+        }
+      }
+      for (final status in ['APPROVED', 'PAUSED']) {
         expect(
           labels(user('PROFESSIONAL', companyId: null, mentorStatus: status)),
           isNot(contains('Become a Mentor')),
@@ -252,10 +267,6 @@ void main() {
         mentorsSomeone: true,
       );
       expect(labels(mentorOfSomeone), isNot(contains('Become a Mentor')));
-      expect(
-        pages(workspacesFor(user('PROFESSIONAL', companyId: null), opens: everything), 'Mentorship'),
-        isNot(contains('/become-a-mentor')),
-      );
     });
 
     test("a partner institute's staff run it from the Learning row; there is no Learning Partner row", () {

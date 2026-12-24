@@ -5,9 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/auth/auth_controller.dart';
+import '../../account/account_models.dart' show PickedPhoto;
+import '../../account/widgets/photo_picker.dart' show PictureFrame, editPickedPhoto, maxPhotoBytes;
 import '../../feed/feed_models.dart';
 import '../../feed/session_viewer.dart' show viewerOf;
 import '../../feed/widgets/feed_avatar.dart';
+import '../../forum/forum_models.dart' show ForumFile;
 import '../../groups/data/post_places.dart' show PostPlaces;
 import '../data/timeline_models.dart';
 import '../look/li_group_art.dart' show GroupLogoArt;
@@ -331,6 +334,17 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
     if (alt != null && mounted) box.setAlt(photo.key, alt);
   }
 
+  /// The pencil on a photo: the picture editor at the photo's own shape (the website's `MediaEditor` → Edit), and the
+  /// edited photo in its place, ALT text kept. Nothing changes when the reader backs out or leaves it as it was.
+  Future<void> _editPhoto(ComposerPhoto photo) async {
+    final bytes = photo.bytes;
+    if (bytes == null) return;
+    final chosen = PickedPhoto(bytes: bytes, name: photo.name);
+    final edited = await editPickedPhoto(context, chosen, PictureFrame.ownShape, max: maxPhotoBytes);
+    if (edited == null || identical(edited, chosen) || !mounted) return;
+    await _box!.replacePhoto(photo, ForumFile(bytes: edited.bytes, name: edited.name));
+  }
+
   Future<void> _schedule() => showScheduleSheet(
     context,
     box: _box!,
@@ -543,7 +557,12 @@ class _PostComposerScreenState extends State<PostComposerScreen> {
     final carried = box.carried;
     final media = <Widget>[
       if (box.photos.isNotEmpty)
-        ComposerPhotos(photos: box.photos, onRemove: (p) => box.removePhoto(p.key), onAlt: _editAlt),
+        ComposerPhotos(
+          photos: box.photos,
+          onRemove: (p) => box.removePhoto(p.key),
+          onAlt: _editAlt,
+          onEdit: _editPhoto,
+        ),
       if (box.video != null) ComposerVideoTile(video: box.video!, onRemove: box.removeVideo),
       if (box.document != null) ComposerDocumentStrip(document: box.document!, onRemove: box.removeDocument),
       if (box.poll != null)

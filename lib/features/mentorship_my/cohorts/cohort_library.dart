@@ -6,7 +6,7 @@ import '../../../core/util/links.dart';
 import '../mentoring_format.dart';
 import '../mentoring_links.dart';
 import '../mentoring_models.dart';
-import '../pairing_forms.dart' show SharePicker, shareFileProblem;
+import '../pairing_forms.dart' show SharePicker, editSharePicture, shareFileProblem;
 import '../widgets/forms.dart';
 import '../widgets/kit.dart';
 import 'cohort_controller.dart';
@@ -148,7 +148,9 @@ class _CohortResourceFormState extends State<CohortResourceForm> {
   }
 
   Future<void> _choose() async {
-    final f = await widget.pickFile();
+    final chosen = await widget.pickFile();
+    if (chosen == null || !mounted) return;
+    final f = await editSharePicture(context, chosen);
     if (f == null || !mounted) return;
     final bad = shareFileProblem(f);
     setState(() {

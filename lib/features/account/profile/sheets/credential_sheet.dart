@@ -80,13 +80,16 @@ class _CredentialSheetState extends State<CredentialSheet> {
 
   Future<void> _attach() async {
     if (_uploading || _saving) return;
-    final PickedPhoto? file;
+    final PickedPhoto? chosen;
     try {
-      file = await widget.pickEvidence();
+      chosen = await widget.pickEvidence();
     } catch (_) {
       setState(() => _error = 'Unable to open your files. Allow ICR to access them and try again.');
       return;
     }
+    if (chosen == null || !mounted) return;
+    // A picture goes through the picture editor first (owner, 24 Dec 2026), at its own shape; a PDF as it is.
+    final file = await editPickedPhoto(context, chosen, PictureFrame.ownShape, max: maxEvidenceBytes);
     if (file == null || !mounted) return;
     final problem = photoProblem(file, max: maxEvidenceBytes);
     if (problem != null) {

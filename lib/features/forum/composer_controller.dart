@@ -401,6 +401,33 @@ class ComposerController extends ChangeNotifier {
     }
   }
 
+  /// Puts [edited], the photo at [index] as the picture editor drew it, in that photo's place. It is stored first, so
+  /// the photo stays as it was when the edited one cannot be; answers the refusal's sentence, or null.
+  Future<String?> replaceMedia(int index, ForumFile edited) async {
+    if (index < 0 || index >= media.length || media[index].isVideo) return null;
+    if (edited.bytes.length > forumImageMaxBytes) {
+      return '${edited.name} is too large. A photo can be up to ${forumImageMaxBytes ~/ (1024 * 1024)} MB.';
+    }
+    final before = media[index];
+    _uploading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final uploaded = await repository.upload(edited);
+      final at = media.indexOf(before);
+      if (at < 0) return null; // taken off meanwhile
+      media[at] = ForumMediaItem(attachment: uploaded, isVideo: false, bytes: edited.bytes);
+      _html = null;
+      _touched = true;
+      return null;
+    } catch (e) {
+      return ApiError.from(e).message;
+    } finally {
+      _uploading = false;
+      notifyListeners();
+    }
+  }
+
   /// Takes the photo or video at [index] off the body.
   void removeMedia(int index) {
     if (index < 0 || index >= media.length) return;

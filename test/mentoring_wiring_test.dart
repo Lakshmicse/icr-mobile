@@ -265,8 +265,6 @@ void main() {
       const engagements = ('My Mentor Engagements', '/mentorship/my?tab=work');
       const mySessions = ('My Mentoring Sessions', '/mentorship/my?tab=purchases');
       const profile = ('My Mentor Profile', '/mentorship/become-a-mentor');
-      // The form, as the website's console row and every "Become a mentor" button (`useBecomeMentorHref`).
-      const become = ('Become a Mentor', '/mentorship/become-a-mentor');
 
       // A listed mentor who is also mentored (the menu drops My Mentoring Sessions only once it knows otherwise).
       expect(pagesOf(aarav), [hub, engagements, mySessions]);
@@ -278,11 +276,10 @@ void main() {
       expect(pagesOf(member(mentorStatus: 'PENDING', mentorsSomeone: true)), [hub, engagements, mySessions, profile]);
       // A draft with nobody mentored.
       expect(pagesOf(member(mentorStatus: 'DRAFT')), [hub, mySessions, profile]);
-      // A mentee or a buyer, acting as themselves and allowed to apply (owner, 24 Dec 2026: Become a Mentor left the
-      // removed "Explore more on ICR" block for this row).
-      expect(pagesOf(member()), [hub, mySessions, become]);
-      // The same, acting for a company.
-      expect(pagesOf(member(role: 'BUYER', companyId: 'c-kestrel')), [hub, mySessions, become]);
+      // A mentee or a buyer who may apply: no Become a Mentor in the row (owner, 24 Dec 2026: "Remove Become a Mentor
+      // from the Mentorship row"), acting as themselves or for a company.
+      expect(pagesOf(member()), [hub, mySessions]);
+      expect(pagesOf(member(role: 'BUYER', companyId: 'c-kestrel')), [hub, mySessions]);
       // Nobody is offered the Mentor Dashboard any more: it became My Mentoring's Overview.
       for (final u in [aarav, member(), member(mentorStatus: 'PAUSED')]) {
         expect(pagesOf(u).map((p) => p.$1), isNot(contains('Mentor Dashboard')));

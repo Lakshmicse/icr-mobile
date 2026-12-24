@@ -8,8 +8,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:icr_mobile/features/groups/form/image_edit.dart';
-import 'package:icr_mobile/features/groups/form/image_render.dart';
+import 'package:icr_mobile/features/picture_editor/image_edit.dart';
+import 'package:icr_mobile/features/picture_editor/image_render.dart';
 
 /// A PNG of [width] × [height] straight-alpha [rgba] pixels.
 Future<Uint8List> pngOf(int width, int height, List<int> rgba) async {

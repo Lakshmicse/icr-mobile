@@ -397,6 +397,8 @@ class _GroupSessionComposerState extends State<GroupSessionComposer> {
     });
     var tooLarge = false;
     final stored = await pickAndUpload(
+      context: context,
+      editMax: _maxCoverBytes,
       pick: ({required bool imageOnly}) async {
         final f = await widget.pickFile(imageOnly: imageOnly);
         if (f != null && f.bytes.length > _maxCoverBytes) {

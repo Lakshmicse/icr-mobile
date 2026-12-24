@@ -4,7 +4,7 @@
 ///
 /// An edit is a frame laid over the picture (zoomed, turned a quarter at a time and straightened by a few degrees,
 /// mirrored either way), one of seven filters, and four adjustments. The editor previews it
-/// (`image_editor_screen.dart`); `image_render.dart` turns the same numbers into the file that is uploaded.
+/// (`picture_editor_screen.dart`); `image_render.dart` turns the same numbers into the file that is uploaded.
 ///
 /// Everything here is pure and takes plain numbers, so it is tested without a picture (`test/image_edit_test.dart`,
 /// every case of the website's `imageEdit.spec.ts`). Where the website hands the browser CSS (the preview's transform,

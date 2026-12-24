@@ -124,14 +124,10 @@ List<Workspace> workspacesFor(SessionUser user, {required bool Function(String p
         const WorkspaceItem('My Mentor Engagements', Icons.handshake_outlined, mentorEngagementsPath),
       const WorkspaceItem('My Mentoring Sessions', Icons.event_note_outlined, mentoringSessionsPath),
       if (hasMentorApplication(user))
-        const WorkspaceItem('My Mentor Profile', Icons.how_to_reg_outlined, '/mentorship/become-a-mentor')
-      // The website's sidebar offers "Become a mentor" to anyone who may apply (`canOfferToMentor`), and so does this
-      // row, with or without a company (owner, 24 Dec 2026: the "Explore more on ICR" block that held it for a member
-      // acting as themselves was removed).
-      // It opens the form, as the website's console row and every "Become a mentor" button do (`useBecomeMentorHref`,
-      // `nav.ts`). The page about mentoring on ICR (`/become-a-mentor`) is for a link from outside the app.
-      else if (!actsAsMentor(user) && canOfferToMentor(user))
-        const WorkspaceItem('Become a Mentor', Icons.volunteer_activism_outlined, '/mentorship/become-a-mentor'),
+        const WorkspaceItem('My Mentor Profile', Icons.how_to_reg_outlined, '/mentorship/become-a-mentor'),
+      // No "Become a Mentor" in this row, for anyone (owner, 24 Dec 2026: "Remove Become a Mentor from the Mentorship
+      // row"; the website's sidebar still has one). A member applies from the Mentorship page's banner ("Apply as
+      // Mentor"), from search (for one who may apply, `canOfferToMentor`) and from Saathi's chips.
     ]);
 
     add('marketplace', 'Marketplace', LucideIcons500.shoppingBag, 'Requirements and suppliers', _teal, [

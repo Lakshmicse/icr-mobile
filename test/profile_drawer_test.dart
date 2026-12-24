@@ -807,12 +807,13 @@ void main() {
       expect(menu.data.mentorAsks, isNull);
     });
 
-    testWidgets('an application started since (DRAFT): My Mentor Profile in place of Become a Mentor', (tester) async {
+    testWidgets('an application started since (DRAFT): My Mentor Profile joins the row', (tester) async {
+      // No Become a Mentor before it (owner, 24 Dec 2026: removed from the Mentorship row).
       await pumpSession(tester, sam());
       held = Completer<Object?>();
       now = now.add(const Duration(seconds: 31));
       await openMentorship(tester);
-      expect(mentorshipPages(tester), ['My Mentoring', 'My Mentoring Sessions', 'Become a Mentor']);
+      expect(mentorshipPages(tester), ['My Mentoring', 'My Mentoring Sessions']);
 
       held!.complete(sam(mentorStatus: 'DRAFT'));
       await settleMenu(tester);

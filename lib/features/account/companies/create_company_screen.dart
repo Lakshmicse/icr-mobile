@@ -260,14 +260,18 @@ class _CreateCompanyScreenState extends State<CreateCompanyScreen> {
     if (picked != null) _c.setCity(picked);
   }
 
+  /// The logo, through the picture editor first (owner, 24 Dec 2026).
   Future<void> _pickLogo() async {
-    final photo = await (widget.pickPhoto ?? pickImageFromDevice)();
+    final photo = await pickAndEditPhoto(context, PictureFrame.companyLogo, pick: widget.pickPhoto, max: logoMaxBytes);
     if (photo != null) await _c.setLogo(photo);
   }
 
   Future<void> _pickDocument(CompanyDocument kind) async {
-    final file = await (widget.pickDocument ?? pickEvidenceFromDevice)();
-    if (file != null) await _c.setDocument(kind, file);
+    final chosen = await (widget.pickDocument ?? pickEvidenceFromDevice)();
+    if (chosen == null || !mounted) return;
+    // A picture goes through the picture editor first (owner, 24 Dec 2026), at its own shape; a PDF as it is.
+    final file = await editPickedPhoto(context, chosen, PictureFrame.ownShape, max: documentMaxBytes);
+    if (file != null && mounted) await _c.setDocument(kind, file);
   }
 
   Future<void> _askToJoin(CompanyLookalike company) async {

@@ -8,6 +8,7 @@ import '../../core/theme/app_text.dart';
 import '../../core/util/links.dart' show showMessage;
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/chips.dart';
+import '../account/widgets/photo_picker.dart' show editIfPicture;
 import '../support/raise_ticket_sheet.dart' show showRaiseTicketSheet;
 import 'apply_rules.dart';
 import 'job_detail_controller.dart';
@@ -199,6 +200,17 @@ class _ApplyFormState extends State<ApplyForm> {
       if (mounted) setState(() => _uploadProblem = resumeUploadFailed);
       return;
     }
+    if (file == null || !mounted) return;
+    // A picture of a résumé goes through the picture editor first (owner, 24 Dec 2026), at its own shape.
+    final chosen = file;
+    file = await editIfPicture(
+      context,
+      chosen,
+      bytes: chosen.bytes,
+      name: chosen.name,
+      max: resumeMaxBytes,
+      rebuild: (bytes, name) => ResumeFile(bytes: bytes, name: name),
+    );
     if (file == null || !mounted) return;
     if (resumeFileProblem(file.name, file.size) != null) {
       setState(() => _uploadProblem = resumeUploadFailed);

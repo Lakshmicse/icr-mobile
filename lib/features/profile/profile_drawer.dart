@@ -268,8 +268,8 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
             ),
       ],
       // No "Explore more on ICR" block under the rows (owner, 24 Dec 2026: removed). Its doors are elsewhere: creating
-      // a company (to hire, sell or buy) is in My Companies, the Market Place is its own row, and Become a Mentor is in
-      // the Mentorship row for everyone who may apply.
+      // a company (to hire, sell or buy) is in My Companies, the Market Place is its own row, and Become a Mentor is
+      // the Mentorship page's banner (owner, 24 Dec 2026: no longer a row of the drawer either).
       // Under the rows: the member's own content, then Settings (the owner's document "Mobile Profile Screen Text
       // Changes", 12 Nov 2026: "My Uploads, My Forum, Settings" in place of Saved Items and Settings). My Uploads is
       // the documents they put in the library, My Forum the discussions and polls they posted — each to edit or

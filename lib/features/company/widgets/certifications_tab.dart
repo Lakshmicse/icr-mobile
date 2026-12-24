@@ -7,7 +7,7 @@ import '../../../core/util/links.dart' show showMessage;
 import '../../account/companies/create_company_controller.dart' show documentMaxBytes, documentUploadFailed;
 import '../../account/profile/profile_kit.dart' show PillAction;
 import '../../account/widgets/account_kit.dart';
-import '../../account/widgets/photo_picker.dart' show PhotoPicker;
+import '../../account/widgets/photo_picker.dart' show PhotoPicker, PictureFrame, editPickedPhoto;
 import '../../site/site_kit.dart';
 import '../company_controller.dart';
 import '../company_models.dart';
@@ -744,7 +744,10 @@ class _LevelRequestSheetState extends State<_LevelRequestSheet> {
   String? _error;
 
   Future<void> _upload() async {
-    final file = await widget.pickDocument();
+    final chosen = await widget.pickDocument();
+    if (chosen == null || !mounted) return;
+    // A picture goes through the picture editor first (owner, 24 Dec 2026), at its own shape; a PDF as it is.
+    final file = await editPickedPhoto(context, chosen, PictureFrame.ownShape, max: documentMaxBytes);
     if (file == null || !mounted) return;
     if (!_evidenceTypes.contains(file.contentType) || file.bytes.length > documentMaxBytes) {
       setState(() => _error = documentUploadFailed);
@@ -1034,7 +1037,10 @@ class _CertificationSheetState extends State<_CertificationSheet> {
   }
 
   Future<void> _upload() async {
-    final file = await widget.pickDocument();
+    final chosen = await widget.pickDocument();
+    if (chosen == null || !mounted) return;
+    // A picture goes through the picture editor first (owner, 24 Dec 2026), at its own shape; a PDF as it is.
+    final file = await editPickedPhoto(context, chosen, PictureFrame.ownShape, max: documentMaxBytes);
     if (file == null || !mounted) return;
     if (!_evidenceTypes.contains(file.contentType) || file.bytes.length > documentMaxBytes) {
       setState(() => _error = documentUploadFailed);

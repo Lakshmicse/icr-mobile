@@ -178,17 +178,21 @@ class CommentsSession extends ChangeNotifier {
     mentions.reset();
   }
 
-  /// The photo button: a picture from the phone, uploaded through the forum. Null when it went (or the reader backed
-  /// out), else what went wrong.
-  Future<String?> attachPhoto() async {
+  /// The photo button: a picture from the phone, through [edit] (the picture editor, owner 24 Dec 2026) when given,
+  /// uploaded through the forum. Null when it went (or the reader backed out of either), else what went wrong.
+  Future<String?> attachPhoto({Future<ForumFile?> Function(ForumFile file)? edit}) async {
     if (_uploading || _sending) return null;
-    final ForumFile? file;
+    ForumFile? file;
     try {
       file = await pickCommentPhoto();
     } catch (_) {
       return 'Could not open your photos. Try again.';
     }
     if (file == null || _disposed) return null;
+    if (edit != null) {
+      file = await edit(file);
+      if (file == null || _disposed) return null;
+    }
     final dot = file.name.lastIndexOf('.');
     final ext = dot < 0 ? '' : file.name.substring(dot + 1).toLowerCase();
     if (!commentPhotoExtensions.contains(ext)) return 'Choose a picture: PNG, JPG or WebP.';

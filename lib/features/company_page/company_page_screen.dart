@@ -11,7 +11,7 @@ import '../../core/util/share_link.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/title_bar.dart';
 import '../account/account_models.dart' show PickedPhoto;
-import '../account/widgets/photo_picker.dart' show pickImageFromDevice;
+import '../account/widgets/photo_picker.dart' show PictureFrame, pickAndEditPhoto;
 import '../career/career_repository.dart';
 import '../career/career_styles.dart';
 import '../career/insight_forms.dart';
@@ -236,7 +236,12 @@ class _CompanyPageScreenState extends State<CompanyPageScreen> {
     if (choice == null || !context.mounted) return;
     PickedPhoto? file;
     if (choice) {
-      file = await (widget.pickImage ?? pickImageFromDevice)();
+      // Through the picture editor first (owner, 24 Dec 2026): the 4:1 banner the page draws, or the square logo.
+      file = await pickAndEditPhoto(
+        context,
+        banner ? PictureFrame.banner : PictureFrame.companyLogo,
+        pick: widget.pickImage,
+      );
       if (file == null) return;
       if (!file.contentType.startsWith('image/')) {
         if (context.mounted) showMessage(context, 'Please choose an image file.');

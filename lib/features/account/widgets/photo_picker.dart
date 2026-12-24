@@ -3,8 +3,12 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/widgets.dart' show BuildContext;
 
+import '../../picture_editor/edit_picture.dart';
 import '../account_models.dart';
+
+export '../../picture_editor/picture_frame.dart';
 
 /// Chooses a picture (or, for a credential's evidence, a scan) on the phone.
 /// Null when the person backs out. Screens take one of these in their
@@ -82,6 +86,91 @@ Future<PickedPhoto?> pickImageFromDevice() async {
   final file = await FilePicker.pickFile(type: FileType.image);
   if (file == null) return null;
   return fitForUpload(PickedPhoto(bytes: await file.readAsBytes(), name: file.name));
+}
+
+/// Opens the picture editor on [photo], a picture the member just chose, fitted to [frame] (owner, 24 Dec 2026: every
+/// picture the app uploads can be cropped, filtered and adjusted first, as the website's `usePictureEditor` does between
+/// the choice and the upload). The edited picture, made fit to send within [max] ([fitForUpload]); [photo] as it is
+/// when the editor cannot redraw it (a PDF, a GIF); null when the member backs out of the editor.
+Future<PickedPhoto?> editPickedPhoto(
+  BuildContext context,
+  PickedPhoto photo,
+  PictureFrame frame, {
+  int max = maxPhotoBytes,
+}) async {
+  final bytes = photo.bytes is Uint8List ? photo.bytes as Uint8List : Uint8List.fromList(photo.bytes);
+  final edited = await editPicture(context, bytes: bytes, name: photo.name, frame: frame);
+  if (edited == null) return null;
+  if (!edited.edited) return photo;
+  return fitForUpload(
+    PickedPhoto(bytes: edited.bytes, name: edited.name, mimeType: 'image/png'),
+    max: max,
+  );
+}
+
+/// A picture chosen with [pick] (the phone's chooser, [pickImageFromDevice], when null), then edited for [frame]
+/// ([editPickedPhoto]); null when the member backs out of either.
+Future<PickedPhoto?> pickAndEditPhoto(
+  BuildContext context,
+  PictureFrame frame, {
+  PhotoPicker? pick,
+  int max = maxPhotoBytes,
+}) async {
+  final photo = await (pick ?? pickImageFromDevice)();
+  if (photo == null || !context.mounted) return null;
+  return editPickedPhoto(context, photo, frame, max: max);
+}
+
+/// [file], any file the member just chose to upload (a message's attachment, a scan, a product photo), through the
+/// picture editor at [frame] when it is a picture the editor can redraw ([canEditPicture]: PNG, JPEG or WebP), as
+/// every picture the app uploads is (owner, 24 Dec 2026). [file] as it is when it is not one, or when the member
+/// leaves it as it was; null when they back out of the editor, as from the chooser. [rebuild] makes the file's own
+/// type from the edited picture: a PNG named after the file, made fit within [max] ([fitForUpload]).
+Future<T?> editIfPicture<T>(
+  BuildContext context,
+  T file, {
+  required List<int> bytes,
+  required String name,
+  required T Function(Uint8List bytes, String name) rebuild,
+  PictureFrame frame = PictureFrame.ownShape,
+  int max = maxPhotoBytes,
+}) async {
+  if (!canEditPicture(bytes)) return file;
+  final chosen = PickedPhoto(bytes: bytes, name: name);
+  final edited = await editPickedPhoto(context, chosen, frame, max: max);
+  if (edited == null) return null;
+  if (identical(edited, chosen)) return file;
+  final out = edited.bytes;
+  return rebuild(out is Uint8List ? out : Uint8List.fromList(out), edited.name);
+}
+
+/// [files] chosen together (a requirement's attachments, a ticket's, a library's documents), each picture among them
+/// through the picture editor in turn ([editIfPicture]), in the order chosen. A picture the member backs out of is left
+/// out and the others go on, as backing out of one picture's editor uploads nothing.
+Future<List<T>> editPicturesIn<T>(
+  BuildContext context,
+  List<T> files, {
+  required List<int> Function(T file) bytesOf,
+  required String Function(T file) nameOf,
+  required T Function(T file, Uint8List bytes, String name) rebuild,
+  PictureFrame frame = PictureFrame.ownShape,
+  int max = maxPhotoBytes,
+}) async {
+  final kept = <T>[];
+  for (final file in files) {
+    if (!context.mounted) return kept;
+    final edited = await editIfPicture(
+      context,
+      file,
+      bytes: bytesOf(file),
+      name: nameOf(file),
+      frame: frame,
+      max: max,
+      rebuild: (bytes, name) => rebuild(file, bytes, name),
+    );
+    if (edited != null) kept.add(edited);
+  }
+  return kept;
 }
 
 /// A PDF or a picture of a certificate.

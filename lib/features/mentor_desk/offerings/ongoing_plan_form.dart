@@ -105,6 +105,7 @@ class _OngoingPlanFormState extends State<OngoingPlanForm> {
   Future<void> _pickCover() async {
     setState(() => _uploading = true);
     final stored = await pickAndUpload(
+      context: context,
       pick: widget.pickFile,
       upload: (f) => widget.controller.upload(f, purpose: 'mentor-offering'),
       imageOnly: true,

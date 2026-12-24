@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/api/api_error.dart';
 import '../../core/theme/app_colors.dart';
 import '../account/widgets/account_kit.dart';
+import '../partner_console/upload_picture.dart';
 import '../workspaces/page_kit.dart';
 import 'community_manage_kit.dart';
 import 'community_manage_models.dart';
@@ -96,7 +97,10 @@ class _SponsorSheetState extends State<_SponsorSheet> with _Submits {
 
   Future<void> _uploadLogo() async {
     setState(() => _logoError = null);
-    final file = await widget.pickers.pickImage();
+    final chosen = await widget.pickers.pickImage();
+    if (chosen == null || !mounted) return;
+    // Through the picture editor first (owner, 24 Dec 2026), at the logo's own shape: a sponsor's may be wide.
+    final file = await editUploadPicture(context, chosen, PictureFrame.ownShape, maxBytes: ManageLimits.coverBytes);
     if (file == null || !mounted) return;
     final problem = pictureProblem(file, maxBytes: ManageLimits.coverBytes);
     if (problem != null) {

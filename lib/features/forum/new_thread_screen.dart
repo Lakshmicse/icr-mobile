@@ -7,7 +7,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/util/links.dart';
 import '../../core/widgets/detail_sheet.dart';
+import '../account/widgets/photo_picker.dart' show editIfPicture;
 import '../feed/feed_models.dart';
+import '../picture_editor/edit_picture.dart' show canEditPicture;
 import 'composer_controller.dart';
 import 'forum_file_picker.dart';
 import 'forum_models.dart';
@@ -226,9 +228,39 @@ class _NewThreadScreenState extends State<NewThreadScreen> {
     if (problem != null && mounted) showMessage(context, problem);
   }
 
+  /// The pencil on a photo: the picture editor at the photo's own shape (owner, 24 Dec 2026), and the edited photo in
+  /// its place.
+  Future<void> _editMedia(int index) async {
+    final bytes = _c.media[index].bytes;
+    if (bytes == null) return;
+    final name = _c.media[index].attachment.fileName ?? 'photo.png';
+    final unchanged = ForumFile(bytes: bytes, name: name);
+    final edited = await editIfPicture(
+      context,
+      unchanged,
+      bytes: bytes,
+      name: name,
+      max: forumImageMaxBytes,
+      rebuild: (b, n) => ForumFile(bytes: b, name: n),
+    );
+    if (edited == null || identical(edited, unchanged) || !mounted) return;
+    final problem = await _c.replaceMedia(index, edited);
+    if (problem != null && mounted) showMessage(context, problem);
+  }
+
   Future<void> _attach() async {
     final picker = widget.pickFile ?? pickForumFile;
-    final file = await picker();
+    final chosen = await picker();
+    if (chosen == null || !mounted) return;
+    // A photo goes through the picture editor first (owner, 24 Dec 2026), at its own shape; a PDF as it is.
+    final file = await editIfPicture(
+      context,
+      chosen,
+      bytes: chosen.bytes,
+      name: chosen.name,
+      max: forumImageMaxBytes,
+      rebuild: (b, n) => ForumFile(bytes: b, name: n),
+    );
     if (file == null || !mounted) return;
     final message = await _c.attach(file);
     if (message != null && mounted) showMessage(context, message);
@@ -401,7 +433,7 @@ class _NewThreadScreenState extends State<NewThreadScreen> {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        _FileRow(controller: c, onAttach: _attach, onMedia: _addMedia),
+                        _FileRow(controller: c, onAttach: _attach, onMedia: _addMedia, onEditMedia: _editMedia),
                         const SizedBox(height: 22),
                         if (c.attempted && c.problems.isNotEmpty)
                           Padding(
@@ -975,11 +1007,12 @@ class _Tags extends StatelessWidget {
 }
 
 class _FileRow extends StatelessWidget {
-  const _FileRow({required this.controller, required this.onAttach, required this.onMedia});
+  const _FileRow({required this.controller, required this.onAttach, required this.onMedia, required this.onEditMedia});
 
   final ComposerController controller;
   final VoidCallback onAttach;
   final VoidCallback onMedia;
+  final ValueChanged<int> onEditMedia;
 
   @override
   Widget build(BuildContext context) {
@@ -994,7 +1027,15 @@ class _FileRow extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final (i, m) in c.media.indexed) _MediaThumb(item: m, index: i, onRemove: () => c.removeMedia(i)),
+              for (final (i, m) in c.media.indexed)
+                _MediaThumb(
+                  item: m,
+                  index: i,
+                  onRemove: () => c.removeMedia(i),
+                  onEdit: !m.isVideo && m.bytes != null && canEditPicture(m.bytes!) && !c.uploading
+                      ? () => onEditMedia(i)
+                      : null,
+                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -1232,13 +1273,14 @@ class _TopicSheetState extends State<_TopicSheet> {
 }
 
 /// A picked photo or video in the composer: a 72 dp square (the picture, or a dark tile with a play glyph) with
-/// an × that takes it off.
+/// an × that takes it off and, on a photo picked now, a pencil that opens the picture editor.
 class _MediaThumb extends StatelessWidget {
-  const _MediaThumb({required this.item, required this.index, required this.onRemove});
+  const _MediaThumb({required this.item, required this.index, required this.onRemove, this.onEdit});
 
   final ForumMediaItem item;
   final int index;
   final VoidCallback onRemove;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -1293,6 +1335,29 @@ class _MediaThumb extends StatelessWidget {
                 ),
               ),
             ),
+            if (onEdit != null)
+              Positioned(
+                top: 2,
+                left: 2,
+                child: Semantics(
+                  button: true,
+                  label: 'Edit photo ${index + 1}',
+                  excludeSemantics: true,
+                  child: Material(
+                    color: Colors.black54,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      key: ValueKey('media-edit-$index'),
+                      customBorder: const CircleBorder(),
+                      onTap: onEdit,
+                      child: const Padding(
+                        padding: EdgeInsets.all(3),
+                        child: Icon(LucideIcons.pencil, size: 14, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

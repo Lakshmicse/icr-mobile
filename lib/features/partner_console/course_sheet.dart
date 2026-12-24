@@ -8,6 +8,7 @@ import 'course_categories.dart';
 import 'partner_console_controllers.dart';
 import 'partner_console_kit.dart';
 import 'partner_console_models.dart';
+import 'upload_picture.dart';
 
 /// Opens the course sheet (the website's `CourseDialog` for a partner's taught course); true when saved.
 Future<bool> showCourseSheet(
@@ -130,7 +131,15 @@ class _CourseSheetState extends State<CourseSheet> {
 
   Future<void> _pickCover() async {
     setState(() => _coverError = null);
-    final file = await widget.pickers.pickImage();
+    final chosen = await widget.pickers.pickImage();
+    if (chosen == null || !mounted) return;
+    // Through the picture editor first (owner, 24 Dec 2026), as the 16:9 cover the course cards show.
+    final file = await editUploadPicture(
+      context,
+      chosen,
+      PictureFrame.cover(16 / 9, maxWidth: 1600),
+      maxBytes: maxCoverBytes,
+    );
     if (file == null || !mounted) return;
     if (file.size > maxCoverBytes) {
       setState(() => _coverError = 'This file is over 2MB. Select a smaller image and try again.');

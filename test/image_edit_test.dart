@@ -6,7 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:icr_mobile/features/groups/form/image_edit.dart';
+import 'package:icr_mobile/features/picture_editor/image_edit.dart';
 
 double rad(double deg) => (deg * math.pi) / 180;
 

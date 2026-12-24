@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../account/widgets/photo_picker.dart' show editIfPicture;
 import 'messaging_models.dart';
 import 'messaging_styles.dart';
 
@@ -82,8 +83,22 @@ Future<PickedAttachment?> pickDeviceAttachment(BuildContext context) async {
     ),
   );
   if (source == null) return null;
-  return readAttachment(await AttachmentPicking.picker(source));
+  final picked = await readAttachment(await AttachmentPicking.picker(source));
+  if (picked == null || !context.mounted) return null;
+  return editAttachmentPicture(context, picked);
 }
+
+/// [picked] through the picture editor when it is a picture (owner, 24 Dec 2026: every picture the app uploads can be
+/// cropped, filtered and adjusted first), at its own shape and within [attachmentMaxBytes]; as it is otherwise (a
+/// document, or a file over the limit, which was not read); null when the person backs out of the editor.
+Future<PickedAttachment?> editAttachmentPicture(BuildContext context, PickedAttachment picked) => editIfPicture(
+  context,
+  picked,
+  bytes: picked.bytes,
+  name: picked.name,
+  max: attachmentMaxBytes,
+  rebuild: (bytes, name) => PickedAttachment(name: name, bytes: bytes, mimeType: 'image/png'),
+);
 
 /// A file as the composer sends it, or null for none. A file over the limit
 /// is not read into memory: it comes back with its size only, and the

@@ -86,6 +86,7 @@ abstract final class ComposerWords {
       'Your first few posts are read by a moderator before they go public. Once a couple are approved, everything '
       'you write publishes straight away.';
   static const removePhoto = 'Remove this photo';
+  static const editPhoto = 'Edit this photo';
   static const removeVideo = 'Remove the video';
   static const removeDocument = 'Remove the document';
   static const alt = 'ALT';

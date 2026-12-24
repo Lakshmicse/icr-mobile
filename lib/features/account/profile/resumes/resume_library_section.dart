@@ -7,6 +7,7 @@ import '../../../forum/widgets/forum_sheets.dart' show SheetAction, showActionSh
 import '../../account_models.dart';
 import '../../account_rules.dart';
 import '../../widgets/account_kit.dart';
+import '../../widgets/photo_picker.dart' show PictureFrame, editPickedPhoto;
 import '../profile_controller.dart';
 import '../profile_fields.dart' show DateSelectField;
 import '../profile_kit.dart';
@@ -60,15 +61,23 @@ class _ResumeLibrarySectionState extends State<ResumeLibrarySection> {
   static const _uploadFailed = 'The upload failed. Use a PDF, Word document or image up to 10 MB.';
 
   Future<void> _add() async {
-    final file = await widget.pickResume();
+    final file = await _pick();
     if (file == null || !mounted) return;
     await _act(() => _c.addResume(file), _uploadFailed);
   }
 
   Future<void> _replace(ResumeSummary r) async {
-    final file = await widget.pickResume();
+    final file = await _pick();
     if (file == null || !mounted) return;
     await _act(() => _c.replaceResume(r.id, file), _uploadFailed);
+  }
+
+  /// A résumé from the phone; a picture of one through the picture editor first (owner, 24 Dec 2026), at its own
+  /// shape. Null when the person backs out of either.
+  Future<PickedPhoto?> _pick() async {
+    final chosen = await widget.pickResume();
+    if (chosen == null || !mounted) return null;
+    return editPickedPhoto(context, chosen, PictureFrame.ownShape, max: maxResumeBytes);
   }
 
   Future<void> _makeDefault(ResumeSummary r) =>

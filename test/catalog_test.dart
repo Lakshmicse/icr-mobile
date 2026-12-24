@@ -10,6 +10,7 @@ import 'package:icr_mobile/features/catalog/services_screen.dart';
 
 import 'helpers/account_harness.dart';
 import 'helpers/fonts.dart';
+import 'helpers/picture_editor_steps.dart';
 
 /// A photo chooser that answers what a test queued, in order; null once the queue is empty (backed out).
 class FakePhotoPicker extends CatalogPhotoPicker {
@@ -216,7 +217,7 @@ void main() {
       },
     );
 
-    testWidgets('a photo goes up as it is picked and rides in the body; the wrong type and a big file are refused', (
+    testWidgets('a photo goes up once edited and rides in the body; the wrong type and a big file are refused', (
       tester,
     ) async {
       final picker = FakePhotoPicker([
@@ -234,7 +235,17 @@ void main() {
       expect(find.text('This image is over 2MB. Compress it or select a smaller one.'), findsOneWidget);
       expect(repo.sent, isEmpty, reason: 'a refused file never reaches the API');
 
-      await tapInSheet(tester, find.byKey(const Key('product.photo.upload')));
+      // A picture opens the picture editor first (owner, 24 Dec 2026), at the website's 4:3; Apply sends its PNG. The
+      // editor's spinner turns until its picture is decoded, so nothing here waits for the screen to settle.
+      final upload = find.byKey(const Key('product.photo.upload'));
+      await tester.ensureVisible(upload);
+      await tester.pumpAndSettle();
+      await tester.tap(upload);
+      await tester.pump();
+      await answerPictureEditor(tester);
+      await settleReal(tester, () => repo.sent.isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(find.text('Edit photo'), findsNothing, reason: 'the editor closes on Apply');
       expect(repo.sent.last['op'], 'uploadPhoto');
       expect((repo.sent.last['body'] as Map)['type'], 'image/png');
       expect(find.byKey(const Key('product.photo.replace')), findsOneWidget);

@@ -28,11 +28,16 @@ ImageProvider? composerImage({Uint8List? bytes, FeedPicture? picture}) {
 /// The photos: one at its own shape (4:5 to 1.91:1, as the card draws one, spec §3.4), several in a grid of squares
 /// (two a row up to four, then three), 4 dp apart, each with its X and its "ALT".
 class ComposerPhotos extends StatelessWidget {
-  const ComposerPhotos({super.key, required this.photos, required this.onRemove, required this.onAlt});
+  const ComposerPhotos({super.key, required this.photos, required this.onRemove, required this.onAlt, this.onEdit});
 
   final List<ComposerPhoto> photos;
   final ValueChanged<ComposerPhoto> onRemove;
   final ValueChanged<ComposerPhoto> onAlt;
+
+  /// The pencil beside a photo's X (owner, 24 Dec 2026: every picture can be cropped, filtered and adjusted before it
+  /// goes up), on the photos the box holds the picture of ([ComposerPhoto.bytes]: picked now, or kept in a draft); a
+  /// photo already on a post being edited has none.
+  final ValueChanged<ComposerPhoto>? onEdit;
 
   static const gap = 4.0;
 
@@ -46,6 +51,7 @@ class ComposerPhotos extends StatelessWidget {
       aspect: aspect,
       onRemove: () => onRemove(photos[i]),
       onAlt: () => onAlt(photos[i]),
+      onEdit: onEdit == null || photos[i].bytes == null ? null : () => onEdit!(photos[i]),
     );
     if (count == 1) return KeyedSubtree(key: const ValueKey('composer-photos'), child: tile(0));
     final columns = count <= 4 ? 2 : 3;
@@ -70,6 +76,7 @@ class _PhotoTile extends StatelessWidget {
     required this.photo,
     required this.onRemove,
     required this.onAlt,
+    this.onEdit,
     this.aspect,
   });
 
@@ -81,6 +88,7 @@ class _PhotoTile extends StatelessWidget {
   final double? aspect;
   final VoidCallback onRemove;
   final VoidCallback onAlt;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +112,17 @@ class _PhotoTile extends StatelessWidget {
             onTap: onRemove,
           ),
         ),
+        if (onEdit != null)
+          Positioned(
+            top: 8,
+            right: 8 + ComposerLook.mediaButton + 8,
+            child: MediaRoundButton(
+              key: ValueKey('composer-photo-edit:$index'),
+              glyph: LiGlyph.pencil,
+              label: ComposerWords.editPhoto,
+              onTap: onEdit!,
+            ),
+          ),
         Positioned(
           left: 8,
           bottom: 8,

@@ -497,9 +497,6 @@ class _Driver {
                 ],
               },
           ],
-          'doors': [
-            for (final d in drawer.doors) {'key': d.key, 'label': d.label, 'caption': d.caption, 'path': d.path},
-          ],
           'savedItems': drawer.account.savedItems,
         };
 

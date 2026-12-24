@@ -4,6 +4,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/util/links.dart' show SiteRoutes;
+import '../account/widgets/photo_picker.dart' show editPicturesIn;
+import 'rfq_rules.dart' show RfqLimits;
 
 /// Where a tap on the requirements screens leaves the app (the website, for
 /// files and for what the app does not do). Behind one seam, so a test sees
@@ -33,6 +35,17 @@ class PickedRfqFile {
 
   int get size => bytes.length;
 }
+
+/// [files] chosen for an attachment, each picture among them through the picture editor at its own shape first
+/// ([editPicturesIn]), within the requirements' upload limit; documents as they are.
+Future<List<PickedRfqFile>> editRfqPictures(BuildContext context, List<PickedRfqFile> files) => editPicturesIn(
+  context,
+  files,
+  bytesOf: (f) => f.bytes,
+  nameOf: (f) => f.name,
+  max: RfqLimits.maxUploadBytes,
+  rebuild: (f, bytes, name) => PickedRfqFile(name: name, bytes: bytes, mimeType: 'image/png'),
+);
 
 /// The clock the requirements screens read deadlines against, so a golden can
 /// hold it still.

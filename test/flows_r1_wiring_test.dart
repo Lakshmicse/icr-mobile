@@ -365,9 +365,10 @@ void main() {
       expect(pages(member(), 'Jobs'), isNot(contains('/dashboard/hire')), reason: 'a member who hires for no one');
       expect(pages(member(), 'Learning'), contains('/learning/calendar'));
       expect(pages(member(), 'Marketplace'), contains('/categories'));
-      // Become a Mentor opens the form, as every "Become a mentor" inside the website does (`useBecomeMentorHref`).
-      expect(pages(member(role: 'RECRUITER', companyId: 'c1'), 'Mentorship'), contains('/mentorship/become-a-mentor'));
-      expect(pages(member(role: 'RECRUITER', companyId: 'c1'), 'Mentorship'), isNot(contains('/become-a-mentor')));
+      // No Become a Mentor row (owner, 24 Dec 2026); the form stays the app's own page for My Mentor Profile.
+      final recruiterMentorship = pages(member(role: 'RECRUITER', companyId: 'c1'), 'Mentorship');
+      expect(recruiterMentorship, isNot(contains('/mentorship/become-a-mentor')));
+      expect(recruiterMentorship, isNot(contains('/become-a-mentor')));
     });
 
     test('each new row\'s page is one the app builds itself', () {

@@ -81,6 +81,7 @@ class _ServiceFormState extends State<ServiceForm> {
   Future<void> _pickFile() async {
     setState(() => _uploading = true);
     final stored = await pickAndUpload(
+      context: context,
       pick: widget.pickFile,
       upload: (f) => widget.controller.upload(f, purpose: 'mentor-resource'),
       imageOnly: false,
@@ -100,6 +101,7 @@ class _ServiceFormState extends State<ServiceForm> {
   Future<void> _pickCover() async {
     setState(() => _uploading = true);
     final stored = await pickAndUpload(
+      context: context,
       pick: widget.pickFile,
       upload: (f) => widget.controller.upload(f, purpose: 'mentor-offering'),
       imageOnly: true,
