@@ -43,7 +43,8 @@ class Step {
 class BecomeMentorController extends ChangeNotifier {
   /// [onSessionChanged] is told after a write that can move the member's mentor status (the first save creates the
   /// DRAFT, a submit makes it PENDING, a withdrawal takes it away), so the session (`/auth/me`: `mentorStatus`,
-  /// which the drawer's doors and `canOfferToMentor` read) catches up, as the website's save and submit hooks do.
+  /// which the drawer's Mentorship row and `canOfferToMentor` read) catches up, as the website's save and submit hooks
+  /// do.
   BecomeMentorController(this.repository, {this.onSessionChanged}) {
     profile = Loader(repository.mine, _notify);
     readiness = Loader(repository.readiness, _notify);

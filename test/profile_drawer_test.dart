@@ -16,7 +16,7 @@ import 'package:icr_mobile/features/account/widgets/account_kit.dart' show Cover
 import 'package:icr_mobile/features/profile/profile_drawer.dart';
 import 'package:icr_mobile/features/profile/profile_drawer_data.dart';
 import 'package:icr_mobile/features/shell/app_shell.dart' show AppShell;
-import 'package:icr_mobile/features/workspaces/role_workspaces.dart' show accountMenuFor, startDoorsFor, workspacesFor;
+import 'package:icr_mobile/features/workspaces/role_workspaces.dart' show accountMenuFor, workspacesFor;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
@@ -653,7 +653,6 @@ void main() {
                   drawer: ProfileDrawer(
                     workspaces: workspacesFor(user, opens: (_) => true),
                     account: accountMenuFor(user),
-                    doors: startDoorsFor(user),
                     mentorStatus: user.mentorStatus,
                     onOpenSection: (_, _) {},
                   ),

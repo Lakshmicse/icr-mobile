@@ -27,7 +27,7 @@ void main() {
 
   group('the pages each row opens', () {
     test('Mentorship: My Mentoring for everyone, then the two sides by their website pages, the profile for an '
-        'applicant', () {
+        'applicant, Become a Mentor for anyone who may apply', () {
       const mentor = SessionUser(
         id: 'u2',
         email: 'm@icr.test',
@@ -52,7 +52,9 @@ void main() {
       expect(myMentoringPath, '/mentorship/my');
       expect(mentorEngagementsPath, '/mentorship/my?tab=work');
       expect(mentoringSessionsPath, '/mentorship/my?tab=purchases');
-      expect(paths(member), [myMentoringPath, mentoringSessionsPath]);
+      // A member with no company who may apply: Become a Mentor sits in the row (owner, 24 Dec 2026: the "Explore
+      // more on ICR" block that held it for them was removed).
+      expect(paths(member), [myMentoringPath, mentoringSessionsPath, '/mentorship/become-a-mentor']);
       expect(paths(mentor), [myMentoringPath, mentorEngagementsPath, mentoringSessionsPath]);
       expect(paths(applicant), [myMentoringPath, mentoringSessionsPath, '/mentorship/become-a-mentor']);
     });
@@ -117,7 +119,7 @@ void main() {
       ProfileDrawerController? data,
       double width = 393,
     }) async {
-      // Tall enough for every row, the doors included: a tap on a row below the fold would be lost.
+      // Tall enough for every row: a tap on a row below the fold would be lost.
       tester.view.physicalSize = Size(width * 2.75, 4400);
       tester.view.devicePixelRatio = 2.75;
       addTearDown(tester.view.reset);
@@ -142,7 +144,6 @@ void main() {
               drawer: ProfileDrawer(
                 screens: screens,
                 workspaces: workspacesFor(user, opens: (_) => true),
-                doors: startDoorsFor(user),
                 account: accountMenuFor(user),
                 mentorStatus: user.mentorStatus,
                 currentWorkspace: current,
@@ -167,7 +168,8 @@ void main() {
     }
 
     testWidgets(
-      'acting as yourself: Marketplace, Mentorship, Learning, Jobs, Company (My companies), Account, then the doors',
+      'acting as yourself: Marketplace, Mentorship, Learning, Jobs, Company (My companies), Account, and no "Explore '
+      'more on ICR" block',
       (tester) async {
         await pumpMenu(tester);
         for (final key in ['marketplace', 'mentorship', 'learning', 'jobs', 'account']) {
@@ -175,21 +177,21 @@ void main() {
         }
         // The Company row holds My companies for everyone (owner, 7 Nov 2026: it sat under Account).
         expect(find.byKey(const ValueKey('workspace-company')), findsOneWidget);
-        // The website's "Do more on ICR": a company to hire, sell or buy with, and becoming a mentor.
-        expect(find.text('Explore more on ICR'), findsOneWidget);
-        for (final door in ['create-company', 'hire', 'sell', 'source', 'mentor']) {
-          expect(find.byKey(ValueKey('door-$door')), findsOneWidget, reason: door);
-        }
-        expect(find.text('Create a Company'), findsOneWidget);
-        expect(find.text('Become a Mentor'), findsOneWidget);
-        // Each door says what it does in the website's words (WelcomeCard's intents).
-        for (final caption in [
+        // Owner, 24 Dec 2026: the "Explore more on ICR" block under the rows is removed, its rows and their captions
+        // with it.
+        expect(find.text('Explore more on ICR'), findsNothing);
+        for (final gone in [
+          'Create a Company',
+          'Hire Talent',
+          'Sell to FM Buyers',
+          'Become a Mentor',
+          'Buying, selling and hiring start with a company page.',
           'Create your company page, then post a job.',
           'Create your company page, then list your services.',
           'Search verified suppliers and ask for quotes.',
           'Share your expertise with the next generation.',
         ]) {
-          expect(find.text(caption), findsOneWidget, reason: caption);
+          expect(find.text(gone), findsNothing, reason: gone);
         }
         // The Account row among the main ones; under the rows My Uploads, My Forum, Groups and Settings (the owner's
         // document, 12 Nov 2026, and Groups since 3 Dec 2026, GROUPS.md decision 59; the plans and Refer & Earn are
@@ -217,7 +219,14 @@ void main() {
       },
     );
 
-    testWidgets('acting for a company: the Company row, and no doors', (tester) async {
+    testWidgets('acting as yourself: Become a Mentor is a page of the Mentorship row', (tester) async {
+      await pumpMenu(tester);
+      await tester.tap(find.byKey(const ValueKey('workspace-mentorship')));
+      await tester.pumpAndSettle();
+      expect(find.text('Become a Mentor'), findsOneWidget);
+    });
+
+    testWidgets('acting for a company: the Company row', (tester) async {
       const admin = SessionUser(
         id: 'u3',
         email: 'c@icr.test',
@@ -229,15 +238,6 @@ void main() {
       await pumpMenu(tester, user: admin);
       expect(find.byKey(const ValueKey('workspace-company')), findsOneWidget);
       expect(find.text('Explore more on ICR'), findsNothing);
-      expect(find.byKey(const ValueKey('door-create-company')), findsNothing);
-    });
-
-    testWidgets('a door opens its page and the menu closes', (tester) async {
-      await pumpMenu(tester, screens: {'/account/companies/new': (_) => const Scaffold(body: Text('create company'))});
-      await tester.tap(find.byKey(const ValueKey('door-create-company')));
-      await tester.pumpAndSettle();
-      expect(find.text('create company'), findsOneWidget);
-      expect(find.byType(ProfileDrawer), findsNothing);
     });
 
     testWidgets('a row drops its pages down; a page opens the module on that tab, and the menu closes', (tester) async {

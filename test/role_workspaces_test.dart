@@ -58,7 +58,8 @@ void main() {
       expect(pages(w, 'Company'), ['/account/companies'], reason: 'My companies sits under Company, not Account');
       // The owner's document "Mobile Profile Screen Text Changes" (12 Nov 2026): no search rows (the tabs are
       // those searches); My Requirements and "Enquiries and RFQ" under Marketplace; under Mentorship, My Mentoring and
-      // My Mentoring Sessions for a member who mentors nobody (owner, 7 Dec 2026, decision 2; My Mentoring, 10 Dec).
+      // My Mentoring Sessions for a member who mentors nobody (owner, 7 Dec 2026, decision 2; My Mentoring, 10 Dec),
+      // then Become a Mentor for one who may apply (owner, 24 Dec 2026: it left the removed "Explore more on ICR").
       expect(pages(w, 'Jobs'), ['/career/applications', '/career/saved']);
       // My Calendar, the learner's class calendar (11 Dec 2026, P13).
       expect(pages(w, 'Learning'), [
@@ -67,7 +68,7 @@ void main() {
         '/learning/attempts',
         '/learning/certificates',
       ]);
-      expect(pages(w, 'Mentorship'), ['/mentorship/my', '/mentorship/my?tab=purchases']);
+      expect(pages(w, 'Mentorship'), ['/mentorship/my', '/mentorship/my?tab=purchases', '/mentorship/become-a-mentor']);
       // Categories, the category browser for every member (11 Dec 2026, MART-9).
       expect(pages(w, 'Marketplace'), ['/manage/requirements', '/rfq', '/categories']);
       expect(w.firstWhere((x) => x.label == 'Jobs').sections.single.items.map((i) => i.label), [
@@ -83,6 +84,7 @@ void main() {
       expect(w.firstWhere((x) => x.label == 'Mentorship').sections.single.items.map((i) => i.label), [
         'My Mentoring',
         'My Mentoring Sessions',
+        'Become a Mentor',
       ]);
       expect(w.firstWhere((x) => x.label == 'Marketplace').sections.single.items.map((i) => i.label), [
         'My Requirements',
@@ -98,107 +100,6 @@ void main() {
         '/refer/credits',
       ]);
     });
-
-    test('the doors for a member acting as themselves: a company to hire, sell or buy with, and mentoring', () {
-      final doors = startDoorsFor(user('PROFESSIONAL', companyId: null));
-      expect(doors.map((d) => d.key), ['create-company', 'hire', 'sell', 'source', 'mentor']);
-      expect(doors.map((d) => d.path), [
-        '/account/companies/new',
-        '/account/companies/new?role=COMPANY_ADMIN',
-        '/account/companies/new?role=VENDOR',
-        '/vendors',
-        '/mentorship/become-a-mentor',
-      ]);
-      // Someone who applied, or mentors, is not pitched mentoring again.
-      expect(
-        startDoorsFor(user('PROFESSIONAL', companyId: null, mentorStatus: 'PENDING')).map((d) => d.key),
-        isNot(contains('mentor')),
-      );
-      // Acting for a company, the company's workspace is the doors; staff have none.
-      expect(startDoorsFor(user('PROFESSIONAL')), isEmpty);
-      expect(startDoorsFor(user('SUPER_ADMIN', companyId: null)), isEmpty);
-    });
-
-    test("the doors' words are the website's (WelcomeCard intents, nav label, mentorship card)", () {
-      final doors = {for (final d in startDoorsFor(user('PROFESSIONAL', companyId: null))) d.key: d};
-      expect(doors['hire']!.label, 'Hire Talent');
-      expect(doors['hire']!.caption, 'Create your company page, then post a job.');
-      expect(doors['sell']!.label, 'Sell to FM Buyers');
-      expect(doors['sell']!.caption, 'Create your company page, then list your services.');
-      expect(doors['source']!.label, 'Marketplace');
-      expect(doors['source']!.caption, 'Search verified suppliers and ask for quotes.');
-      expect(doors['mentor']!.label, 'Become a Mentor');
-      expect(doors['mentor']!.caption, 'Share your expertise with the next generation.');
-    });
-
-    test("who sees the doors is the website's isUndecidedPerson: no staff role, no company in use", () {
-      // PLATFORM_ROLES: none of ICR's staff, whichever role and whether or not they hold a company.
-      for (final role in ['SUPER_ADMIN', 'LEARNING_ADMIN', 'PARTNER_ADMIN']) {
-        expect(startDoorsFor(user(role, companyId: null)), isEmpty, reason: role);
-        expect(startDoorsFor(user(role)), isEmpty, reason: '$role with a company');
-      }
-      // A member acting for a company has its workspace, not the doors, whatever the hat.
-      for (final role in [
-        'COMPANY_ADMIN',
-        'VENDOR',
-        'BUYER',
-        'RECRUITER',
-        'BRANCH_ADMIN',
-        'HIRING_MANAGER',
-        'PROFESSIONAL',
-      ]) {
-        expect(startDoorsFor(user(role)), isEmpty, reason: role);
-      }
-      // Everyone else acting as themselves is offered them (a seller or buyer account with no company yet too).
-      for (final role in ['PROFESSIONAL', 'VENDOR', 'BUYER']) {
-        expect(startDoorsFor(user(role, companyId: null)).map((d) => d.key), contains('hire'), reason: role);
-      }
-    });
-
-    test(
-      'the mentor door is for a member who may apply (canOfferToMentor): not a mentor, an applicant or a mentor of someone',
-      () {
-        List<String> keys(SessionUser u) => startDoorsFor(u).map((d) => d.key).toList();
-        expect(keys(user('PROFESSIONAL', companyId: null)), contains('mentor'));
-        for (final status in ['DRAFT', 'PENDING', 'REJECTED', 'APPROVED', 'PAUSED']) {
-          expect(
-            keys(user('PROFESSIONAL', companyId: null, mentorStatus: status)),
-            isNot(contains('mentor')),
-            reason: status,
-          );
-        }
-        const mentorOfSomeone = SessionUser(
-          id: 'm',
-          email: 'm@icr.test',
-          firstName: 'M',
-          lastName: 'M',
-          role: 'PROFESSIONAL',
-          mentorsSomeone: true,
-        );
-        expect(keys(mentorOfSomeone), isNot(contains('mentor')));
-        // The other doors stay.
-        expect(keys(mentorOfSomeone), ['create-company', 'hire', 'sell', 'source']);
-      },
-    );
-
-    test(
-      'no door registers anyone for a role only an invite gives (recruiter, hiring manager, office admin, partner admin)',
-      () {
-        final words = [
-          for (final d in startDoorsFor(user('PROFESSIONAL', companyId: null))) ...[d.label, d.caption, d.path],
-        ].join(' ').toLowerCase();
-        for (final role in [
-          'recruiter',
-          'hiring manager',
-          'office admin',
-          'branch',
-          'partner admin',
-          'learning admin',
-        ]) {
-          expect(words, isNot(contains(role)), reason: role);
-        }
-      },
-    );
 
     test('a listed mentor adds My Mentor Engagements under Mentorship, after My Mentoring (owner, 10 Dec 2026)', () {
       final w = workspacesFor(user('PROFESSIONAL', companyId: null, mentorStatus: 'APPROVED'), opens: everything);
@@ -315,24 +216,45 @@ void main() {
       expect(pages(manager, 'Jobs'), isNot(contains('/manage/jobs')));
     });
 
-    test('someone acting for a company who may mentor is offered Become a mentor under Mentorship', () {
-      // The website's sidebar row (`canOfferToMentor`); a member acting as themselves has the door instead.
+    test('anyone who may mentor is offered Become a Mentor under Mentorship, with or without a company', () {
+      // The website's sidebar row (`canOfferToMentor`). Owner, 24 Dec 2026: the "Explore more on ICR" block that held
+      // it for a member acting as themselves was removed, so the row offers it to them too.
       // It opens the form, as the website's console row and every "Become a mentor" button (`useBecomeMentorHref`);
       // the page about mentoring on ICR is for a link from outside the app.
-      expect(
-        pages(workspacesFor(user('RECRUITER'), opens: everything), 'Mentorship').last,
-        '/mentorship/become-a-mentor',
-      );
+      List<String> labels(SessionUser u) {
+        final mentorship = workspacesFor(u, opens: everything).firstWhere((x) => x.label == 'Mentorship');
+        return [for (final i in mentorship.sections.single.items) i.label];
+      }
+
+      for (final u in [user('RECRUITER'), user('COMPANY_ADMIN'), user('PROFESSIONAL', companyId: null)]) {
+        expect(pages(workspacesFor(u, opens: everything), 'Mentorship').last, '/mentorship/become-a-mentor');
+        expect(labels(u).last, 'Become a Mentor', reason: '${u.role}, company ${u.companyId}');
+      }
       expect(
         pages(workspacesFor(user('COMPANY_ADMIN', mentorStatus: 'PENDING'), opens: everything), 'Mentorship').last,
         '/mentorship/become-a-mentor',
         reason: 'an applicant sees My mentor profile, the same page',
       );
-      final w = workspacesFor(user('COMPANY_ADMIN'), opens: everything);
-      expect(w.firstWhere((x) => x.label == 'Mentorship').sections.single.items.last.label, 'Become a Mentor');
+      // Not offered to someone who applied (in any state) or who mentors already.
+      for (final status in ['DRAFT', 'PENDING', 'REJECTED', 'APPROVED', 'PAUSED']) {
+        expect(
+          labels(user('PROFESSIONAL', companyId: null, mentorStatus: status)),
+          isNot(contains('Become a Mentor')),
+          reason: status,
+        );
+      }
+      const mentorOfSomeone = SessionUser(
+        id: 'm',
+        email: 'm@icr.test',
+        firstName: 'M',
+        lastName: 'M',
+        role: 'PROFESSIONAL',
+        mentorsSomeone: true,
+      );
+      expect(labels(mentorOfSomeone), isNot(contains('Become a Mentor')));
       expect(
         pages(workspacesFor(user('PROFESSIONAL', companyId: null), opens: everything), 'Mentorship'),
-        allOf(isNot(contains('/mentorship/become-a-mentor')), isNot(contains('/become-a-mentor'))),
+        isNot(contains('/become-a-mentor')),
       );
     });
 

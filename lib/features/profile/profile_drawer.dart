@@ -55,7 +55,6 @@ class ProfileDrawer extends StatefulWidget {
     this.onOpenSection,
     this.mentorStatus,
     this.currentWorkspace,
-    this.doors = const [],
   });
 
   static const width = 307.0;
@@ -94,10 +93,6 @@ class ProfileDrawer extends StatefulWidget {
   /// The row drawn as the one the member is in; by default the row of the tab on screen (Learning on the Learning
   /// tab), none on Home.
   final String? currentWorkspace;
-
-  /// With [workspaces]: the website's "Do more on ICR" doors for a member acting as themselves ([startDoorsFor]) —
-  /// create a company (to hire, sell or buy), become a mentor. Empty for anyone else.
-  final List<StartDoor> doors;
 
   @override
   State<ProfileDrawer> createState() => _ProfileDrawerState();
@@ -242,8 +237,6 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
     return n.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
   }
 
-  static const _sectionGrey = Color(0xFF727781);
-
   /// The member's rows, then My Uploads, My Forum, Groups and Settings. No Sign Out here: it is in Settings (owner,
   /// 5 Nov 2026).
   List<Widget> _menu(List<Workspace> rows, ProfileDrawerData data) {
@@ -274,21 +267,9 @@ class _ProfileDrawerState extends State<ProfileDrawer> {
               onTap: () => _openSectionAt(w.sections.single, j),
             ),
       ],
-      if (widget.doors.isNotEmpty) ...[
-        const _Rule(inset: 0, gap: 8),
-        // "Do more on ICR" until 12 Nov 2026 (the owner's dashboards document).
-        const _SectionHeading('Explore more on ICR'),
-        for (final (i, d) in widget.doors.indexed) ...[
-          if (i > 0) const _Rule(),
-          _DoorRow(
-            key: ValueKey('door-${d.key}'),
-            icon: d.icon,
-            label: d.label,
-            caption: d.caption,
-            onTap: () => _open(d.path),
-          ),
-        ],
-      ],
+      // No "Explore more on ICR" block under the rows (owner, 24 Dec 2026: removed). Its doors are elsewhere: creating
+      // a company (to hire, sell or buy) is in My Companies, the Market Place is its own row, and Become a Mentor is in
+      // the Mentorship row for everyone who may apply.
       // Under the rows: the member's own content, then Settings (the owner's document "Mobile Profile Screen Text
       // Changes", 12 Nov 2026: "My Uploads, My Forum, Settings" in place of Saved Items and Settings). My Uploads is
       // the documents they put in the library, My Forum the discussions and polls they posted — each to edit or
@@ -1210,19 +1191,6 @@ class _Rule extends StatelessWidget {
   );
 }
 
-/// A block's heading: small capitals in light grey, as LinkedIn heads a group.
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
-    child: Text(text, style: AppText.workSans(11, FontWeight.w700, _ProfileDrawerState._sectionGrey, spacing: 0.4)),
-  );
-}
-
 /// A row of the menu (6 Nov 2026, LinkedIn-like): a plain icon, its name, and what is live beside it or a chevron,
 /// on white with no tile or fill. The row of the tab on screen reads in ICR blue.
 class _MenuRow extends StatelessWidget {
@@ -1340,57 +1308,6 @@ class _SubRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// A door for a member acting as themselves: its name over a one-line caption, as the website's nudge puts it.
-class _DoorRow extends StatelessWidget {
-  const _DoorRow({super.key, required this.icon, required this.label, required this.caption, required this.onTap});
-
-  final IconData icon;
-  final String label;
-  final String caption;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 16, 10),
-          child: Row(
-            children: [
-              Icon(icon, size: 22, color: _MenuRow.iconGrey),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: AppText.plexSans(12.5, FontWeight.w600, _MenuRow.ink, lineHeight: 18),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      caption,
-                      style: AppText.plexSans(11, FontWeight.w400, _ProfileDrawerState._sectionGrey, lineHeight: 16),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              const _RowChevron(),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
