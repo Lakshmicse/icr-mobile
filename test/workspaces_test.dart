@@ -27,7 +27,7 @@ void main() {
 
   group('the pages each row opens', () {
     test('Mentorship: My Mentoring for everyone, then the two sides by their website pages, the profile for an '
-        'applicant, Become a Mentor for anyone who may apply', () {
+        'applicant, and no Become a Mentor', () {
       const mentor = SessionUser(
         id: 'u2',
         email: 'm@icr.test',
@@ -52,9 +52,9 @@ void main() {
       expect(myMentoringPath, '/mentorship/my');
       expect(mentorEngagementsPath, '/mentorship/my?tab=work');
       expect(mentoringSessionsPath, '/mentorship/my?tab=purchases');
-      // A member with no company who may apply: Become a Mentor sits in the row (owner, 24 Dec 2026: the "Explore
-      // more on ICR" block that held it for them was removed).
-      expect(paths(member), [myMentoringPath, mentoringSessionsPath, '/mentorship/become-a-mentor']);
+      // A member who may apply gets no Become a Mentor in the row (owner, 24 Dec 2026: "Remove Become a Mentor from
+      // the Mentorship row"); they apply from the Mentorship page's banner. An applicant keeps My Mentor Profile.
+      expect(paths(member), [myMentoringPath, mentoringSessionsPath]);
       expect(paths(mentor), [myMentoringPath, mentorEngagementsPath, mentoringSessionsPath]);
       expect(paths(applicant), [myMentoringPath, mentoringSessionsPath, '/mentorship/become-a-mentor']);
     });
@@ -219,11 +219,13 @@ void main() {
       },
     );
 
-    testWidgets('acting as yourself: Become a Mentor is a page of the Mentorship row', (tester) async {
+    testWidgets('the Mentorship row opens My Mentoring and its sessions, and no Become a Mentor', (tester) async {
+      // Owner, 24 Dec 2026: "Remove Become a Mentor from the Mentorship row".
       await pumpMenu(tester);
       await tester.tap(find.byKey(const ValueKey('workspace-mentorship')));
       await tester.pumpAndSettle();
-      expect(find.text('Become a Mentor'), findsOneWidget);
+      expect(find.text('My Mentoring Sessions'), findsOneWidget);
+      expect(find.text('Become a Mentor'), findsNothing);
     });
 
     testWidgets('acting for a company: the Company row', (tester) async {
