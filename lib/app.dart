@@ -333,9 +333,6 @@ class _Home extends StatelessWidget {
                         ? null
                         : workspacesFor(user!, opens: (path) => workspaceOpens(path, screens)),
                     account: user == null ? const AccountMenu() : accountMenuFor(user!),
-                    // The website's "Do more on ICR" for a member acting as themselves: a company to hire, sell or buy
-                    // with, and becoming a mentor (owner, 6 Nov 2026).
-                    doors: user == null ? const [] : startDoorsFor(user!),
                     mentorStatus: user?.mentorStatus,
                     onOpenSection: (section, i) =>
                         openWorkspaceSection(shellContext, section, index: i, viewer: _viewer),

@@ -18,8 +18,7 @@ import 'workspaces.dart';
 /// * **Account** (6 Nov 2026) — the member's membership pages and Refer & Earn, the website's Account workspace.
 ///
 /// The Company row holds the company the member runs, and "My companies" for everyone (owner, 7 Nov 2026: "Company
-/// is displayed under account. Should be under Company"); a member acting as themselves also gets the website's
-/// "Do more on ICR" doors ([startDoorsFor]).
+/// is displayed under account. Should be under Company"), where a company is created to hire, sell or buy with.
 ///
 /// ICR staff get their consoles instead of the member's rows (Engage, Learn, Content, Admin; the website leaves the
 /// member's workspaces out for them). Only pages the app shows as its own screens are listed ([opens]): a page that
@@ -126,12 +125,12 @@ List<Workspace> workspacesFor(SessionUser user, {required bool Function(String p
       const WorkspaceItem('My Mentoring Sessions', Icons.event_note_outlined, mentoringSessionsPath),
       if (hasMentorApplication(user))
         const WorkspaceItem('My Mentor Profile', Icons.how_to_reg_outlined, '/mentorship/become-a-mentor')
-      // The website's sidebar offers "Become a mentor" to anyone who may apply (`canOfferToMentor`); someone
-      // acting for a company has no "Do more on ICR" door for it, so it sits here for them.
+      // The website's sidebar offers "Become a mentor" to anyone who may apply (`canOfferToMentor`), and so does this
+      // row, with or without a company (owner, 24 Dec 2026: the "Explore more on ICR" block that held it for a member
+      // acting as themselves was removed).
       // It opens the form, as the website's console row and every "Become a mentor" button do (`useBecomeMentorHref`,
-      // `nav.ts`), and as the Start door below does. The page about mentoring on ICR (`/become-a-mentor`) is for a
-      // link from outside the app.
-      else if (!actsAsMentor(user) && forCompany && canOfferToMentor(user))
+      // `nav.ts`). The page about mentoring on ICR (`/become-a-mentor`) is for a link from outside the app.
+      else if (!actsAsMentor(user) && canOfferToMentor(user))
         const WorkspaceItem('Become a Mentor', Icons.volunteer_activism_outlined, '/mentorship/become-a-mentor'),
     ]);
 
@@ -220,77 +219,6 @@ class AccountMenu {
 }
 
 AccountMenu accountMenuFor(SessionUser user) => isStaff(user) ? const AccountMenu.staff() : const AccountMenu();
-
-/// A door on the menu for a person acting as themselves: what they can become on ICR, and how.
-class StartDoor {
-  const StartDoor(this.key, this.label, this.caption, this.icon, this.path);
-
-  final String key;
-  final String label;
-
-  /// One line under the name, as the website's nudge explains each door.
-  final String caption;
-  final IconData icon;
-
-  /// The website page the door opens (the app's own screen for it).
-  final String path;
-}
-
-/// The website's "Do more on ICR" (`DIRECTION_INTENTS`, `ExploreServicesCard`) as menu rows for a member acting
-/// as themselves — buying, selling and hiring all begin with a company page, so those doors open the create-company
-/// screen as the website's `/account/companies/new?role=` links do — plus becoming a mentor for someone who may
-/// (`canOfferToMentor`). Nothing for a member acting for a company (its workspace is their doors) or for ICR staff:
-/// the website's `isUndecidedPerson` (`!PLATFORM_ROLES.includes(role) && !companyId`).
-///
-/// The captions are the website's own words (`WelcomeCard`'s intent bodies, `home.WelcomeCard.intents.*`). Its other
-/// three doors — Find work, Learn and get certified, Find a mentor — are the menu's Jobs, Learning and Mentorship
-/// rows, which every member has above these, so they are not listed twice. "Create a company" is the app's own first
-/// door (the website's intents say the same: buying, selling and hiring all begin with a company page); "Become a
-/// mentor" is the website's mentorship card (`SidebarMentorCard`, "Share your expertise with the next generation."),
-/// which it shows only to a member who may apply. Being a recruiter, hiring manager, office admin or partner
-/// administrator is no door: those roles come only from a company admin's team invite (`INVITE_ONLY_ROLES`,
-/// `INVITABLE_ROLES`), so nothing here offers to register for one.
-List<StartDoor> startDoorsFor(SessionUser user) {
-  if (isStaff(user) || user.companyId != null) return const [];
-  return [
-    const StartDoor(
-      'create-company',
-      'Create a Company',
-      'Buying, selling and hiring start with a company page.',
-      LucideIcons500.building2,
-      '/account/companies/new',
-    ),
-    const StartDoor(
-      'hire',
-      'Hire Talent',
-      'Create your company page, then post a job.',
-      LucideIcons500.userPlus,
-      '/account/companies/new?role=COMPANY_ADMIN',
-    ),
-    const StartDoor(
-      'sell',
-      'Sell to FM Buyers',
-      'Create your company page, then list your services.',
-      LucideIcons500.store,
-      '/account/companies/new?role=VENDOR',
-    ),
-    const StartDoor(
-      'source',
-      'Marketplace',
-      'Search verified suppliers and ask for quotes.',
-      LucideIcons500.search,
-      '/vendors',
-    ),
-    if (canOfferToMentor(user))
-      const StartDoor(
-        'mentor',
-        'Become a Mentor',
-        'Share your expertise with the next generation.',
-        LucideIcons500.handshake,
-        '/mentorship/become-a-mentor',
-      ),
-  ];
-}
 
 // --- The website's rows (`NAV_ITEM` in `nav.ts`) ---------------------------------------------------------------------
 
