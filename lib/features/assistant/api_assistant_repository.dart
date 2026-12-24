@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import '../../core/api/api_client.dart';
 import 'assistant_models.dart';
 import 'assistant_repository.dart';
+import '../../core/store_rules.dart';
 
 /// Saathi over the API: `POST /ai/chat`, a public route. The reply streams as server-sent events (`{delta}`
 /// frames, then one `{actions}` frame, then `[DONE]`; `{error: true}` when the reply failed midway), as the
@@ -139,6 +140,10 @@ class ApiAssistantRepository implements AssistantRepository {
 
   static List<QuickAction> _actions(List<dynamic> raw) => [
     for (final a in raw)
-      if (a is Map && '${a['href'] ?? ''}'.isNotEmpty) QuickAction.fromJson(Map<String, dynamic>.from(a)),
+      // The App Store build offers no plans page under a reply ([StoreRules.isPlanOffer]).
+      if (a is Map &&
+          '${a['href'] ?? ''}'.isNotEmpty &&
+          (StoreRules.offersPlans || !StoreRules.isPlanOffer('${a['href']}')))
+        QuickAction.fromJson(Map<String, dynamic>.from(a)),
   ];
 }

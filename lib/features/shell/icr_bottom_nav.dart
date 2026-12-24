@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
-import 'nav_icons.dart';
+import 'nav_web_icons.dart';
 
 /// The shell's tabs. The shell's IndexedStack holds them in this order (Discover, a sheet, last); the open tab is saved
 /// by name (`RestorableEnum`), so a tab added in the middle never shifts an old saved one. Forums and Marketplace are
@@ -24,14 +24,16 @@ extension AppTabLabel on AppTab {
 }
 
 /// The bar's colours. [IcrBottomNav.ink] picks one of the two; nothing else in the bar changes with it: the hairline,
-/// the 3 dp line's place, the labels' size and the red count stay as they are.
+/// the 3 dp line's place, the labels' size and the red count stay as they are. The website's icons ([NavWebGlyph],
+/// since 23 Dec 2026) are drawn in one colour, as on the website, so neither ink has a second tone any more (the
+/// painted glyphs of 18 to 22 Dec had one).
 enum NavInk {
   /// LinkedIn's (owner's call, 27 Oct 2026; the bar's look): 90 % black for the open tab and the line over it, 60 % for
-  /// the rest, and the filled glyph's second tone a lighter grey of the same black ([NavIcon.greyAccentOf]).
+  /// the rest.
   linkedIn(active: Color(0xE6000000), inactive: Color(0x99000000)),
 
   /// ICR blue, as Codex drew the bar on 17 Dec 2026, kept as the owner's alternative: ICR blue for the open tab and the
-  /// line over it, slate blue-grey for the rest, and a light-blue second tone ([NavIcon.blueAccentOf]).
+  /// line over it, slate blue-grey for the rest.
   icrBlue(active: AppColors.primary, inactive: Color(0xFF546479));
 
   const NavInk({required this.active, required this.inactive});
@@ -41,12 +43,6 @@ enum NavInk {
 
   /// Every other tab's glyph and label.
   final Color inactive;
-
-  /// A filled glyph's second tone ([NavIcon.accent]) in [ink].
-  Color accentOf(Color ink) => switch (this) {
-    NavInk.linkedIn => NavIcon.greyAccentOf(ink),
-    NavInk.icrBlue => NavIcon.blueAccentOf(ink),
-  };
 }
 
 /// The bottom bar, drawn like LinkedIn's on Android (owner's call, 27 Oct 2026; measured from their phone's
@@ -77,10 +73,12 @@ enum NavInk {
 ///
 /// My Network carries LinkedIn's red count of the invitations waiting ([networkBadge], hidden at 0, [NavBadge]).
 ///
-/// The six glyphs are one painted family since 18 Dec 2026 ([NavIcon], `nav_icons.dart`: the owner asked Codex on
-/// 17 Dec for a "premium" redesign of icons that looked "odd"), drawn in the bar's ink ([ink]), never taken from
-/// `material_symbols_icons`: a release build tree-shakes every icon font, and the subset it cut from that package's
-/// variable fonts drew `school` and `group` as nothing on a phone while the debug build drew them (27 Oct 2026).
+/// The six glyphs are the website's line icons since 23 Dec 2026 ([NavWebGlyph], `nav_web_icons.dart`; owner: "Copy
+/// the Web icons in the bottom navigation bar ."): the designer's SVGs the website's bar draws, in `assets/nav/`, drawn
+/// in the bar's ink ([ink]) at the designer's own size in a 24 dp box. From 18 to 22 Dec 2026 they were a painted
+/// family (`NavIcon`, `nav_icons.dart`, Codex's "premium" redesign of 17 Dec). Never `material_symbols_icons`: a
+/// release build tree-shakes every icon font, and the subset it cut from that package's variable fonts drew `school`
+/// and `group` as nothing on a phone while the debug build drew them (27 Oct 2026).
 class IcrBottomNav extends StatelessWidget {
   const IcrBottomNav({super.key, required this.current, required this.onSelect, this.networkBadge});
 
@@ -91,8 +89,8 @@ class IcrBottomNav extends StatelessWidget {
   static const height = 52.0;
 
   /// THE switch for the bar's colours: [NavInk.linkedIn], LinkedIn's greys (the owner's call of 27 Oct 2026), or
-  /// [NavInk.icrBlue], the ICR blue Codex drew on 17 Dec 2026. It sets [active], [inactive] and the filled glyph's
-  /// second tone; change this one line to switch (docs/screens/bottom_nav.md says what else to redo).
+  /// [NavInk.icrBlue], the ICR blue Codex drew on 17 Dec 2026. It sets [active] and [inactive]; change this one line to
+  /// switch (docs/screens/bottom_nav.md says what else to redo).
   static const ink = NavInk.linkedIn;
 
   /// The open tab's glyph and label, and the line over it, in [ink].
@@ -130,7 +128,7 @@ class IcrBottomNav extends StatelessWidget {
   ];
 
   /// The box a glyph is drawn in: a tab is never narrower ("Jobs" is a shorter word than its briefcase is wide).
-  static const glyphWidth = NavIcon.extent;
+  static const glyphWidth = NavWebGlyph.extent;
 
   /// What a screen reader hears for [tab] with [badge] invitations waiting: "My Network, 3 new invitations".
   static String semanticLabelOf(AppTab tab, int badge) {
@@ -222,8 +220,8 @@ class _NavItem extends StatelessWidget {
             Positioned(
               top: 7,
               child: SizedBox(
-                width: NavIcon.extent,
-                height: NavIcon.extent,
+                width: NavWebGlyph.extent,
+                height: NavWebGlyph.extent,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -255,23 +253,22 @@ class _NavItem extends StatelessWidget {
     );
   }
 
-  /// Filled for the open tab, the outline for the rest: the painted family (`nav_icons.dart`) in the bar's ink, with
-  /// the ink's second tone.
+  /// Filled for the open tab, the outline for the rest: the website's icons (`nav_web_icons.dart`) in the bar's ink.
   Widget _icon(Color color) => switch (tab) {
-    AppTab.home => _painted(NavGlyph.home, color),
-    AppTab.learning => _painted(NavGlyph.learning, color),
-    AppTab.mentorship => _painted(NavGlyph.mentorship, color),
-    AppTab.network => _painted(NavGlyph.network, color),
-    AppTab.jobs => _painted(NavGlyph.jobs, color),
-    AppTab.discover => _painted(NavGlyph.discover, color),
-    // Forums and Marketplace have no slot in [IcrBottomNav.tabs] (Marketplace since 15 Dec 2026) and no glyph in the
-    // family; their Material pairs stay, so a slot given back still draws (it would want a painted glyph then).
+    AppTab.home => _web(NavWebIcon.home, color),
+    AppTab.learning => _web(NavWebIcon.learning, color),
+    AppTab.mentorship => _web(NavWebIcon.mentorship, color),
+    AppTab.network => _web(NavWebIcon.network, color),
+    AppTab.jobs => _web(NavWebIcon.jobs, color),
+    AppTab.discover => _web(NavWebIcon.discover, color),
+    // Forums and Marketplace have no slot in [IcrBottomNav.tabs] (Marketplace since 15 Dec 2026). The website has a
+    // line icon for each (`forum`, `marketplace`), not copied while they have no slot; their Material pairs stay, so a
+    // slot given back still draws (it would want the website's pair then).
     AppTab.forums => Icon(selected ? Icons.forum_rounded : Icons.forum_outlined, size: 24, color: color),
     AppTab.marketplace => Icon(selected ? Icons.storefront_rounded : Icons.storefront_outlined, size: 24, color: color),
   };
 
-  Widget _painted(NavGlyph glyph, Color color) =>
-      NavIcon(glyph, color: color, filled: selected, accent: IcrBottomNav.ink.accentOf(color));
+  Widget _web(NavWebIcon icon, Color color) => NavWebGlyph(icon, color: color, filled: selected);
 }
 
 /// LinkedIn's red count on a bar glyph (`li/network/n10-home-bar-badge`, Notifications showing "14"; 2.625 px per dp):

@@ -444,9 +444,10 @@ class ApplicantRow extends StatelessWidget {
   static const scheduleItem = 'SCHEDULE';
 
   /// The menu's entries, in the order the applicant's Next Step card puts them (`applicantNextStepButtons`, less Make an
-  /// Offer, which the menu does not offer), then Reject last: at Interview Schedule Interview leads, as on the page
-  /// (the owner's call of 14 Dec 2026). A row cannot see a round already held, so where the page leads with Make an
-  /// Offer the menu still leads with Schedule Interview.
+  /// Offer, which the menu does not offer), then Reject last: at Interview Schedule Interview leads until a round is
+  /// booked (the owner's call of 14 Dec 2026), then Move to Offer (as the website, 22 Dec), as on the page. A row sees
+  /// only a round still to come, so once a round has been held with none booked, where the page leads with Move to
+  /// Offer, the menu leads with Schedule Interview.
   static List<String> menuEntries(Applicant a, {required bool canSchedule}) {
     final moves = stageMoves[a.stage] ?? const <String>[];
     final buttons = applicantNextStepButtons(

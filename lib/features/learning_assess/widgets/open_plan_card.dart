@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/store_rules.dart';
 import '../../../core/theme/app_colors.dart';
 import '../assess_format.dart';
 import '../assess_models.dart';
@@ -57,7 +58,8 @@ class OpenPlanCard extends StatelessWidget {
     final pick = state == PlaceState.pick;
     final upgrade = _exam ? access.mockUpgradePlan : access.upgradePlan;
     // No plan that would open a mock exam: no upgrade link on its page.
-    final offerPlans = !_exam || upgrade != null;
+    // Never in the App Store build, which offers no plan (see [StoreRules.offersPlans]).
+    final offerPlans = StoreRules.offersPlans && (!_exam || upgrade != null);
     final noun = _exam ? 'mock exam' : 'course';
     final left = places.left ?? 0;
     final planLine = limit == 0

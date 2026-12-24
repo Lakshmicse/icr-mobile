@@ -115,7 +115,6 @@ void main() {
                   key: scaffold,
                   drawer: ProfileDrawer(
                     workspaces: workspacesFor(user, opens: (_) => true),
-                    doors: startDoorsFor(user),
                     account: accountMenuFor(user),
                     mentorStatus: user.mentorStatus,
                     onOpenSection: (_, _) {},

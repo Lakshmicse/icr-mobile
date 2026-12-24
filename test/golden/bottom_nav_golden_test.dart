@@ -6,10 +6,15 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/features/shell/icr_bottom_nav.dart';
+import 'package:icr_mobile/features/shell/nav_web_icons.dart';
 import '../helpers/fonts.dart';
 
 void main() {
-  setUpAll(loadAppFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    // The bar's icons are parsed off the main isolate, which the fake clock never waits for.
+    await NavWebIcon.precache();
+  });
 
   testWidgets('all six bottom bar selections at phone width', (tester) async {
     const width = 390.0;

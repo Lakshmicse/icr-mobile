@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/store_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/util/links.dart' show showMessage;
 import '../../core/widgets/section_heading.dart';
@@ -432,10 +433,12 @@ class _Summary extends StatelessWidget {
     final notes = <Widget>[
       Text(s.sentThisWeek == 0 ? 'None sent this week' : '${s.sentThisWeek} sent this week', style: CareerText.meta),
       if (viewed == null)
-        Text(
-          'View plans to see when recruiters open your application',
-          style: CareerText.meta.copyWith(color: AppColors.primary),
-        )
+        StoreRules.offersPlans
+            ? Text(
+                'View plans to see when recruiters open your application',
+                style: CareerText.meta.copyWith(color: AppColors.primary),
+              )
+            : Text('Not included in your plan', style: CareerText.meta)
       else
         Text(viewed == 0 ? 'Not opened yet' : 'Opened by a recruiter', style: CareerText.meta),
       Text(
@@ -470,7 +473,7 @@ class _Summary extends StatelessWidget {
                         padding: EdgeInsets.symmetric(vertical: 3),
                         child: Icon(LucideIcons.lock, size: 20, color: AppColors.outline),
                       ),
-                      () => links.openSite(context, '/career/plans'),
+                      StoreRules.offersPlans ? () => links.openSite(context, '/career/plans') : () {},
                     )
                   : figure('summary-viewed', 'Viewed', Text('$viewed', style: number), () {}),
               figure(
@@ -680,15 +683,20 @@ class LockedTimelineNotice extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'The full application timeline and recruiter read receipts are part of Career Plus.',
+              StoreRules.offersPlans
+                  ? 'The full application timeline and recruiter read receipts are part of Career Plus.'
+                  : "The full application timeline and recruiter read receipts aren't included in your plan.",
               style: CareerText.body.copyWith(color: AppColors.onSurface),
             ),
           ),
-          TextButton(
-            key: const ValueKey('locked-upgrade'),
-            onPressed: onUpgrade,
-            child: Text('Upgrade', style: CareerText.link),
-          ),
+          if (StoreRules.offersPlans)
+            TextButton(
+              key: const ValueKey('locked-upgrade'),
+              onPressed: onUpgrade,
+              child: Text('Upgrade', style: CareerText.link),
+            )
+          else
+            const SizedBox(width: 6),
         ],
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/store_rules.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/section_heading.dart';
 import '../mentorship_models.dart';
@@ -38,8 +39,10 @@ class MatchedShelf extends StatelessWidget {
   final void Function(Mentor)? onSave;
   final String? viewerId;
 
-  /// Whether the block has anything to draw.
-  static bool shows({required List<Mentor> mentors, required bool locked}) => locked || mentors.isNotEmpty;
+  /// Whether the block has anything to draw. The locked line is a plan upsell, which the App Store build leaves out
+  /// (see [StoreRules.offersPlans]).
+  static bool shows({required List<Mentor> mentors, required bool locked}) =>
+      locked ? StoreRules.offersPlans : mentors.isNotEmpty;
 
   @override
   Widget build(BuildContext context) {

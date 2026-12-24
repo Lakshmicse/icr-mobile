@@ -278,9 +278,10 @@ void main() {
       expect(pagesOf(member(mentorStatus: 'PENDING', mentorsSomeone: true)), [hub, engagements, mySessions, profile]);
       // A draft with nobody mentored.
       expect(pagesOf(member(mentorStatus: 'DRAFT')), [hub, mySessions, profile]);
-      // A mentee or a buyer, acting as themselves.
-      expect(pagesOf(member()), [hub, mySessions]);
-      // Neither, acting for a company and allowed to apply.
+      // A mentee or a buyer, acting as themselves and allowed to apply (owner, 24 Dec 2026: Become a Mentor left the
+      // removed "Explore more on ICR" block for this row).
+      expect(pagesOf(member()), [hub, mySessions, become]);
+      // The same, acting for a company.
       expect(pagesOf(member(role: 'BUYER', companyId: 'c-kestrel')), [hub, mySessions, become]);
       // Nobody is offered the Mentor Dashboard any more: it became My Mentoring's Overview.
       for (final u in [aarav, member(), member(mentorStatus: 'PAUSED')]) {

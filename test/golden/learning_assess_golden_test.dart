@@ -12,6 +12,7 @@ import 'package:icr_mobile/features/learning_assess/assess_models.dart';
 import 'package:icr_mobile/features/learning_assess/assessment_screen.dart';
 import 'package:icr_mobile/features/learning_assess/mock_tests_screen.dart';
 import 'package:icr_mobile/features/shell/shell_page.dart';
+import 'package:icr_mobile/features/shell/nav_web_icons.dart';
 
 import '../helpers/assess_fixtures.dart';
 import '../helpers/fonts.dart';
@@ -129,7 +130,11 @@ FakeAssess _fake({
 
 /// The Assess Your Knowledge and Mock Exams screens at 390 dp wide, exported at 2x to build/screens/.
 void main() {
-  setUpAll(loadAppFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    // The bar's icons are parsed off the main isolate, which the fake clock never waits for.
+    await NavWebIcon.precache();
+  });
 
   // flutter_test draws every shadow as a hard-edged offset shape (debugDisableShadows), which hides the soft
   // ones the cards carry. Each test draws with real blur, and puts the flag back before it ends.

@@ -16,6 +16,7 @@ import 'package:icr_mobile/features/learning_study/knowledge_center_screen.dart'
 import 'package:icr_mobile/features/learning_study/study_models.dart';
 import 'package:icr_mobile/features/learning_study/study_repository.dart';
 import 'package:icr_mobile/core/widgets/detail_sheet.dart';
+import 'package:icr_mobile/features/shell/nav_web_icons.dart';
 
 import '../helpers/fonts.dart';
 import '../learning_study_fakes.dart';
@@ -74,7 +75,11 @@ class _Bundled implements StudyRepository {
 
 /// The study screens at the phone's frame (390 × 844 dp), exported at 2x to build/screens/.
 void main() {
-  setUpAll(loadAppFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    // The bar's icons are parsed off the main isolate, which the fake clock never waits for.
+    await NavWebIcon.precache();
+  });
 
   // flutter_test draws every shadow as a hard-edged shape; the card's and the title bar's are soft.
   void shadowedWidgets(String name, Future<void> Function(WidgetTester tester) body) {
