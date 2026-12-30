@@ -24,17 +24,11 @@ void main() {
     });
   });
 
-  group('social sign-in returns to the app the way the server allows', () {
-    test('production uses the website\'s verified return; dev and a local API the app\'s own', () {
-      expect(SocialSignIn.flowFor(api: 'https://icr.org.in/api/v1', site: 'https://icr.org.in'), SocialFlow.website);
-      expect(
-        SocialSignIn.flowFor(api: 'https://dev.icr.org.in/api/v1', site: 'https://dev.icr.org.in'),
-        SocialFlow.appRedirect,
-      );
-      expect(
-        SocialSignIn.flowFor(api: 'http://10.0.2.2:3001/api/v1', site: 'https://icr.org.in'),
-        SocialFlow.appRedirect,
-      );
+  group('social sign-in returns to the app', () {
+    test("every build uses the app's own return, whatever key signed it; the website's only when asked for", () {
+      expect(SocialSignIn.flowFor(''), SocialFlow.appRedirect, reason: 'a Play Store or App Store build');
+      expect(SocialSignIn.flowFor('app'), SocialFlow.appRedirect);
+      expect(SocialSignIn.flowFor('website'), SocialFlow.website);
     });
   });
 }

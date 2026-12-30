@@ -1,11 +1,33 @@
-# Google / LinkedIn sign-in on Android, against the server as deployed
+# Google / LinkedIn sign-in on Android and iOS
 
-No backend change is needed. The API's callback sends the browser back to the
-website (`https://icr.org.in/auth/callback?code=…`), the website swaps that
-one-time code for tokens, and the app does the same: it takes the return
-address from Chrome's **Auth Tab** (`flutter_web_auth_2` 5.x,
-`SocialFlow.website` in `lib/core/auth/social_sign_in.dart`) and posts the code
-to `POST /auth/social/exchange` (the website's own call, no secret).
+**Since 28 Dec 2026 every build uses the app's own return** (owner: Google
+sign-in did not work in the Play Store app). The app starts the API's
+round-trip with `client=app` and the S256 challenge of a secret it keeps
+(`SocialFlow.appRedirect` in `lib/core/auth/social_sign_in.dart`). The API sends
+the browser back to `in.org.icr://auth?code=…` (or `?signup=…` / `?error=…`),
+and only that secret can redeem the code (`POST /auth/social/exchange`) or the
+sign-up token (`POST /auth/register`). A custom scheme reaches the app whatever
+key signed it, and on iOS too, so nothing below is needed for sign-in. Every ICR
+API has supported it since 28 Oct 2026. Someone new to ICR finishes the app's
+own short sign-up (`social_signup_screen.dart`).
+
+Why it changed: the website's return (`SocialFlow.website`, below, now only for
+`--dart-define=SOCIAL_FLOW=website`) reaches an app only through
+`assetlinks.json`. A Play Store install is signed with Google's app signing key,
+which the file did not list, so the sign-in ended on the website. An App Store
+build would never come back, as icr.org.in serves no apple-app-site-association.
+
+The rest of this file describes the website's return. `assetlinks.json` still
+matters for the app links (an ICR link opening the app), which also need
+Google's app signing key in the file.
+
+## The website's return (no longer the default)
+
+The API's callback sends the browser back to the website
+(`https://icr.org.in/auth/callback?code=…`), the website swaps that one-time
+code for tokens, and the app does the same: it takes the return address from
+Chrome's **Auth Tab** (`flutter_web_auth_2` 5.x) and posts the code to
+`POST /auth/social/exchange` (the website's own call, no secret).
 
 ## What Android needs: the website has to vouch for the app
 
@@ -47,12 +69,15 @@ the sign-in ends on the website.
 
 ## What the person sees
 
+With the app's own return (every build since 28 Dec 2026):
+
 - Someone with an ICR account (the common case): Google, back to the app,
   signed in.
-- Someone new to ICR: the website's `/register?social=…` page is a different
-  address, so it opens in the tab; they finish sign-up there (or close the tab).
-  The app's own short sign-up with Google is for the day the mobile addition to
-  the API is deployed (`--dart-define=SOCIAL_FLOW=app`, the default against a
-  local API and, since 14 Nov 2026, against any server but icr.org.in, such as
-  dev.icr.org.in: `SocialSignIn.flowFor`).
-- A refusal (`/login?error=…`) shows the website's own sentence in the tab.
+- Someone new to ICR: back to the app's short sign-up, which asks what the
+  provider did not give.
+- A refusal: the website's sentence for its code (`SocialSignIn.errors`) in the
+  app. Turning the provider down reads as closing the tab.
+
+With the website's return (`SOCIAL_FLOW=website`), someone new finishes sign-up
+on the website's `/register?social=…` page in the tab, and a refusal shows the
+website's own sentence there.

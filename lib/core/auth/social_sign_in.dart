@@ -48,27 +48,30 @@ class SocialCancelled extends SocialResult {
 
 /// Which return address the provider round-trip ends on.
 enum SocialFlow {
-  /// The server as deployed today: the API sends the browser back to the
-  /// WEBSITE's `/auth/callback?code=…`, and the app takes that address from
-  /// Chrome's Auth Tab, which hands an `https` return to the app only for a
-  /// site that vouches for it (`/.well-known/assetlinks.json` on the website,
-  /// `docs/GOOGLE_SIGN_IN_ANDROID.md`). Needs no backend change.
+  /// The API sends the browser back to the WEBSITE's `/auth/callback?code=…`,
+  /// and the app takes that address from Chrome's Auth Tab, which hands an
+  /// `https` return to the app only for a site that vouches for the key the
+  /// installed app is signed with (`/.well-known/assetlinks.json`,
+  /// `docs/GOOGLE_SIGN_IN_ANDROID.md`). A Play Store install is signed with
+  /// Google's app signing key, so this fails there until the website lists it.
+  /// Only when asked for (`--dart-define=SOCIAL_FLOW=website`).
   website,
 
-  /// The mobile addition to the API (not deployed yet): the app asks for
-  /// `client=app` and the API returns to `in.org.icr://auth`.
+  /// The app asks for `client=app` and the API returns to `in.org.icr://auth`,
+  /// whatever key signed the app. Every ICR API has supported it since
+  /// 28 Oct 2026. The default for every build.
   appRedirect,
 }
 
 /// Google / LinkedIn sign-in through the API's own OAuth flow, the one the
 /// website uses, run in a secure browser tab.
 ///
-/// [SocialFlow.website] (the default against an `https` API) needs nothing new
-/// on the server. [SocialFlow.appRedirect] (the default against a local API,
-/// or `--dart-define=SOCIAL_FLOW=app`) starts it with `client=app` and the S256
-/// challenge of a secret the app keeps; the API returns to `in.org.icr://auth`
-/// with a one-time code (or a sign-up token, or an error code), and only this
-/// secret can redeem it. See `backend/src/modules/auth/social/app-challenge.ts`.
+/// [SocialFlow.appRedirect], the default, starts it with `client=app` and the
+/// S256 challenge of a secret the app keeps; the API returns to
+/// `in.org.icr://auth` with a one-time code (or a sign-up token, or an error
+/// code), and only this secret can redeem it. See
+/// `backend/src/modules/auth/social/app-challenge.ts`. [SocialFlow.website]
+/// stays for `--dart-define=SOCIAL_FLOW=website`.
 class SocialSignIn {
   static const callbackScheme = 'in.org.icr';
 
@@ -77,22 +80,13 @@ class SocialSignIn {
 
   static const _flowDefine = String.fromEnvironment('SOCIAL_FLOW');
 
-  static SocialFlow get flow => switch (_flowDefine) {
-    'app' => SocialFlow.appRedirect,
-    'website' => SocialFlow.website,
-    _ => flowFor(api: AppConfig.apiBaseUrl, site: AppConfig.siteUrl),
-  };
+  static SocialFlow get flow => flowFor(_flowDefine);
 
-  /// The website's https return reaches the app only on a host whose `assetlinks.json` vouches for it and that the
-  /// manifest names (`android:host="icr.org.in"`); any other server (dev.icr.org.in, a local API) uses the app's own
-  /// `in.org.icr://auth` return, which every ICR API supports.
-  static SocialFlow flowFor({required String api, required String site}) =>
-      api.startsWith('https://') && Uri.tryParse(site)?.host == websiteCallbackHost
-      ? SocialFlow.website
-      : SocialFlow.appRedirect;
-
-  /// The host the manifest's verified app link names.
-  static const websiteCallbackHost = 'icr.org.in';
+  /// The app's own `in.org.icr://auth` return for every server, production included (owner, 28 Dec 2026: Google
+  /// sign-in did not work in the Play Store app). The website's https return reached a Play install only once
+  /// `assetlinks.json` listed Google's app signing key, and an App Store build never, as icr.org.in has no
+  /// apple-app-site-association. The website's return only for `--dart-define=SOCIAL_FLOW=website`.
+  static SocialFlow flowFor(String define) => define == 'website' ? SocialFlow.website : SocialFlow.appRedirect;
 
   /// The website's sentences for the callback's error codes (`SOCIAL_ERRORS`).
   static const errors = {
