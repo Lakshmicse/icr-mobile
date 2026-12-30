@@ -30,18 +30,21 @@ class SiteRoutes {
 
   /// The app's opener for [uri], when it is a page of the website: its own screen,
   /// else the in-app web view. Null for another site, a payment or a file, and
-  /// while no [resolver] is set.
+  /// while no [resolver] is set. An address on another of ICR's sites (a post's
+  /// `https://icr.org.in/…` in a dev build) is that page on the site the app reaches
+  /// ([SitePolicy.onSite]).
   static SiteRouteOpener? inApp(Uri uri) {
     final resolve = resolver;
     if (resolve == null) return null;
-    if (!SitePolicy.isSite(uri)) return null;
+    final page = SitePolicy.onSite(uri);
+    if (page == null) return null;
     // The screen it opens stands for this page, so the app can open it again after Android ends it (`ScreenTrail`).
-    final place = sitePlaceOf(uri)!;
-    final native = resolve(uri);
+    final place = sitePlaceOf(page)!;
+    final native = resolve(page);
     if (native != null) return (context) => ScreenTrail.instance.opening(place, () => native(context));
     final web = webView;
-    if (web == null || SitePolicy.staysExternal(uri)) return null;
-    return (context) => ScreenTrail.instance.opening(place, () => web(context, uri));
+    if (web == null || SitePolicy.staysExternal(page)) return null;
+    return (context) => ScreenTrail.instance.opening(place, () => web(context, page));
   }
 
   /// Whether the app has a screen of its own for [uri] — never the web view. Null while no [resolver] is set (a
@@ -49,7 +52,8 @@ class SiteRoutes {
   static bool? hasScreen(Uri uri) {
     final resolve = resolver;
     if (resolve == null) return null;
-    return SitePolicy.isSite(uri) && resolve(uri) != null;
+    final page = SitePolicy.onSite(uri);
+    return page != null && resolve(page) != null;
   }
 }
 

@@ -125,9 +125,12 @@ class PostCard extends StatelessWidget {
     // the reposter's own. A timeline repost with no words of its own ("Repost instantly") carries no quote lines,
     // only the API's `repostOf`: its original is drawn the same way, or the card would be an empty frame.
     final repostOf = post.repostOf;
+    // An older build's repost (a discussion whose words quote the original): its "Repost: …" title is not drawn
+    // either, as LinkedIn draws a repost (owner, 29 Dec 2026).
+    final legacy = quotedLoader == null ? null : RepostQuote.of(post.body);
     final quote = quotedLoader == null
         ? null
-        : RepostQuote.of(post.body) ??
+        : legacy ??
               (repostOf != null && post.body.trim().isEmpty && post.images.isEmpty && post.videos.isEmpty
                   ? RepostQuote(author: repostOf.author.name, title: repostOf.title, slug: repostOf.slug, rest: '')
                   : null);
@@ -146,7 +149,7 @@ class PostCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 // A timeline post has no title of its own (its title is its opening line): its words are drawn
                 // instead, unless nothing else would be (forumHeading).
-                if (forumHeading(post) case final heading?)
+                if (forumHeading(post) case final heading? when legacy == null)
                   _Openable(
                     id: post.id,
                     onOpen: onOpen,
@@ -182,7 +185,7 @@ class PostCard extends StatelessWidget {
                   ],
                   if (quote != null) ...[
                     const SizedBox(height: 8),
-                    _QuotedPost(
+                    QuotedPost(
                       quote: quote,
                       loader: quotedLoader!,
                       onVote: onQuotedVote,
@@ -220,8 +223,9 @@ class PostCard extends StatelessWidget {
 /// The discussion a repost quotes, drawn inside the repost as LinkedIn draws a shared post: a hairline box with the
 /// original's author, title, words, photos and poll, read by [loader]; a tap opens the original, and a vote on its
 /// poll is cast on the original. Until it is read, or when it is gone, the box carries the quote's author and title.
-class _QuotedPost extends StatelessWidget {
-  const _QuotedPost({required this.quote, required this.loader, this.onVote, this.onOpen, this.onOpenVideo});
+/// The discussion page draws an older build's repost with it too (owner, 29 Dec 2026).
+class QuotedPost extends StatelessWidget {
+  const QuotedPost({super.key, required this.quote, required this.loader, this.onVote, this.onOpen, this.onOpenVideo});
 
   final RepostQuote quote;
   final Future<FeedPost?> Function(String slug) loader;

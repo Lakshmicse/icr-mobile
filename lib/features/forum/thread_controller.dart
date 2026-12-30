@@ -342,6 +342,42 @@ class ThreadController extends ChangeNotifier {
     }
   }
 
+  final Map<String, FeedPost?> _quoted = {};
+  final Map<String, Future<FeedPost?>> _quotedReads = {};
+
+  /// The discussion an older build's repost quotes (by slug), read once and kept, so the page draws it inside the
+  /// repost as the Forums tab does (owner, 29 Dec 2026); null when it cannot be read.
+  Future<FeedPost?> quoted(String slug) {
+    if (_quoted.containsKey(slug)) return Future.value(_quoted[slug]);
+    return _quotedReads.putIfAbsent(slug, () async {
+      FeedPost? original;
+      try {
+        final t = await repository.thread(slug);
+        original = t.card.copyWith(body: ForumJson.plainText(t.bodyHtml), images: t.images, detailLoaded: true);
+      } catch (_) {
+        original = null;
+      }
+      _quoted[slug] = original;
+      _quotedReads.remove(slug);
+      notifyListeners();
+      return original;
+    });
+  }
+
+  /// A vote on the quoted original's poll is cast on the original; the box shows the result.
+  Future<String?> voteQuoted(FeedPost original, String optionId) async {
+    final poll = original.poll;
+    if (poll == null || !poll.open || poll.myOptionId == optionId) return null;
+    try {
+      final updated = await repository.vote(original.id, optionId, open: poll.open);
+      _quoted[original.slug] = original.copyWith(poll: updated);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return ApiError.from(e).message;
+    }
+  }
+
   /// Takes the discussion down (its author or a moderator); the screen leaves the page when this succeeds.
   Future<String?> deleteThread() async {
     final t = _thread;

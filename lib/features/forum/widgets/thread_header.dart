@@ -5,6 +5,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/util/time_ago.dart';
 import '../../feed/feed_models.dart';
+import '../../feed/forum_json.dart';
+import '../../feed/repost_quote.dart';
 import '../../feed/widgets/feed_avatar.dart';
 import '../../feed/widgets/poll_view.dart';
 import '../../feed/widgets/post_card.dart';
@@ -36,7 +38,15 @@ class ThreadHeaderActions {
     this.onLink,
     this.onOpenAttachment,
     this.onOpenVideo,
+    this.onOpenQuoted,
+    this.onQuotedVote,
   });
+
+  /// The original an older build's repost quotes, tapped in its box: its own discussion page.
+  final ValueChanged<FeedPost>? onOpenQuoted;
+
+  /// A vote on that original's poll, cast on the original.
+  final void Function(FeedPost original, String optionId)? onQuotedVote;
 
   /// A video tile, tapped: the player, with the video's URL.
   final ValueChanged<String>? onOpenVideo;
@@ -81,7 +91,13 @@ class ThreadHeader extends StatelessWidget {
     final attachment = thread?.attachment;
     final showFile = attachment != null && !attachment.isPicture;
     final waiting = thread != null && thread.moderation != 'APPROVED';
-    final pictures = [...images];
+    // An older build's repost: a discussion whose words quote the original ("↻ Reposted from …", its title in quotes,
+    // its link) under a "Repost: …" title. It is drawn as LinkedIn draws a repost, the reposter's own words over the
+    // original in its box, with no "Repost:" heading and no link (owner, 29 Dec 2026). The original carries its own
+    // photos, so the repost's copy of them is not drawn twice (the Forums tab's rule).
+    final legacy = RepostQuote.of(thread == null ? post.body : ForumJson.htmlToText(thread.bodyHtml));
+    final pictures = [if (legacy == null) ...images];
+    final videos = legacy == null ? (thread?.videos ?? post.videos) : const <String>[];
     return Padding(
       padding: const EdgeInsets.fromLTRB(ForumDesign.gutter, 14, ForumDesign.gutter, 0),
       child: Column(
@@ -110,7 +126,7 @@ class ThreadHeader extends StatelessWidget {
           // A timeline post has no title of its own (the API's is its opening line, which the body below holds), but a
           // post with nothing else this page draws (a wordless repost, an article's post, a celebration, a poll) keeps
           // a heading so the page is never an empty frame: the Forums tab's rule, `forumHeading` (review R33).
-          if (forumHeading(post) case final heading?) ...[
+          if (forumHeading(post) case final heading? when legacy == null) ...[
             Text(heading, key: const ValueKey('thread-title'), style: ForumDesign.threadTitle),
             const SizedBox(height: 6),
           ],
@@ -127,7 +143,7 @@ class ThreadHeader extends StatelessWidget {
             onOpenAuthor: actions.onOpenAuthor,
           ),
           const SizedBox(height: 12),
-          ?_body(post, thread),
+          ?_body(post, thread, legacy),
           for (final (i, picture) in pictures.indexed) ...[
             const SizedBox(height: 12),
             GestureDetector(
@@ -142,7 +158,7 @@ class ThreadHeader extends StatelessWidget {
               ),
             ),
           ],
-          for (final (i, video) in (thread?.videos ?? post.videos).indexed) ...[
+          for (final (i, video) in videos.indexed) ...[
             const SizedBox(height: 12),
             Semantics(
               button: true,
@@ -226,8 +242,28 @@ class ThreadHeader extends StatelessWidget {
     );
   }
 
-  /// The words: the whole body once the page is read, the list's excerpt until then.
-  Widget? _body(FeedPost post, ForumThread? thread) {
+  /// The words: the whole body once the page is read, the list's excerpt until then. An older build's repost shows
+  /// the reposter's own words, then the original it quotes in its box.
+  Widget? _body(FeedPost post, ForumThread? thread, RepostQuote? legacy) {
+    if (legacy != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (legacy.rest.isNotEmpty) ...[
+            MentionText(text: legacy.rest, style: ForumDesign.body),
+            const SizedBox(height: 12),
+          ],
+          QuotedPost(
+            key: const ValueKey('thread-quoted'),
+            quote: legacy,
+            loader: controller.quoted,
+            onVote: actions.onQuotedVote,
+            onOpen: actions.onOpenQuoted,
+            onOpenVideo: actions.onOpenVideo,
+          ),
+        ],
+      );
+    }
     // Until the page is read the body is plain words, any web address in them a link.
     if (thread == null) return post.body.isEmpty ? null : MentionText(text: post.body, style: ForumDesign.body);
     if (thread.bodyHtml.trim().isEmpty) return null;

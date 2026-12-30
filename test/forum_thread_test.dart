@@ -1116,4 +1116,84 @@ void main() {
       expect(controller.totalReplies, 8, reason: "the forum's count, which counts them, as the website's heading does");
     });
   });
+
+  group("an older build's repost (owner, 29 Dec 2026)", () {
+    // What an older build of the app wrote for a repost: a discussion titled "Repost: …" whose words quote the
+    // original, its title and its link to the website.
+    ForumWorld legacyWorld() => ForumWorld(
+      kind: 'DISCUSSION',
+      bodyHtml:
+          '<p>Worth a read before the audit.</p>'
+          '<p>↻ Reposted from Deepa Nair<br />“Night shift checklists”<br />'
+          'https://icr.org.in/community/slug-orig</p>',
+    );
+
+    Map<String, Handler> legacyRoutes(ForumWorld w, {bool originalGone = false}) => {
+      'GET /forum/threads/${ForumWorld.slug}': (_) => {...w.detail(), 'title': 'Repost: Night shift checklists'},
+      'GET /forum/threads/slug-orig': (_) => originalGone
+          ? (404, '{"statusCode":404,"message":"Not found"}')
+          : {
+              ...threadCard(
+                'orig',
+                title: 'Night shift checklists',
+                excerpt: 'Five checks before the handover.',
+                author: member('u-deepa', 'Deepa Nair', headline: 'Head of Facilities at Example Towers'),
+              ),
+              'moderation': 'APPROVED',
+              'bodyHtml': '<p>Five checks before the handover.</p>',
+              'subscribed': false,
+              'canEdit': false,
+              'canModerate': false,
+            },
+      'GET /forum/threads/slug-orig/replies': (_) => {
+        'data': const <Object?>[],
+        'meta': {'page': 1, 'limit': 100, 'total': 0, 'totalPages': 1, 'hasNext': false, 'hasPrev': false},
+      },
+    };
+
+    testWidgets('no "Repost:" title and no link: the reposter\'s words, then the original in its box', (tester) async {
+      final w = legacyWorld();
+      await pumpThread(tester, custom: w, extra: legacyRoutes(w));
+      await settle(tester);
+
+      expect(find.textContaining('Repost:'), findsNothing);
+      expect(find.textContaining('Reposted from'), findsNothing, reason: 'the original has been read and is drawn');
+      expect(find.textContaining('icr.org.in'), findsNothing);
+      expect(key('thread-title'), findsNothing);
+      expect(find.text('Worth a read before the audit.'), findsOneWidget);
+      final box = key('thread-quoted');
+      expect(box, findsOneWidget);
+      expect(find.descendant(of: box, matching: find.text('Deepa Nair')), findsOneWidget);
+      expect(find.descendant(of: box, matching: find.text('Night shift checklists')), findsOneWidget);
+      expect(find.descendant(of: box, matching: find.text('Five checks before the handover.')), findsOneWidget);
+
+      // A tap on the box opens the original's own page, in the app: nothing is sent to the browser.
+      await tapKey(tester, 'quoted:slug-orig');
+      await settle(tester);
+      expect(launched, isEmpty);
+      expect(tester.widget<Text>(key('thread-title')).data, 'Night shift checklists');
+    });
+
+    testWidgets('an original that is gone leaves its author and title in the box, still with no link', (tester) async {
+      final w = legacyWorld();
+      await pumpThread(tester, custom: w, extra: legacyRoutes(w, originalGone: true));
+      await settle(tester);
+
+      expect(find.textContaining('Repost:'), findsNothing);
+      expect(find.textContaining('icr.org.in'), findsNothing);
+      final box = key('thread-quoted');
+      expect(find.descendant(of: box, matching: find.text('Reposted from Deepa Nair')), findsOneWidget);
+      expect(find.descendant(of: box, matching: find.text('Night shift checklists')), findsOneWidget);
+    });
+
+    testWidgets('a discussion that only mentions the words keeps its title and body', (tester) async {
+      await pumpThread(
+        tester,
+        custom: ForumWorld(kind: 'DISCUSSION', bodyHtml: '<p>We discussed what was reposted from last week.</p>'),
+      );
+      expect(key('thread-title'), findsOneWidget);
+      expect(key('thread-quoted'), findsNothing);
+      expect(find.text('We discussed what was reposted from last week.'), findsOneWidget);
+    });
+  });
 }

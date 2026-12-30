@@ -43,6 +43,29 @@ class SitePolicy {
 
   static int _port(Uri u) => u.hasPort ? u.port : (u.scheme == 'https' ? 443 : 80);
 
+  /// ICR's own addresses, whichever site the app is set to reach: production, with and without "www", and the dev
+  /// site. Posts carry links to all three (an older build's repost quotes `https://icr.org.in/community/…`, the dev
+  /// site holds the posts made there before 13 Nov 2026), and a page of ICR opens in the app, never the browser
+  /// (owner, 29 Dec 2026).
+  static const icrHosts = {'icr.org.in', 'www.icr.org.in', 'dev.icr.org.in'};
+
+  /// [uri] as a page of the site the app reaches: [uri] itself when it is one ([isSite]); for an address on another
+  /// of ICR's sites ([icrHosts]), the same path, query and fragment on [site]; null for anyone else's address.
+  static Uri? onSite(Uri uri, {Uri? site}) {
+    final s = site ?? SitePolicy.site;
+    if (isSite(uri, site: s)) return uri;
+    if (!uri.hasAuthority || (uri.scheme != 'https' && uri.scheme != 'http')) return null;
+    if (!icrHosts.contains(uri.host.toLowerCase())) return null;
+    return Uri(
+      scheme: s.scheme,
+      host: s.host,
+      port: s.hasPort ? s.port : null,
+      path: uri.path,
+      query: uri.hasQuery ? uri.query : null,
+      fragment: uri.hasFragment ? uri.fragment : null,
+    );
+  }
+
   /// A page of the website the phone must handle (a payment, a download),
   /// because a web view in the app would be the wrong place for it.
   static bool staysExternal(Uri uri) {

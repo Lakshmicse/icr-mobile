@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -659,6 +660,99 @@ class RepostGoneBox extends StatelessWidget {
         decoration: _boxed,
         padding: const EdgeInsets.all(LiLook.side),
         child: Text(words, style: LiType.bodyMore, textHeightBehavior: liParagraph),
+      ),
+    );
+  }
+}
+
+/// The original a repost from an older app build quotes in its words (legacy_repost.dart), boxed as the API's reposts
+/// box theirs (owner, 29 Dec 2026): [RepostedBox], or [GroupRepostBox] on a group's card, once it is read;
+/// [RepostGoneBox] when it is gone; while it is read, an empty frame of the box's look. The read starts when the box
+/// is first built ([TimelineController.readLegacyRepost]) and happens once per repost.
+class LegacyRepostBox extends StatefulWidget {
+  const LegacyRepostBox({super.key, required this.item, required this.now, this.group = false});
+
+  /// The repost.
+  final FeedPost item;
+  final DateTime now;
+
+  /// On a group's card: the group's box and frame.
+  final bool group;
+
+  @override
+  State<LegacyRepostBox> createState() => _LegacyRepostBoxState();
+}
+
+class _LegacyRepostBoxState extends State<LegacyRepostBox> {
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  @override
+  void didUpdateWidget(LegacyRepostBox old) {
+    super.didUpdateWidget(old);
+    if (old.item.id != widget.item.id) _read();
+  }
+
+  void _read() => unawaited(context.read<TimelineController>().readLegacyRepost(widget.item));
+
+  @override
+  Widget build(BuildContext context) {
+    final read = context.watch<TimelineController>().legacyRepostOf(widget.item);
+    final original = read?.original;
+    if (original != null) {
+      return widget.group
+          ? GroupRepostBox(item: widget.item, original: original, now: widget.now)
+          : RepostedBox(original: original, now: widget.now);
+    }
+    if (read != null) return widget.group ? const GroupRepostGoneBox() : const RepostGoneBox();
+    return _RepostWaiting(group: widget.group);
+  }
+}
+
+/// The box a repost's original fills once read: its frame, a blank photo and two blank lines.
+class _RepostWaiting extends StatelessWidget {
+  const _RepostWaiting({required this.group});
+
+  final bool group;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget line(double share, double height) => FractionallySizedBox(
+      widthFactor: share,
+      alignment: AlignmentDirectional.centerStart,
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(color: LiLook.divider, borderRadius: BorderRadius.circular(height / 2)),
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: group ? GroupCardLook.repostSide : LiLook.side),
+      child: Semantics(
+        label: 'Loading the post this shared',
+        child: Container(
+          key: const ValueKey('li-repost-waiting'),
+          decoration: group ? _groupBoxFrame : _boxed,
+          padding: EdgeInsets.all(group ? LiLook.groupSide : LiLook.side),
+          child: Row(
+            children: [
+              Container(
+                width: LiLook.commentPhoto,
+                height: LiLook.commentPhoto,
+                decoration: const BoxDecoration(color: LiLook.divider, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: LiLook.avatarGap),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [line(.5, 10), const SizedBox(height: 8), line(.8, 8)],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

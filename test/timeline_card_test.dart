@@ -673,6 +673,106 @@ void main() {
       expect(find.text('One shared thread for every clarification.'), findsOneWidget);
       expect(find.text('The post this shared is no longer available.'), findsOneWidget);
     });
+
+    testWidgets("an older build's repost, written as words, is drawn as the API's: no title or link, the original "
+        'boxed', (tester) async {
+      // Owner, 29 Dec 2026: Home drew "Repost: <title>" over "↻ Reposted from <name> “<title>” <link>", and the link
+      // opened the website. The list sends such words flattened to one line and cut at 220 characters.
+      Map<String, Object?> legacy(String id, String words) =>
+          timelineCard(id, kind: 'DISCUSSION', words: words, extra: {'title': 'Repost: How we cut our tender cycle'});
+      await _pump(
+        tester,
+        [
+          legacy('r', '↻ Reposted from Deepa Nair “How we cut our tender cycle” https://icr.org.in/community/slug-o'),
+          // Cut inside the quote: the repost's whole words name the original, and hold the reposter's words after it.
+          legacy('c', 'Agreed. ↻ Reposted from Deepa Nair “How we cut our tender…'),
+          legacy('g', '↻ Reposted from Sam Roy “Removed since” https://icr.org.in/community/slug-gone'),
+        ],
+        routes: {
+          'GET /forum/threads/slug-o': (_) => {
+            ...timelineCard(
+              'o',
+              kind: 'DISCUSSION',
+              words: 'One shared thread for every clarification.',
+              author: member('u-o', 'Deepa Nair', headline: 'Category Manager'),
+              age: const Duration(days: 3),
+              extra: {'title': 'How we cut our tender cycle'},
+            ),
+            'bodyHtml': '<p>One shared thread for every clarification.</p>',
+          },
+          'GET /forum/threads/slug-c': (_) => {
+            ...legacy('c', ''),
+            'bodyHtml':
+                '<p>Agreed.</p><p>↻ Reposted from Deepa Nair<br>“How we cut our tender cycle”<br>'
+                'https://icr.org.in/community/slug-o</p><p>Saves a week.</p>',
+          },
+          'GET /forum/threads/slug-gone': (_) => _refusal(404, 'Discussion not found'),
+        },
+        tall: 2400,
+      );
+      await _settle(tester);
+
+      expect(find.textContaining('Repost:', findRichText: true), findsNothing);
+      expect(find.textContaining('Reposted from', findRichText: true), findsNothing);
+      expect(find.textContaining('icr.org.in', findRichText: true), findsNothing);
+      for (final id in ['r', 'c']) {
+        final box = _key('li-repost-of:$id');
+        expect(
+          find.descendant(of: box, matching: find.text('Deepa Nair')),
+          findsOneWidget,
+          reason: id,
+        );
+        expect(
+          find.descendant(of: box, matching: find.text('How we cut our tender cycle')),
+          findsOneWidget,
+          reason: id,
+        );
+        expect(
+          find.descendant(of: box, matching: find.text('One shared thread for every clarification.')),
+          findsOneWidget,
+          reason: id,
+        );
+      }
+      expect(find.descendant(of: _key('li-repost-of:r'), matching: find.text('3d')), findsOneWidget);
+      // The cut one's own words, before and after the quote, once its whole words are read.
+      expect(
+        find.descendant(of: _key('li-card:c'), matching: find.textContaining('Saves a week.', findRichText: true)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: _key('li-card:c'), matching: find.textContaining('Agreed.', findRichText: true)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _key('li-repost-of:g'),
+          matching: find.text('The post this shared is no longer available.'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets("an older build's repost waits in an empty box while its original is read", (tester) async {
+      final read = Completer<Object?>();
+      await _pump(
+        tester,
+        [
+          timelineCard(
+            'r',
+            kind: 'DISCUSSION',
+            words: '↻ Reposted from Deepa Nair “How we cut our tender cycle” https://icr.org.in/community/slug-o',
+            extra: {'title': 'Repost: How we cut our tender cycle'},
+          ),
+        ],
+        routes: {'GET /forum/threads/slug-o': (_) => read.future},
+      );
+      expect(find.descendant(of: _key('li-repost-of:r'), matching: _key('li-repost-waiting')), findsOneWidget);
+      expect(find.textContaining('Reposted from', findRichText: true), findsNothing);
+      read.complete(_refusal(404, 'Discussion not found'));
+      await _settle(tester);
+      expect(find.descendant(of: _key('li-repost-of:r'), matching: _key('li-repost-waiting')), findsNothing);
+      expect(find.text('The post this shared is no longer available.'), findsOneWidget);
+    });
   });
 
   group('the poll', () {

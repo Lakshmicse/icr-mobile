@@ -16,6 +16,7 @@ import 'group_comment_preview.dart';
 import 'group_counts_line.dart';
 import 'group_header.dart';
 import 'group_pin_rows.dart';
+import 'legacy_repost.dart' show legacyQuoteOf;
 import 'post_body.dart';
 import 'post_embeds.dart';
 import 'post_header.dart';
@@ -122,7 +123,10 @@ class LiPostCard extends StatelessWidget {
       if (shown.repostOf case final original?)
         RepostedBox(key: ValueKey('li-repost-of:$id'), original: original, now: now)
       else if (shown.repostGone)
-        const RepostGoneBox(),
+        const RepostGoneBox()
+      // A repost an older app build wrote as words: its original, read by the link in them (legacy_repost.dart).
+      else if (legacyQuoteOf(shown) != null)
+        LegacyRepostBox(key: ValueKey('li-repost-of:$id'), item: shown, now: now),
       if (shown.poll != null) PostPoll(item: item, post: shown, now: now),
     ];
     final hasWords = postWordsOf(shown).isNotEmpty;
@@ -232,7 +236,9 @@ class _GroupCard extends StatelessWidget {
       if (shown.repostOf case final original?)
         GroupRepostBox(key: ValueKey('li-repost-of:$id'), item: item, original: original, now: now)
       else if (shown.repostGone)
-        const GroupRepostGoneBox(),
+        const GroupRepostGoneBox()
+      else if (legacyQuoteOf(shown) != null)
+        LegacyRepostBox(key: ValueKey('li-repost-of:$id'), item: shown, now: now, group: true),
       if (shown.poll != null) PostPoll(item: item, post: shown, now: now),
     ];
     final hasWords = postWordsOf(shown).isNotEmpty;

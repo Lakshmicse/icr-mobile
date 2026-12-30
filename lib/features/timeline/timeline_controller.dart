@@ -13,6 +13,7 @@ import '../forum/reply_tree.dart' show findReply;
 import '../groups/data/group_models.dart' show GroupRole, GroupStanding;
 import '../groups/group_events.dart';
 import '../network/network_events.dart';
+import 'card/legacy_repost.dart';
 import 'data/timeline_models.dart';
 import 'data/timeline_repository.dart';
 
@@ -1421,6 +1422,57 @@ class TimelineController extends ChangeNotifier {
     if (whole == null) return 'Could not load the whole post. Try again.';
     _patch(target.id, (p) => p.copyWith(bodyHtml: whole.bodyHtml ?? '', body: whole.body, mentions: whole.mentions));
     return null;
+  }
+
+  /// Reposts older app builds wrote as words ([legacyQuoteOf]), by the repost's id: what each one quotes, once read.
+  /// One not read yet has no entry (its box waits), nor has one whose read failed for want of a connection, which is
+  /// asked again the next time its box is built.
+  final Map<String, LegacyRepost> _legacy = {};
+  final Map<String, Future<void>> _legacyReads = {};
+
+  /// What [item], a repost an older app build wrote as words, quotes; null until [readLegacyRepost] has read it.
+  LegacyRepost? legacyRepostOf(FeedPost item) => _legacy[item.id];
+
+  /// Reads the original [item] quotes, once (owner, 29 Dec 2026: "the Repost should show like the LinkedIn Style"):
+  /// first [item]'s whole words when the list's excerpt cut the quote's link off (the card then holds them, so the
+  /// reposter's own words after the quote show too), then the original by its slug, kept as a post page's copy is
+  /// ([postBySlug]) so the box opens on it at once. One since removed, or not the reader's to read, is gone.
+  Future<void> readLegacyRepost(FeedPost item) {
+    if (_legacy.containsKey(item.id)) return Future.value();
+    return _legacyReads.putIfAbsent(item.id, () => _readLegacy(item).whenComplete(() => _legacyReads.remove(item.id)));
+  }
+
+  Future<void> _readLegacy(FeedPost item) async {
+    var quote = legacyQuoteOf(item);
+    if (quote != null && quote.slug == null && !item.hasWholeText) {
+      if (await loadWholeText(item) != null) return;
+      quote = legacyQuoteOf(postById(item.id) ?? item);
+    }
+    if (_disposed || quote == null) return;
+    final slug = quote.slug;
+    if (slug == null) {
+      _settleLegacy(item.id, const LegacyRepost.gone());
+      return;
+    }
+    try {
+      final read = await repository.post(slug);
+      if (_gone.contains(read.id)) {
+        _settleLegacy(item.id, const LegacyRepost.gone());
+        return;
+      }
+      if (!_disposed) _whole[slug] ??= _withListFacts(read);
+      _settleLegacy(item.id, LegacyRepost.found(repostedFrom(read)));
+    } catch (e) {
+      // Not found or refused: removed, or not the reader's to read. Anything else is asked again later.
+      final status = ApiError.from(e).statusCode;
+      if (status == 403 || status == 404 || status == 410) _settleLegacy(item.id, const LegacyRepost.gone());
+    }
+  }
+
+  void _settleLegacy(String id, LegacyRepost what) {
+    if (_disposed) return;
+    _legacy[id] = what;
+    notifyListeners();
   }
 
   /// The post page opened on [item]: one view for its author's count (not the reader's own post).

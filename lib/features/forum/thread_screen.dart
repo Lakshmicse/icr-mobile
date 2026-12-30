@@ -559,6 +559,17 @@ class _ThreadScreenState extends State<ThreadScreen> {
               onLink: _openUrl,
               onOpenVideo: (url) => openVideo(context, url),
               onOpenAttachment: (a) => a.url == null ? null : _openUrl(a.url!),
+              // An older build's repost: its original opens on a page of its own, in the app.
+              onOpenQuoted: (original) => openThreadPage(
+                context,
+                repository: c.repository,
+                viewer: c.viewer,
+                slug: original.slug,
+                preview: original,
+                unread: widget.unread,
+                callbacks: widget.callbacks,
+              ),
+              onQuotedVote: (original, option) => _run(c.voteQuoted(original, option)),
             ),
           ),
           if (c.thread != null && c.thread!.moderation == 'APPROVED')

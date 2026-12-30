@@ -7,15 +7,19 @@ import '../timeline_controller.dart';
 import 'card_bits.dart';
 import 'clamped_words.dart';
 import 'group_bits.dart' show GroupLines, groupNotice;
+import 'legacy_repost.dart';
 import 'post_text.dart';
 
 /// The runs a post's words are drawn from (HOME_TIMELINE.md §1.8): a timeline post's `postHtml` (its title is never
 /// drawn: it is only its opening line); a discussion, question or announcement opens with its title (14 sp, 600) on
 /// a line of its own, then its excerpt or, once read, its whole body; a repost with words draws only the reposter's
 /// words (the original's title is in the box under them). Empty when there is nothing to say.
+///
+/// A repost an older app build wrote as words (legacy_repost.dart) draws them the same way: only the reposter's own
+/// words, never its "Repost: …" title nor the quote's lines and link, whose original is boxed under them.
 List<PostRun> postWordsOf(FeedPost post) {
-  final html = post.bodyHtml;
-  final words = html != null ? postRunsFromHtml(html) : postRunsFromPlain(post.body.trim());
+  final words = rawWordsOf(post);
+  if (legacyQuoteOf(post, words: words) case final legacy?) return postRunsFromPlain(legacy.rest);
   final title = post.title.trim();
   if (!post.hasTitle || post.repostOf != null || title.isEmpty) return words;
   return [
