@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../core/api/api_error.dart';
+import '../account/members/block_events.dart';
 import 'messaging_format.dart';
 import 'messaging_models.dart';
 import 'messaging_repository.dart';
@@ -94,9 +95,12 @@ class ConversationController extends ChangeNotifier {
     this.pollInterval = const Duration(seconds: 4),
     DateTime Function()? clock,
     this.onRead,
+    this.loadBlockedIds,
   }) : _conversation = initial,
        _viewerId = viewerId,
-       clock = clock ?? DateTime.now;
+       clock = clock ?? DateTime.now {
+    _blockChanges = BlockEvents.stream.listen(_heardBlock);
+  }
 
   final MessagingRepository repository;
   final String conversationId;
@@ -108,6 +112,11 @@ class ConversationController extends ChangeNotifier {
 
   /// Called after the thread was read, so the bell and the inbox badge can move.
   final VoidCallback? onRead;
+
+  /// The ids of the members the person blocked (`GET /members/me/blocked`), asked once a two-person thread is open,
+  /// so its menu offers Unblock to someone who already blocked the other member (a tester's report, 30 Dec 2026:
+  /// the menu still said Block after a block). Null where the app has no account API: the menu then offers Block.
+  final Future<List<String>> Function()? loadBlockedIds;
 
   Conversation? _conversation;
   ConversationContext? _context;
@@ -130,6 +139,12 @@ class ConversationController extends ChangeNotifier {
   int _localIds = 0;
   final _bytes = <String, Future<Uint8List>>{};
   final _records = <RecordRef, Future<RecordFacts>>{};
+  StreamSubscription<BlockChange>? _blockChanges;
+  bool _blockedByMe = false;
+  String? _blockAskedFor;
+
+  /// Counts the blocks and unblocks heard, so an answer to [loadBlockedIds] that was asked before one is dropped.
+  int _blockNews = 0;
 
   Conversation? get conversation => _conversation;
   ConversationContext? get context => _context;
@@ -170,6 +185,19 @@ class ConversationController extends ChangeNotifier {
 
   /// The company inbox the person answers this thread in, when they do.
   ThreadParty? get myParty => _conversation?.myParty;
+
+  /// The other member of a thread between two people with no company or requirement in it: the threads whose menu
+  /// offers Block (or Unblock). Null for every other thread.
+  String? get blockableMemberId {
+    final c = _conversation;
+    final d = display;
+    if (c == null || d.avatar != AvatarKind.person || c.parties.isNotEmpty || c.rfqId != null) return null;
+    final id = d.person?.id;
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  /// The person blocked [blockableMemberId]: the menu offers Unblock in place of Block.
+  bool get blockedByMe => _blockedByMe;
 
   bool isMine(ChatMessage m) => m.fromMySide(_viewerId, side);
 
@@ -214,6 +242,7 @@ class ConversationController extends ChangeNotifier {
       _loaded = true;
       unawaited(_markRead());
       unawaited(_loadContext());
+      unawaited(_checkBlocked());
     } catch (e) {
       final error = ApiError.from(e);
       _cannotOpen = error.statusCode == 403 || error.statusCode == 404;
@@ -616,6 +645,45 @@ class ConversationController extends ChangeNotifier {
   /// (a refusal stays cached: the card says "isn't available to you").
   Future<RecordFacts> record(RecordRef ref) => _records.putIfAbsent(ref, () => repository.record(ref));
 
+  // --- blocking ------------------------------------------------------------
+
+  /// Asks once per member whether the person blocked them; a failure leaves Block offered and asks again on the next
+  /// load.
+  Future<void> _checkBlocked() async {
+    final id = blockableMemberId;
+    final load = loadBlockedIds;
+    if (id == null || load == null || _blockAskedFor == id) return;
+    _blockAskedFor = id;
+    final heard = _blockNews;
+    try {
+      final ids = await load();
+      // A block or unblock heard meanwhile is newer than this answer.
+      if (blockableMemberId != id || _blockNews != heard) return;
+      _setBlocked(ids.contains(id));
+    } catch (_) {
+      if (_blockAskedFor == id) _blockAskedFor = null;
+    }
+  }
+
+  /// A block or unblock made anywhere in the app ([BlockEvents]): a profile, a post's menu, Settings or this menu.
+  void _heardBlock(BlockChange change) {
+    if (change.memberId != blockableMemberId) return;
+    _blockNews++;
+    _setBlocked(change.blocked);
+  }
+
+  /// The menu's Block or Unblock went through.
+  void markBlocked(bool blocked) {
+    _blockNews++;
+    _setBlocked(blocked);
+  }
+
+  void _setBlocked(bool blocked) {
+    if (_blockedByMe == blocked) return;
+    _blockedByMe = blocked;
+    _notify();
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -624,6 +692,7 @@ class ConversationController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     stopPolling();
+    unawaited(_blockChanges?.cancel());
     super.dispose();
   }
 }

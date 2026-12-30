@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../account/account_repository.dart';
 import '../account/members/block_member.dart';
 import '../../core/api/api_error.dart';
 import '../../core/config.dart';
@@ -97,6 +98,7 @@ class ConversationScreen extends StatefulWidget {
     this.poll = true,
     this.pollInterval = const Duration(seconds: 4),
     this.clock,
+    this.blockRepository,
   });
 
   final String conversationId;
@@ -128,6 +130,10 @@ class ConversationScreen extends StatefulWidget {
   /// The screen's "now" (day separators, "closes in…" lines); pinned by a golden or a test.
   final DateTime Function()? clock;
 
+  /// Where the menu's Block and Unblock go, and who the person blocked is read from; defaults to the account API
+  /// ([blockRepositoryIfAny]).
+  final AccountRepository? blockRepository;
+
   @override
   State<ConversationScreen> createState() => _ConversationScreenState();
 }
@@ -136,6 +142,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
   late final ConversationController _c;
   late final bool _owns;
   late final MessagingRepository _repository;
+  late final AccountRepository? _blocks;
   final _text = TextEditingController();
   final _focus = FocusNode();
   final _scroll = ScrollController();
@@ -158,6 +165,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _repository = widget.repository ?? MessagingLauncher.repositoryOf(context);
+    final blocks = _blocks = widget.blockRepository ?? blockRepositoryIfAny(context);
     final unread = Provider.of<UnreadCounts?>(context, listen: false);
     _owns = widget.controller == null;
     _c =
@@ -171,6 +179,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
           pollInterval: widget.pollInterval,
           clock: widget.clock,
           onRead: unread == null ? null : () => unawaited(unread.refresh()),
+          loadBlockedIds: blocks == null ? null : () async => [for (final m in await blocks.blockedMembers()) m.id],
         );
     final draft = DraftStore.of(widget.conversationId);
     if (draft != null) {
@@ -642,6 +651,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
                           onProfile: _openHref,
                           onMembers: _showMembers,
                           onToggle: _toggle,
+                          blocks: _blocks,
                           hasAbout: about != null,
                           aboutOpen: _aboutOpen,
                           onAbout: () => setState(() => _aboutOpen = !_aboutOpen),
@@ -853,6 +863,7 @@ class _ContactCard extends StatefulWidget {
     required this.onProfile,
     required this.onMembers,
     required this.onToggle,
+    required this.blocks,
     required this.hasAbout,
     required this.aboutOpen,
     required this.onAbout,
@@ -862,6 +873,9 @@ class _ContactCard extends StatefulWidget {
   final ValueChanged<String> onProfile;
   final VoidCallback onMembers;
   final Future<void> Function(Future<String?> Function() action) onToggle;
+
+  /// Where the menu's Block and Unblock go (`blockRepositoryOf` when null).
+  final AccountRepository? blocks;
   final bool hasAbout;
   final bool aboutOpen;
   final VoidCallback onAbout;
@@ -962,7 +976,7 @@ class _ContactCardState extends State<_ContactCard> {
                     key: _menu,
                     tooltip: 'More',
                     padding: EdgeInsets.zero,
-                    onSelected: (v) {
+                    onSelected: (v) async {
                       switch (v) {
                         case 'members':
                           widget.onMembers();
@@ -981,9 +995,29 @@ class _ContactCardState extends State<_ContactCard> {
                         case 'unassign':
                           widget.onToggle(c.unassign);
                         case 'block':
-                          final who = display.person;
+                          final who = c.blockableMemberId;
                           // After a block the API refuses any message here either way (App Store guideline 1.2).
-                          if (who != null) confirmBlock(context, memberId: who.id, name: display.name);
+                          if (who != null &&
+                              await confirmBlock(
+                                context,
+                                memberId: who,
+                                name: display.name,
+                                repository: widget.blocks,
+                              )) {
+                            c.markBlocked(true);
+                          }
+                        case 'unblock':
+                          final who = c.blockableMemberId;
+                          if (who != null &&
+                              await confirmUnblock(
+                                context,
+                                memberId: who,
+                                name: display.name,
+                                repository: widget.blocks,
+                              )) {
+                            c.markBlocked(false);
+                            if (context.mounted) showMessage(context, '${display.name} is unblocked.');
+                          }
                       }
                     },
                     itemBuilder: (_) => [
@@ -1010,17 +1044,22 @@ class _ContactCardState extends State<_ContactCard> {
                         else
                           const PopupMenuItem(value: 'unassign', child: Text('Unassign')),
                       ],
-                      // A conversation between two people, with no company or requirement in it: its member can be blocked.
-                      if (display.avatar == AvatarKind.person &&
-                          display.person != null &&
-                          conversation.parties.isEmpty &&
-                          conversation.rfqId == null) ...[
+                      // A conversation between two people, with no company or requirement in it: its member can be
+                      // blocked, and once blocked (here or anywhere else in the app) unblocked, as on their profile.
+                      if (c.blockableMemberId != null) ...[
                         const PopupMenuDivider(),
-                        PopupMenuItem(
-                          key: const ValueKey('thread-menu-block'),
-                          value: 'block',
-                          child: Text('Block ${display.name}', style: const TextStyle(color: AppColors.rose600)),
-                        ),
+                        if (c.blockedByMe)
+                          PopupMenuItem(
+                            key: const ValueKey('thread-menu-unblock'),
+                            value: 'unblock',
+                            child: Text('Unblock ${display.name}'),
+                          )
+                        else
+                          PopupMenuItem(
+                            key: const ValueKey('thread-menu-block'),
+                            value: 'block',
+                            child: Text('Block ${display.name}', style: const TextStyle(color: AppColors.rose600)),
+                          ),
                       ],
                     ],
                     child: const SizedBox(

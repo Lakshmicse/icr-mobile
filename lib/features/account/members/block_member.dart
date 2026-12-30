@@ -14,6 +14,13 @@ import '../demo_account_repository.dart';
 AccountRepository blockRepositoryOf(BuildContext context) =>
     AppConfig.demo ? DemoAccountRepository() : ApiAccountRepository(api: context.read<ApiClient>());
 
+/// [blockRepositoryOf] for a screen that may be drawn with no API above it (a test): null there.
+AccountRepository? blockRepositoryIfAny(BuildContext context) {
+  if (AppConfig.demo) return DemoAccountRepository();
+  final api = Provider.of<ApiClient?>(context, listen: false);
+  return api == null ? null : ApiAccountRepository(api: api);
+}
+
 /// "Block Asha Rao?" then the block (App Store guideline 1.2, Nov 2026), from a profile, a post, a reply, a
 /// comment or a conversation. Says what a block does before it happens and confirms it after. True once blocked;
 /// false when the member said Cancel or the API refused (its sentence is shown).

@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icr_mobile/core/api/api_error.dart';
 import 'package:icr_mobile/core/theme/app_theme.dart';
 import 'package:icr_mobile/core/util/join_window.dart';
+import 'package:icr_mobile/features/account/account_repository.dart';
+import 'package:icr_mobile/features/account/demo_account_repository.dart';
+import 'package:icr_mobile/features/account/members/block_events.dart';
 import 'package:icr_mobile/features/messaging/conversation_controller.dart';
 import 'package:icr_mobile/features/messaging/conversation_screen.dart';
 import 'package:icr_mobile/features/messaging/demo_messaging_repository.dart';
@@ -91,6 +94,7 @@ void main() {
     Size size = const Size(390, 844),
     bool settle = true,
     bool pushed = false,
+    AccountRepository? blocks,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -140,6 +144,7 @@ void main() {
                 poll: poll,
                 pollInterval: pollInterval,
                 clock: () => testNow,
+                blockRepository: blocks,
               );
               if (!pushed) return screen;
               return Scaffold(
@@ -795,6 +800,87 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Pin to Top'), findsOneWidget, reason: 'still not pinned');
     });
+    // A tester's report, 30 Dec 2026: after blocking from this menu the member showed in Settings → Blocked Members,
+    // but the menu still offered Block.
+    group('Block and Unblock in the menu of a thread between two people', () {
+      Future<void> openMenu(WidgetTester tester) async {
+        await tester.tap(find.byKey(const ValueKey('thread-menu')));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('a thread with someone the person already blocked offers Unblock, not Block', (tester) async {
+        final blocks = DemoAccountRepository()..blockedIds.add(sarah.id);
+        await pump(tester, blocks: blocks);
+        expect(blocks.calls, contains('blockedMembers'));
+        await openMenu(tester);
+        expect(find.byKey(const ValueKey('thread-menu-unblock')), findsOneWidget);
+        expect(text('Unblock Sarah Jenkins'), findsOneWidget);
+        expect(find.byKey(const ValueKey('thread-menu-block')), findsNothing);
+      });
+
+      testWidgets('Block asks first; once blocked the menu offers Unblock', (tester) async {
+        final blocks = DemoAccountRepository();
+        await pump(tester, blocks: blocks);
+        await openMenu(tester);
+        expect(text('Block Sarah Jenkins'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('thread-menu-block')));
+        await tester.pumpAndSettle();
+        expect(text('Block Sarah Jenkins?'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('confirm-yes')));
+        await tester.pumpAndSettle();
+        expect(blocks.calls, contains('block:sarah'));
+        await openMenu(tester);
+        expect(find.byKey(const ValueKey('thread-menu-unblock')), findsOneWidget);
+        expect(find.byKey(const ValueKey('thread-menu-block')), findsNothing);
+      });
+
+      testWidgets('Unblock asks first, says it is done, and the menu offers Block again', (tester) async {
+        final blocks = DemoAccountRepository()..blockedIds.add(sarah.id);
+        await pump(tester, blocks: blocks);
+        await openMenu(tester);
+        await tester.tap(find.byKey(const ValueKey('thread-menu-unblock')));
+        await tester.pumpAndSettle();
+        expect(text('Unblock Sarah Jenkins?'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('confirm-yes')));
+        await tester.pumpAndSettle();
+        expect(blocks.calls, contains('unblock:sarah'));
+        expect(text('Sarah Jenkins is unblocked.'), findsOneWidget);
+        await openMenu(tester);
+        expect(find.byKey(const ValueKey('thread-menu-block')), findsOneWidget);
+        expect(find.byKey(const ValueKey('thread-menu-unblock')), findsNothing);
+      });
+
+      testWidgets('a block or unblock made elsewhere (a profile, Settings) moves the menu at once; another member\'s '
+          'does not', (tester) async {
+        await pump(tester, blocks: DemoAccountRepository());
+        BlockEvents.note(david.id, blocked: true);
+        await tester.pump();
+        await openMenu(tester);
+        expect(find.byKey(const ValueKey('thread-menu-block')), findsOneWidget, reason: 'someone else was blocked');
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+
+        BlockEvents.note(sarah.id, blocked: true);
+        await tester.pump();
+        await openMenu(tester);
+        expect(find.byKey(const ValueKey('thread-menu-unblock')), findsOneWidget);
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+
+        BlockEvents.note(sarah.id, blocked: false);
+        await tester.pump();
+        await openMenu(tester);
+        expect(find.byKey(const ValueKey('thread-menu-block')), findsOneWidget);
+      });
+
+      testWidgets('when the blocked list cannot be read the menu offers Block, as before', (tester) async {
+        final blocks = DemoAccountRepository()..failures['blockedMembers'] = ApiError('Try again.', statusCode: 503);
+        await pump(tester, blocks: blocks);
+        await openMenu(tester);
+        expect(find.byKey(const ValueKey('thread-menu-block')), findsOneWidget);
+      });
+    });
+
 
     group('a room: how many are in it, and who', () {
       const dev = ChatPerson(id: 'dev', firstName: 'Dev', lastName: 'Rao');
