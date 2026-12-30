@@ -20,12 +20,14 @@ import 'workspaces.dart';
 /// The Company row holds the company the member runs, and "My companies" for everyone (owner, 7 Nov 2026: "Company
 /// is displayed under account. Should be under Company"), where a company is created to hire, sell or buy with.
 ///
-/// ICR staff get their consoles instead of the member's rows (Engage, Learn, Content, Admin; the website leaves the
-/// member's workspaces out for them). Only pages the app shows as its own screens are listed ([opens]): a page that
+/// A Super Admin gets the member's rows, as a company admin has them (owner, 28 Dec 2026: "the menus are different
+/// hence I want it same for the Super admin account"; until then it had the staff consoles Engage, Learn, Content and
+/// Admin). The other ICR staff, a Learning Admin and a Partner Admin, keep their Learning Center console in place of
+/// the member's rows ([consoleOnly]). Only pages the app shows as its own screens are listed ([opens]): a page that
 /// would hand the member to the website is left out (owner: no website redirects), and a row left with no page goes.
 List<Workspace> workspacesFor(SessionUser user, {required bool Function(String path) opens}) {
   final role = user.role;
-  final staff = isStaff(user);
+  final superAdmin = role == 'SUPER_ADMIN';
   final out = <Workspace>[];
 
   void add(String key, String label, IconData icon, String blurb, Color tint, List<WorkspaceItem> items) {
@@ -46,12 +48,17 @@ List<Workspace> workspacesFor(SessionUser user, {required bool Function(String p
     );
   }
 
-  // What the member does with the company they act for: nothing when acting as themselves.
+  // What the member does with the company they act for: nothing when acting as themselves. A Super Admin hires and
+  // sells with no company of their own (the API lets ICR's operator do both), so their rows are a company admin's.
   final forCompany = user.companyId != null;
-  final hires = forCompany && const ['RECRUITER', 'BRANCH_ADMIN', 'COMPANY_ADMIN'].contains(role);
-  final sells = forCompany && const ['VENDOR', 'COMPANY_ADMIN'].contains(role);
+  final hires = superAdmin || forCompany && const ['RECRUITER', 'BRANCH_ADMIN', 'COMPANY_ADMIN'].contains(role);
+  final sells = superAdmin || forCompany && const ['VENDOR', 'COMPANY_ADMIN'].contains(role);
   final runsCompany =
+      superAdmin ||
       forCompany && const ['COMPANY_ADMIN', 'VENDOR', 'BUYER', 'RECRUITER', 'BRANCH_ADMIN'].contains(role);
+  // The API's candidate pages (`PERSON_ROLES`: applications, saved jobs) are closed to ICR staff, so a Super Admin's
+  // Jobs row has the hiring pages and none of a job seeker's.
+  final seeksJobs = !superAdmin;
   // Staff of a partner institute: anyone given a learning role there, and the admin of a company ICR approved as a
   // learning partner (`UserDto.learningPartner`; the API sends an admin no learning roles of their own).
   final partnerStaff =
@@ -59,7 +66,7 @@ List<Workspace> workspacesFor(SessionUser user, {required bool Function(String p
 
   // The member's rows, as the owner's table lays them out (6 Nov 2026): what every user has, what a mentor adds,
   // and what a company and a partner institute add — each row only with what the role may do.
-  if (!staff) {
+  if (!consoleOnly(user)) {
     // The rows' words are the owner's document "Mobile Profile Screen Text Changes" (12 Nov 2026), title case
     // throughout. The search pages (jobs, mentors, suppliers) left the rows: the tabs are those searches.
     // The Company row, first, above Jobs (owner, 14 Nov 2026: "First Company and then Jobs"; it sat second,
@@ -90,8 +97,10 @@ List<Workspace> workspacesFor(SessionUser user, {required bool Function(String p
         WorkspaceItem('Projects', Icons.folder_special_outlined, '/manage/projects'),
       ],
       if (hiringTeam) _myInterviews,
-      const WorkspaceItem('My Applications', Icons.assignment_ind_outlined, '/career/applications'),
-      const WorkspaceItem('My Saved Jobs', Icons.bookmark_border, '/career/saved'),
+      if (seeksJobs) ...const [
+        WorkspaceItem('My Applications', Icons.assignment_ind_outlined, '/career/applications'),
+        WorkspaceItem('My Saved Jobs', Icons.bookmark_border, '/career/saved'),
+      ],
     ]);
 
     // Learning: a partner institute's staff run it from here, with no row of their own (owner, 16 Nov 2026: "We
@@ -146,38 +155,8 @@ List<Workspace> workspacesFor(SessionUser user, {required bool Function(String p
     ]);
   }
 
-  // ICR's own operator keeps the company and market consoles. The catalogue (My Products, My Services) is the
-  // Marketplace's, as it is for a member (owner, 14 Nov 2026: "My Products and My Services should be under
-  // Marketplace").
-  if (role == 'SUPER_ADMIN') {
-    add('company', 'Company', LucideIcons500.building, 'Companies, offices and operations', _blue, [
-      ..._myBusiness,
-      _team,
-      ..._operations,
-    ]);
-    add('marketplace', 'Marketplace', LucideIcons500.shoppingBag, 'Requirements, suppliers and products', _teal, const [
-      WorkspaceItem('My Requirements', Icons.request_quote_outlined, '/manage/requirements'),
-      ..._myCatalogue,
-      WorkspaceItem('Browse RFQs', Icons.request_quote_outlined, '/rfq'),
-      WorkspaceItem('Tenders', Icons.gavel_outlined, '/tenders'),
-      WorkspaceItem("Enquiries and RFQ's", Icons.gavel_outlined, '/manage/bids'),
-      WorkspaceItem('Advertise', Icons.campaign_outlined, '/advertise'),
-      WorkspaceItem('Supplier Mart', Icons.storefront_outlined, '/vendors'),
-      _companies,
-      WorkspaceItem('Products', Icons.inventory_2_outlined, '/products'),
-      WorkspaceItem('Categories', Icons.category_outlined, '/categories'),
-    ]);
-    add('jobs', 'Jobs', LucideIcons500.briefcase, 'Hiring across ICR', _orange, [
-      ..._hiring,
-      const WorkspaceItem('Jobs', Icons.work_outline, '/jobs'),
-    ]);
-  }
-
-  // ICR's own consoles.
-  if (role == 'SUPER_ADMIN') {
-    add('engage', 'Engage', LucideIcons500.messagesSquare, 'Messages, community and mentorship', _violet, _engage);
-  }
-  if (staff) {
+  // The Learning Center console, for a Learning Admin and a Partner Admin (a partner institute's own pages).
+  if (consoleOnly(user)) {
     add(
       'learn',
       'Learn',
@@ -192,15 +171,15 @@ List<Workspace> workspacesFor(SessionUser user, {required bool Function(String p
             ],
     );
   }
-  if (role == 'SUPER_ADMIN') {
-    add('content', 'Content', LucideIcons500.fileText, 'Community, publishing and growth', _blue, _content);
-    add('admin', 'Admin', LucideIcons500.shieldCheck, 'Access, trust queues and master data', _slate, _admin);
-  }
   return out;
 }
 
-/// The menu's Account rows for [user]: My Account (the member's plans), Saved Items, Referrals and Settings. ICR staff
-/// hold no membership, bookmarks or referrals, so theirs is Settings alone.
+/// ICR staff whose menu is their console and Settings, never the member's rows: a Learning Admin and a Partner Admin.
+/// A Super Admin's menu is a member's (owner, 28 Dec 2026).
+bool consoleOnly(SessionUser user) => isStaff(user) && user.role != 'SUPER_ADMIN';
+
+/// The menu's Account rows for [user]: My Account (the member's plans), Saved Items, Referrals and Settings. A
+/// Learning Admin and a Partner Admin hold no membership, bookmarks or referrals, so theirs is Settings alone.
 class AccountMenu {
   const AccountMenu({this.myAccount = myAccountSection, this.savedItems = true, this.referrals = referralsSection});
 
@@ -214,58 +193,23 @@ class AccountMenu {
   final WorkspaceSection? referrals;
 }
 
-AccountMenu accountMenuFor(SessionUser user) => isStaff(user) ? const AccountMenu.staff() : const AccountMenu();
+AccountMenu accountMenuFor(SessionUser user) => consoleOnly(user) ? const AccountMenu.staff() : const AccountMenu();
 
 // --- The website's rows (`NAV_ITEM` in `nav.ts`) ---------------------------------------------------------------------
 
 const _blue = Color(0xFF1D63A3);
 const _teal = Color(0xFF0E7490);
 const _violet = Color(0xFF7C3AED);
-const _slate = Color(0xFF475569);
 const _orange = Color(0xFFEA580C);
 
 const _myLocations = WorkspaceItem('My Locations', Icons.place_outlined, '/manage/locations');
-const _team = WorkspaceItem('Team', Icons.groups_outlined, '/manage/team');
-const _companies = WorkspaceItem('Companies', Icons.business_outlined, '/companies');
 const _yourCompanies = WorkspaceItem('My Companies', Icons.apartment_outlined, '/account/companies');
-const _interviews = WorkspaceItem('Interviews', Icons.event_note_outlined, '/manage/interviews');
 const _myInterviews = WorkspaceItem('My Interviews', Icons.event_note_outlined, '/manage/interviews');
-
-const _myBusiness = [
-  WorkspaceItem('My Company', Icons.storefront_outlined, '/company'),
-  _myLocations,
-  WorkspaceItem('My Certifications', Icons.workspace_premium_outlined, '/manage/certifications'),
-];
 
 /// A seller's catalogue: the Marketplace row's, never the Company row's (owner, 12 and 14 Nov 2026).
 const _myCatalogue = [
   WorkspaceItem('My Products', Icons.inventory_2_outlined, '/manage/products'),
   WorkspaceItem('My Services', Icons.handyman_outlined, '/manage/services'),
-];
-
-const _operations = [
-  WorkspaceItem('CRM', Icons.contact_phone_outlined, '/crm'),
-  WorkspaceItem('Payments', Icons.payments_outlined, '/payments'),
-  WorkspaceItem('Marketing', Icons.campaign_outlined, '/marketing'),
-  WorkspaceItem('CMS', Icons.article_outlined, '/cms'),
-];
-
-const _hiring = [
-  WorkspaceItem('My Jobs', Icons.work_outline, '/manage/jobs'),
-  WorkspaceItem('Source Candidates', Icons.person_search_outlined, '/talent'),
-  WorkspaceItem('Projects', Icons.folder_special_outlined, '/manage/projects'),
-  _interviews,
-  WorkspaceItem('Hiring Reports', Icons.insights_outlined, '/manage/reports'),
-];
-
-const _engage = [
-  WorkspaceItem('Messages', Icons.chat_outlined, '/messaging'),
-  WorkspaceItem('Community', Icons.forum_outlined, '/community'),
-  WorkspaceItem('Chapters', Icons.groups_outlined, '/chapters'),
-  WorkspaceItem('Councils', Icons.diversity_3_outlined, '/councils'),
-  WorkspaceItem('Events', Icons.event_note_outlined, '/events'),
-  WorkspaceItem('Mentor directory', Icons.travel_explore, '/mentorship/mentors'),
-  WorkspaceItem('Reviews', Icons.star_outline, '/reviews'),
 ];
 
 /// The Learning Center console's sections (`LEARNING_SECTIONS`), then its public pages.
@@ -298,35 +242,4 @@ const _partnerLearning = [
   WorkspaceItem('Team', Icons.groups_outlined, '/admin/learning/team'),
   WorkspaceItem('Enrolments', Icons.how_to_reg_outlined, '/admin/learning/enrolments'),
   WorkspaceItem('Enquiries', Icons.mark_email_unread_outlined, '/admin/learning/enquiries'),
-];
-
-const _content = [
-  WorkspaceItem('Community Manager', Icons.diversity_3_outlined, '/admin/community'),
-  WorkspaceItem('Forum Moderation', Icons.gavel_outlined, '/admin/forum'),
-  WorkspaceItem('Mentorship', Icons.handshake_outlined, '/admin/mentorship'),
-  WorkspaceItem('Blog Manager', Icons.article_outlined, '/admin/blogs'),
-  WorkspaceItem('CMS', Icons.article_outlined, '/cms'),
-  WorkspaceItem('Contact Inbox', Icons.mark_email_unread_outlined, '/admin/contact'),
-  WorkspaceItem('Homepage Content', Icons.web_outlined, '/admin/homepage'),
-  WorkspaceItem('Ads & Featured', Icons.star_outline, '/admin/promotions'),
-  WorkspaceItem('Marketing', Icons.campaign_outlined, '/marketing'),
-];
-
-const _admin = [
-  WorkspaceItem('Admin Portal', Icons.admin_panel_settings_outlined, '/admin'),
-  WorkspaceItem('Users', Icons.groups_outlined, '/admin/users'),
-  WorkspaceItem('Companies', Icons.business_outlined, '/admin/companies'),
-  WorkspaceItem('Roles & Permissions', Icons.admin_panel_settings_outlined, '/admin/roles'),
-  WorkspaceItem('Support Desk', Icons.headset_mic_outlined, '/admin/support'),
-  WorkspaceItem('Verification', Icons.verified_user_outlined, '/admin/verification'),
-  WorkspaceItem('Moderation', Icons.gavel_outlined, '/admin/moderation'),
-  WorkspaceItem('Job review', Icons.work_outline, '/admin/jobs/review'),
-  WorkspaceItem('Subscriptions', Icons.workspace_premium_outlined, '/admin/subscriptions'),
-  WorkspaceItem('Discount codes', Icons.local_offer_outlined, '/admin/coupons'),
-  WorkspaceItem('Referrals', Icons.card_giftcard_outlined, '/admin/referrals'),
-  WorkspaceItem('Credits', Icons.toll_outlined, '/admin/credits'),
-  WorkspaceItem('Onboarding', Icons.rocket_launch_outlined, '/admin/onboarding'),
-  WorkspaceItem('Categories', Icons.category_outlined, '/admin/categories'),
-  WorkspaceItem('Locations', Icons.place_outlined, '/admin/locations'),
-  WorkspaceItem('Certifications', Icons.workspace_premium_outlined, '/admin/certifications'),
 ];

@@ -381,7 +381,8 @@ void main() {
       expect(find.text('Earn Credits'), findsOneWidget, reason: 'what a referral earns is not a count');
     });
 
-    testWidgets('ICR staff: their consoles and Settings, no member rows', (tester) async {
+    testWidgets("a Super Admin: a member's rows and Account rows, no staff consoles", (tester) async {
+      // Owner, 28 Dec 2026: "the menus are different hence I want it same for the Super admin account".
       const operator = SessionUser(
         id: 'u9',
         email: 'ops@icr.test',
@@ -390,13 +391,30 @@ void main() {
         role: 'SUPER_ADMIN',
       );
       await pumpMenu(tester, user: operator);
-      for (final key in ['mentorship', 'learning']) {
+      for (final key in ['company', 'jobs', 'learning', 'mentorship', 'marketplace', 'account']) {
+        expect(find.byKey(ValueKey('workspace-$key')), findsOneWidget, reason: key);
+      }
+      for (final key in ['engage', 'learn', 'content', 'admin']) {
         expect(find.byKey(ValueKey('workspace-$key')), findsNothing, reason: key);
       }
-      expect(find.byKey(const ValueKey('workspace-engage')), findsOneWidget);
-      for (final row in ['My Account', 'Saved Items', 'Referrals']) {
-        expect(find.text(row), findsNothing, reason: row);
+      for (final row in ['My Uploads', 'My Forum', 'Groups', 'Settings']) {
+        expect(find.text(row), findsOneWidget, reason: row);
       }
+    });
+
+    testWidgets('a Learning Admin: the Learning Center console and Settings, no member rows', (tester) async {
+      const staff = SessionUser(
+        id: 'u8',
+        email: 'learning@icr.test',
+        firstName: 'L',
+        lastName: 'Ead',
+        role: 'LEARNING_ADMIN',
+      );
+      await pumpMenu(tester, user: staff);
+      for (final key in ['mentorship', 'learning', 'company', 'account']) {
+        expect(find.byKey(ValueKey('workspace-$key')), findsNothing, reason: key);
+      }
+      expect(find.byKey(const ValueKey('workspace-learn')), findsOneWidget);
       expect(find.text('Settings'), findsOneWidget);
     });
 

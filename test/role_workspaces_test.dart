@@ -307,14 +307,27 @@ void main() {
       expect(pages(workspacesFor(user('PROFESSIONAL', companyId: null), opens: everything), 'Learning'), own);
     });
 
-    test("ICR staff get their consoles and none of the member's rows", () {
+    test("a Super Admin has a member's menu: a company admin's rows, without a job seeker's pages", () {
+      // Owner, 28 Dec 2026: "the menus are different hence I want it same for the Super admin account".
       final admin = workspacesFor(user('SUPER_ADMIN', companyId: null), opens: everything);
-      expect(labels(admin), ['Company', 'Marketplace', 'Jobs', 'Engage', 'Learn', 'Content', 'Admin']);
-      expect(pages(admin, 'Company'), isNot(contains('/account/companies')), reason: 'staff join no company');
-      // The catalogue is the Marketplace's for staff too (owner, 14 Nov 2026).
-      expect(pages(admin, 'Company'), isNot(anyOf(contains('/manage/products'), contains('/manage/services'))));
-      expect(pages(admin, 'Marketplace').take(3), ['/manage/requirements', '/manage/products', '/manage/services']);
-      expect(pages(admin, 'Jobs'), isNot(contains('/career')), reason: 'staff are not job seekers');
+      final companyAdmin = workspacesFor(user('COMPANY_ADMIN'), opens: everything);
+      expect(labels(admin), design);
+      for (final row in design) {
+        if (row == 'Jobs') continue;
+        expect(pages(admin, row), pages(companyAdmin, row), reason: row);
+      }
+      // The API's candidate pages (applications, saved jobs) are closed to ICR staff.
+      expect(pages(admin, 'Jobs'), [
+        for (final p in pages(companyAdmin, 'Jobs'))
+          if (p != '/career/applications' && p != '/career/saved') p,
+      ]);
+      expect(pages(admin, 'Jobs'), containsAll(['/dashboard/hire', '/manage/jobs', '/manage/interviews']));
+      for (final console in ['Engage', 'Learn', 'Content', 'Admin']) {
+        expect(labels(admin), isNot(contains(console)), reason: console);
+      }
+    });
+
+    test('a Learning Admin and a Partner Admin keep their Learning Center console', () {
       expect(labels(workspacesFor(user('LEARNING_ADMIN', companyId: null), opens: everything)), ['Learn']);
       final partner = workspacesFor(user('PARTNER_ADMIN', companyId: null), opens: everything);
       expect(labels(partner), ['Learn']);
@@ -328,15 +341,19 @@ void main() {
       expect(pages(learning, 'Learn'), isNot(contains('/admin/learning/enrolments')));
     });
 
-    test('the Account rows: everything for a member, Settings alone for staff', () {
-      final member = accountMenuFor(user('PROFESSIONAL'));
-      expect(member.myAccount, same(myAccountSection));
-      expect(member.savedItems, isTrue);
-      expect(member.referrals, same(referralsSection));
-      final staff = accountMenuFor(user('SUPER_ADMIN', companyId: null));
-      expect(staff.myAccount, isNull);
-      expect(staff.savedItems, isFalse);
-      expect(staff.referrals, isNull);
+    test("the Account rows: everything for a member and a Super Admin, Settings alone for the learning staff", () {
+      for (final who in [user('PROFESSIONAL'), user('SUPER_ADMIN', companyId: null)]) {
+        final menu = accountMenuFor(who);
+        expect(menu.myAccount, same(myAccountSection), reason: who.role);
+        expect(menu.savedItems, isTrue, reason: who.role);
+        expect(menu.referrals, same(referralsSection), reason: who.role);
+      }
+      for (final role in ['LEARNING_ADMIN', 'PARTNER_ADMIN']) {
+        final staff = accountMenuFor(user(role, companyId: null));
+        expect(staff.myAccount, isNull, reason: role);
+        expect(staff.savedItems, isFalse, reason: role);
+        expect(staff.referrals, isNull, reason: role);
+      }
     });
   });
 
