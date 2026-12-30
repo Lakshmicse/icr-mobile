@@ -6,6 +6,7 @@ import '../mentorship_my/hub/my_mentoring_page.dart' show openMenteeSessions;
 import '../mentorship_my/pairing_screen.dart';
 import '../mentorship_my/sessions/sides.dart' show MenteeTab;
 import '../messaging/messaging_launcher.dart';
+import '../messaging/send_in_message.dart';
 import '../notifications/notifications_screen.dart' show openNotifications;
 import '../support/raise_ticket_sheet.dart' show showRaiseTicketSheet;
 import '../support/support_routes.dart' show openSupportTicket;
@@ -14,9 +15,9 @@ import 'mentor_profile_models.dart';
 import 'mentor_profile_screen.dart' show mentorProfileRoute;
 
 /// Where a mentor's profile hands over to the rest of the app: the person's goals, their purchases and requests, a
-/// pairing, a conversation, the bell, the mentor application, another mentor, the directory, a report to ICR and the
-/// phone's share sheet. Each opens the app's own screen unless a callback replaces it (a test records them; the lead
-/// can wire others), so nothing here sends the person to the website.
+/// pairing, a conversation, the bell, the mentor application, another mentor, the directory, a report to ICR, the
+/// phone's share sheet and a private message with the page in it. Each opens the app's own screen unless a callback
+/// replaces it (a test records them; the lead can wire others), so nothing here sends the person to the website.
 class MentorProfileNavigation {
   const MentorProfileNavigation({
     this.onGoals,
@@ -30,6 +31,7 @@ class MentorProfileNavigation {
     this.onDirectory,
     this.onReportProblem,
     this.onShare,
+    this.onSendInMessage,
   });
 
   /// "Set My Goals First": My Mentoring Sessions on its Goals tab, where a mentee profile is made.
@@ -63,8 +65,12 @@ class MentorProfileNavigation {
   /// "Report a Problem with This Mentor": a request to ICR about this profile.
   final void Function(BuildContext context, MentorProfile profile)? onReportProblem;
 
-  /// The hero's Share: the phone's share sheet with the page's tagged address.
+  /// The Share sheet's "Share via…": the phone's share sheet with the page's tagged address.
   final void Function(BuildContext context, String title, Uri link)? onShare;
+
+  /// The Share sheet's "Send in a private message": the New message sheet, the conversation opening with [text]
+  /// waiting in its box.
+  final void Function(BuildContext context, String text)? onSendInMessage;
 
   Future<void> goals(BuildContext context) async {
     final open = onGoals;
@@ -153,5 +159,13 @@ class MentorProfileNavigation {
     final open = onShare;
     if (open != null) return open(context, title, link);
     await shareMentorLink(title, link);
+  }
+
+  /// "Send in a private message" ([sendInPrivateMessage]): anyone on ICR, the conversation opening with [text]
+  /// waiting in its box.
+  Future<void> sendInMessage(BuildContext context, String text) async {
+    final open = onSendInMessage;
+    if (open != null) return open(context, text);
+    await sendInPrivateMessage(context, text);
   }
 }

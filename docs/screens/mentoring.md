@@ -137,6 +137,8 @@ One list in three groups: **Needs you** (a time to accept, a payment due, a move
 | Attended or holds a seat | **Report a concern** (private to ICR) | W "a concern about a session…" |
 | Host | a note that it is managed from the mentor desk | |
 
+**Share** (the title bar, "Share Session", since 28 Dec 2026): the mentorship Share sheet for the session's own page, "<session> by <host>": a private message to anyone on ICR, Share via… or Copy link (`docs/screens/mentor_profile.md`, 28 Dec 2026). None for a cancelled session or a host's draft. Proved by W "sharing a session" ×2.
+
 ## Programmes
 
 `ProgrammesScreen`: "Open for applications" (`status=OPEN`, the default), "Under way" (`RUNNING`), "All"; a card shows the member's own application status. `ProgrammeScreen(slug)`: dates, who it has room for (mentees and mentors taken of capacity), the detail, "Your place" (applications, status, the organiser's note, **Withdraw**), the group sessions inside it (`groupSessions(programId)`), and **Apply to join** (open programmes): side (Mentee/Mentor), why (2,000). The API's eligibility refusals are read **by `code`**, not by wording: `PROGRAMME_NEEDS_MENTEE_PROFILE` offers "Tell us what you are after" (the same intent sheet as the Goals tab, saved with `PUT /mentorship/mentees/me`, then the application can go), `PROGRAMME_NEEDS_MENTOR_PROFILE` offers "Set up my mentor profile" (`onBecomeMentor`, else the website). A full side is said so and the button is off. Proved by `mentoring_groups_test.dart` "programmes" ×8 and live "programmes: …".

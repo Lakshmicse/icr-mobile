@@ -33,6 +33,8 @@ Tests (every control below names the one that proves it): `test/messaging_inbox_
 ### "New message" (the pencil)
 Search a person or a supplier (two letters, `GET /messaging/recipients`), tap a person (their plain thread is reused when the two already share one: `POST /messaging/conversations`) or a supplier (its sales inbox answers: `POST /messaging/conversations/supplier`); the thread opens. A refusal ("no one answers this supplier's sales inbox yet") stays in the sheet in the API's words.
 
+**Send in a private message** (a group's Share, and since 28 Dec 2026 a mentor's, an offering's and a group session's) opens this sheet; the thread it starts then opens with the shared words waiting in the box, unsent, under any draft already there (`sendInPrivateMessage`, `send_in_message.dart`; `test/mentorship_share_test.dart`).
+
 ## Constructors and calls the lead wires
 
 ```dart

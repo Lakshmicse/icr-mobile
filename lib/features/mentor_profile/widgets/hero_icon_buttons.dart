@@ -28,9 +28,9 @@ class HeroIconButtons extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _RoundIcon(icon: LucideIcons.share2, label: 'Share', onTap: onShare),
+        MentorRoundIcon(icon: LucideIcons.share2, label: 'Share', onTap: onShare),
         const SizedBox(width: 8),
-        _RoundIcon(icon: LucideIcons.link, label: 'Copy Link', onTap: onCopyLink),
+        MentorRoundIcon(icon: LucideIcons.link, label: 'Copy Link', onTap: onCopyLink),
         const SizedBox(width: 8),
         MentorSaveButton(key: const ValueKey('mentor-save'), saved: saved, onTap: onSave, look: MentorSaveLook.round),
       ],
@@ -38,8 +38,10 @@ class HeroIconButtons extends StatelessWidget {
   }
 }
 
-class _RoundIcon extends StatelessWidget {
-  const _RoundIcon({required this.icon, required this.label, required this.onTap});
+/// One of the hero's round buttons: a white circle inside a hairline with a grey glyph. An offering's sheet puts
+/// its Share on its photo in the same circle.
+class MentorRoundIcon extends StatelessWidget {
+  const MentorRoundIcon({super.key, required this.icon, required this.label, required this.onTap});
 
   final IconData icon;
   final String label;
@@ -47,7 +49,9 @@ class _RoundIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A node of its own: on an offering's photo the kicker and the rating would otherwise be read as part of it.
     return Semantics(
+      container: true,
       button: true,
       label: label,
       excludeSemantics: true,

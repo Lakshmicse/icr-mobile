@@ -12,6 +12,7 @@ import 'request_sheets.dart';
 import 'widgets/profile_hero.dart';
 import '../payments/checkout_start.dart';
 import '../payments/payment_screen.dart' show PaymentOutcome;
+import '../mentorship/mentorship_share.dart';
 
 /// What an offering's button does: ask for a session, or buy/request/open it
 /// on the website where the app does not take payment yet. Resolves true when
@@ -173,13 +174,32 @@ HeroActions heroActionsFor(BuildContext context, MentorProfileController c) {
   };
 }
 
-/// The hero's Share: the phone's share sheet with the page's address, tagged as the website tags a share
-/// (`utm_medium=native`).
+/// The hero's Share: the mentorship Share sheet for the mentor's page ([showMentorshipShareSheet]): Send in a private
+/// message (the link alone, which the thread draws as the mentor's card), Share via… (the phone's share sheet,
+/// `utm_medium=native`) or Copy link.
 Future<void> shareMentor(BuildContext context, MentorProfileController c) async {
   final p = c.profile;
   if (p == null) return;
-  await c.navigation.share(context, p.name, mentorShareLink(c.repository.link(p), 'native'));
+  await _shareSheet(context, c, MentorshipShare.mentor(name: p.name, page: c.repository.link(p)));
 }
+
+/// An offering's Share (on its sheet's photo), the same sheet: a group session by its own page, any other offering by
+/// the mentor's page, named `<offering> by <mentor>` (owner, 28 Dec 2026: "Mentorship Sessions or any offerings
+/// from them can be share to the others").
+Future<void> shareOffering(BuildContext context, MentorProfileController c, MentorOffering o) async {
+  final p = c.profile;
+  if (p == null) return;
+  final session = o.groupSessionId;
+  final share = o.kind == OfferingKind.groupSession && session != null && session.isNotEmpty
+      ? MentorshipShare.groupSession(id: session, title: o.title, host: p.name)
+      : MentorshipShare.offering(offering: o.title, mentor: p.name, mentorPage: c.repository.link(p));
+  await _shareSheet(context, c, share);
+}
+
+/// The Share sheet with the page's own ways out ([MentorProfileNavigation.sendInMessage],
+/// [MentorProfileNavigation.share]).
+Future<void> _shareSheet(BuildContext context, MentorProfileController c, MentorshipShare share) =>
+    showMentorshipShareSheet(context, share, sendInMessage: c.navigation.sendInMessage, shareVia: c.navigation.share);
 
 /// The hero's Copy Link: the page's address (`utm_medium=copy_link`) on the clipboard, and a note saying so.
 Future<void> copyMentorLink(BuildContext context, MentorProfileController c) async {

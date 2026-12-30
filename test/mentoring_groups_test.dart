@@ -216,11 +216,22 @@ Future<(FakeApi, LinkRecorder)> pumpGroup(
   GroupsWorld w,
   String id, {
   Map<String, Reply> extra = const {},
+  Future<void> Function(BuildContext context, String text)? onSendInMessage,
+  Future<void> Function(BuildContext context, String title, Uri link)? onShareVia,
 }) async {
   phone(tester, height: 9000);
   final api = w.api(extra: extra);
   final rec = LinkRecorder();
-  await pumpApp(tester, GroupSessionScreen(id: id, repository: repoOf(api), links: rec.links));
+  await pumpApp(
+    tester,
+    GroupSessionScreen(
+      id: id,
+      repository: repoOf(api),
+      links: rec.links,
+      onSendInMessage: onSendInMessage,
+      onShareVia: onShareVia,
+    ),
+  );
   return (api, rec);
 }
 
@@ -598,6 +609,43 @@ void main() {
       await settle(tester);
       expect(find.text('My Seat'), findsOneWidget);
       expect(api.count('GET /mentorship/group-sessions/g-clinic'), 2);
+    });
+  });
+
+  group('sharing a session (owner, 28 Dec 2026)', () {
+    testWidgets('Share in the title bar: "<session> by <host>" above the session\'s own page', (tester) async {
+      final sent = <String>[];
+      await pumpGroup(
+        tester,
+        GroupsWorld(),
+        'g-clinic',
+        onSendInMessage: (context, text) async => sent.add('message:$text'),
+        onShareVia: (context, title, link) async => sent.add('via:$title:$link'),
+      );
+      expect(find.bySemanticsLabel('Share Session'), findsOneWidget);
+      for (final way in ['message', 'via']) {
+        await tester.tap(find.byKey(const ValueKey('bar-share')));
+        await settle(tester);
+        expect(find.text('Send in a private message'), findsOneWidget);
+        await tester.tap(find.byKey(ValueKey('mentorship-share:$way')));
+        await settle(tester);
+      }
+      expect(sent, [
+        'message:From site to portfolio: an open clinic by Anand Iyer\nhttps://icr.org.in/mentorship/groups/g-clinic',
+        'via:From site to portfolio: an open clinic by Anand Iyer:'
+            'https://icr.org.in/mentorship/groups/g-clinic?utm_source=share_via&utm_medium=native&utm_content=group_session',
+      ]);
+    });
+
+    testWidgets('a cancelled session and a host\'s draft have no Share', (tester) async {
+      for (final status in ['CANCELLED', 'DRAFT']) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        final w = GroupsWorld();
+        w.sessions.firstWhere((s) => s['id'] == 'g-clinic')['status'] = status;
+        await pumpGroup(tester, w, 'g-clinic');
+        expect(find.text('From site to portfolio: an open clinic'), findsOneWidget, reason: status);
+        expect(find.byKey(const ValueKey('bar-share')), findsNothing, reason: status);
+      }
     });
   });
 

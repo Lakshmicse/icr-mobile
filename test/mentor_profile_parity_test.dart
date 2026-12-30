@@ -193,6 +193,9 @@ class _Hops {
   final events = <String>[];
   final shared = <Uri>[];
 
+  /// What the Share sheet's "Send in a private message" would have left waiting in the message box.
+  final messages = <String>[];
+
   MentorProfileNavigation get navigation => MentorProfileNavigation(
     onGoals: (c) => events.add('goals'),
     onPurchases: (c) => events.add('purchases'),
@@ -208,6 +211,7 @@ class _Hops {
       events.add('share:$title');
       shared.add(link);
     },
+    onSendInMessage: (c, text) => messages.add(text),
   );
 }
 
@@ -701,32 +705,126 @@ void main() {
       expect(find.bySemanticsLabel('Save Mentor'), findsOneWidget);
     });
 
-    testWidgets('Share hands the tagged address to the share sheet; Copy Link puts its own on the clipboard', (
-      tester,
-    ) async {
-      final copied = <String>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
-        return null;
-      });
-      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-      final hops = _Hops();
-      await pumpApi(tester, _routes(), navigation: hops.navigation);
+    testWidgets(
+      'Share opens the Share sheet: a private message, the phone\'s share sheet or the link; Copy Link copies',
+      (tester) async {
+        final copied = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+          return null;
+        });
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        final hops = _Hops();
+        await pumpApi(tester, _routes(), navigation: hops.navigation);
 
-      await tester.tap(find.bySemanticsLabel('Share'));
+        Future<void> shareBy(String way) async {
+          await tester.tap(find.bySemanticsLabel('Share'));
+          await tester.pumpAndSettle();
+          expect(find.text('Send in a private message'), findsOneWidget);
+          expect(find.text('Share via…'), findsOneWidget);
+          expect(find.text('Copy link'), findsOneWidget);
+          await tester.tap(find.byKey(ValueKey('mentorship-share:$way')));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('mentorship-share-sheet')), findsNothing);
+        }
+
+        // Anyone on ICR, the page's link alone: the thread draws it as the mentor's card.
+        await shareBy('message');
+        expect(hops.messages, ['https://icr.org.in/mentorship/mentors/m1']);
+        expect(hops.events, isEmpty);
+
+        await shareBy('via');
+        expect(hops.events, ['share:$_name']);
+        expect(
+          hops.shared.single.toString(),
+          'https://icr.org.in/mentorship/mentors/m1?utm_source=share_via&utm_medium=native&utm_content=mentor',
+        );
+
+        await shareBy('copy');
+        expect(copied, [
+          'https://icr.org.in/mentorship/mentors/m1?utm_source=share_via&utm_medium=copy_link&utm_content=mentor',
+        ]);
+        expect(find.text('Link copied.'), findsOneWidget);
+
+        // The hero's own Copy Link, beside Share, as on the website.
+        await tester.tap(find.bySemanticsLabel('Copy Link'));
+        await tester.pumpAndSettle();
+        expect(copied, hasLength(2));
+        expect(copied.last, copied.first);
+        expect(find.text('Link copied.'), findsOneWidget);
+      },
+    );
+
+    testWidgets("an offering's Share, on its photo: \"<offering> by <mentor>\" with the mentor's page", (tester) async {
+      final hops = _Hops();
+      await pumpApi(tester, _routes(), navigation: hops.navigation, tab: ProfileTab.offerings);
+      await tester.tap(find.text('Career Reset').first);
       await tester.pumpAndSettle();
-      expect(hops.events, ['share:$_name']);
+      expect(find.bySemanticsLabel('Share Offering'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('offering-share')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mentorship-share:message')));
+      await tester.pumpAndSettle();
+      expect(hops.messages, ['Career Reset by $_name\nhttps://icr.org.in/mentorship/mentors/m1']);
+      expect(find.byType(OfferingSheetBar), findsOneWidget, reason: 'the offering stays open under the message');
+
+      await tester.tap(find.byKey(const ValueKey('offering-share')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mentorship-share:via')));
+      await tester.pumpAndSettle();
+      expect(hops.events, ['share:Career Reset by $_name']);
       expect(
         hops.shared.single.toString(),
         'https://icr.org.in/mentorship/mentors/m1?utm_source=share_via&utm_medium=native&utm_content=mentor',
       );
+    });
 
-      await tester.tap(find.bySemanticsLabel('Copy Link'));
+    testWidgets("a group session's Share sends the session's own page, named with its host", (tester) async {
+      final hops = _Hops();
+      final soon = DateTime.now().add(const Duration(days: 10)).toUtc().toIso8601String();
+      await pumpApi(
+        tester,
+        _routes()
+          ..['GET /mentorship/group-sessions'] = ((_) => {
+            'data': [
+              {
+                'id': 'g-clinic',
+                'title': 'An open clinic',
+                'summary': 'An hour on framing a case.',
+                'status': 'SCHEDULED',
+                'scheduledAt': soon,
+                'durationMin': 60,
+                'seatsLeft': 12,
+                'pricePaisa': 0,
+                'coverUrl': null,
+              },
+            ],
+            'meta': {},
+          }),
+        navigation: hops.navigation,
+        tab: ProfileTab.offerings,
+      );
+      await tester.tap(find.text('An open clinic').first);
       await tester.pumpAndSettle();
-      expect(copied, [
-        'https://icr.org.in/mentorship/mentors/m1?utm_source=share_via&utm_medium=copy_link&utm_content=mentor',
-      ]);
-      expect(find.text('Link copied.'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('offering-share')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mentorship-share:message')));
+      await tester.pumpAndSettle();
+      expect(hops.messages, ['An open clinic by $_name\nhttps://icr.org.in/mentorship/groups/g-clinic']);
+
+      await tester.tap(find.byKey(const ValueKey('offering-share')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mentorship-share:via')));
+      await tester.pumpAndSettle();
+      expect(hops.events, ['share:An open clinic by $_name']);
+      expect(
+        hops.shared.single.toString(),
+        'https://icr.org.in/mentorship/groups/g-clinic?utm_source=share_via&utm_medium=native&utm_content=group_session',
+      );
     });
 
     testWidgets('Credentials: each evidenced row with its issuer and year, then the codes no row carries', (

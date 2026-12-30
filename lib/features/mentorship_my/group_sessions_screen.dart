@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +10,7 @@ import '../../core/store_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/util/join_window.dart';
 import '../../core/util/links.dart';
+import '../mentorship/mentorship_share.dart';
 import 'group_session_controller.dart';
 import 'mentoring_clock.dart';
 import 'series_status.dart';
@@ -357,6 +360,8 @@ class GroupSessionScreen extends StatefulWidget {
     this.onOpenMentor,
     this.onBell,
     this.onOpenWebsite,
+    this.onSendInMessage,
+    this.onShareVia,
   });
 
   final String id;
@@ -367,6 +372,11 @@ class GroupSessionScreen extends StatefulWidget {
   final void Function(BuildContext context, String mentorProfileId)? onOpenMentor;
   final void Function(BuildContext context)? onBell;
   final OpenSitePath? onOpenWebsite;
+
+  /// Share's "Send in a private message" and "Share via…" ([showMentorshipShareSheet]); the app's own ways when null
+  /// (a test records them).
+  final Future<void> Function(BuildContext context, String text)? onSendInMessage;
+  final Future<void> Function(BuildContext context, String title, Uri link)? onShareVia;
 
   @override
   State<GroupSessionScreen> createState() => _GroupSessionScreenState();
@@ -419,6 +429,9 @@ class _GroupSessionScreenState extends State<GroupSessionScreen> {
           title: 'Group Session',
           onBack: widget.onBack,
           onBell: () => _links.notifications(context),
+          actions: [
+            if (s != null && _shareable(s)) BarShareButton(label: 'Share Session', onTap: () => unawaited(_share(s))),
+          ],
           body: LoadedList(
             loading: _c.loading && s == null,
             error: s == null ? _c.error : null,
@@ -430,6 +443,18 @@ class _GroupSessionScreenState extends State<GroupSessionScreen> {
       },
     );
   }
+
+  /// A session others can open: not a host's draft, which only the host sees, nor a cancelled one.
+  static bool _shareable(GroupSession s) => s.status != 'DRAFT' && s.status != 'CANCELLED';
+
+  /// Share in the title bar: the mentorship Share sheet for the session's own page, named `<session> by <host>`
+  /// (owner, 28 Dec 2026).
+  Future<void> _share(GroupSession s) => showMentorshipShareSheet(
+    context,
+    MentorshipShare.groupSession(id: s.id, title: s.title, host: s.host.name),
+    sendInMessage: widget.onSendInMessage,
+    shareVia: widget.onShareVia,
+  );
 
   List<Widget> _content(BuildContext context, GroupSession s) {
     final link = meetingUri(s.meetingLink);

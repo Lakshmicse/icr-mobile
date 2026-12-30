@@ -13,6 +13,7 @@ import 'mentor_profile_controller.dart';
 import 'mentor_profile_format.dart';
 import 'mentor_profile_models.dart';
 import 'mentor_profile_styles.dart';
+import 'widgets/hero_icon_buttons.dart';
 import 'widgets/mentor_picture.dart';
 
 /// Opens an offering over the profile, as the Offering design: its photo,
@@ -22,6 +23,8 @@ import 'widgets/mentor_picture.dart';
 /// A programme the mentor lists in several terms ("1 Month", "3 Months")
 /// opens with a toggle between them; the roadmap, the tiles, the price and
 /// the button all follow the term chosen. With one term there is no toggle.
+///
+/// Share on the photo opens the mentorship Share sheet for the offering ([shareOffering]).
 Future<void> showOfferingSheet(BuildContext context, MentorOffering offering) async {
   final controller = context.read<MentorProfileController>();
   final terms = controller.variantsOf(offering);
@@ -31,7 +34,12 @@ Future<void> showOfferingSheet(BuildContext context, MentorOffering offering) as
     topInset: 24,
     // A refusal is drawn on the sheet, where the member is looking, not on the page under its scrim (B5).
     ownMessages: true,
-    body: (_) => OfferingSheetBody(offering: offering, terms: terms, selection: selection),
+    body: (_) => OfferingSheetBody(
+      offering: offering,
+      terms: terms,
+      selection: selection,
+      onShare: (at, shown) => shareOffering(at, controller, shown),
+    ),
     bottomBar: (sheet) => ListenableBuilder(
       listenable: Listenable.merge([controller, selection]),
       // [bar] sits inside the sheet's own messenger; [sheet] above it reaches the page's, which outlives the sheet.
@@ -64,13 +72,17 @@ IconData glyphIcon(OfferingGlyph glyph) => switch (glyph) {
 
 /// The scrolling part of the sheet. [terms] are the terms one programme is
 /// listed in (shortest first; omitted for a single offering) and [selection]
-/// the index of the one shown, shared with the price bar.
+/// the index of the one shown, shared with the price bar. [onShare] puts Share on the photo, for the offering shown
+/// (none without it).
 class OfferingSheetBody extends StatefulWidget {
-  const OfferingSheetBody({super.key, required this.offering, this.terms, this.selection});
+  const OfferingSheetBody({super.key, required this.offering, this.terms, this.selection, this.onShare});
 
   final MentorOffering offering;
   final List<MentorOffering>? terms;
   final ValueNotifier<int>? selection;
+
+  /// Share on the photo, from a context inside the sheet (whose messenger says "Link copied.").
+  final void Function(BuildContext context, MentorOffering shown)? onShare;
 
   @override
   State<OfferingSheetBody> createState() => _OfferingSheetBodyState();
@@ -118,7 +130,11 @@ class _OfferingSheetBodyState extends State<OfferingSheetBody> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(15.1, 6.2, 15.1, 0),
-              child: _Photo(offering: shown, fallback: o.cover),
+              child: _Photo(
+                offering: shown,
+                fallback: o.cover,
+                onShare: widget.onShare == null ? null : (at) => widget.onShare!(at, shown),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(15.6, 17.6, 15.6, 24),
@@ -171,12 +187,15 @@ class _OfferingSheetBodyState extends State<OfferingSheetBody> {
 }
 
 class _Photo extends StatelessWidget {
-  const _Photo({required this.offering, this.fallback});
+  const _Photo({required this.offering, this.fallback, this.onShare});
 
   final MentorOffering offering;
 
   /// The first term's photo, for a term that has none of its own.
   final FeedPicture? fallback;
+
+  /// Share, a round button top right of the photo, as the hero's.
+  final void Function(BuildContext context)? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -210,6 +229,17 @@ class _Photo extends StatelessWidget {
                 child: Text(o.kicker, style: MentorText.sheetKicker),
               ),
             ),
+            if (onShare case final share?)
+              Positioned(
+                top: 10,
+                right: 10,
+                child: MentorRoundIcon(
+                  key: const ValueKey('offering-share'),
+                  icon: LucideIcons.share2,
+                  label: 'Share Offering',
+                  onTap: () => share(context),
+                ),
+              ),
             if (o.ratingCount > 0)
               Positioned(
                 right: 13,

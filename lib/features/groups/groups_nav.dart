@@ -2,9 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/util/app_actions.dart';
 import '../feed/feed_models.dart';
-import '../messaging/conversation_controller.dart' show DraftStore;
-import '../messaging/messaging_launcher.dart';
-import '../messaging/widgets/new_message_sheet.dart';
+import '../messaging/send_in_message.dart';
 import '../search/search_screen.dart' show openGlobalSearch;
 import '../timeline/composer/post_composer.dart' show openPostComposer;
 import 'data/group_models.dart';
@@ -113,7 +111,7 @@ class GroupsNav {
     // tabs' controllers and the bell's counts its hits and places read. Without the app (a test), the global search
     // from [context].
     searchAll: searchAll ?? (context, words) => (AppActions.openSearch ?? openGlobalSearch)(context, query: words),
-    sendInMessage: sendInMessage ?? _sendInMessage,
+    sendInMessage: sendInMessage ?? (context, address) => sendInPrivateMessage(context, address.toString()),
     shareInPost: shareInPost ?? (context, words) => openPostComposer(context, initialText: words),
     composeInGroup: composeInGroup ?? _composeInGroup,
   );
@@ -162,7 +160,7 @@ class GroupsNav {
   final Future<void> Function(BuildContext context, String words) searchAll;
 
   /// "Send in a private message": the New message sheet; the conversation it starts opens with [address] waiting in
-  /// its box (decision 54).
+  /// its box (decision 54; [sendInPrivateMessage], which a mentor's Share uses too).
   final Future<void> Function(BuildContext context, Uri address) sendInMessage;
 
   /// "Share in a post": the post box opening on [words] (`openPostComposer(initialText:)`), keeping no draft.
@@ -174,13 +172,6 @@ class GroupsNav {
 
   /// The line under the box's head in a group whose managers review posts (the website's `GroupFeed.heldHint`).
   static const heldHint = 'Posts in this group are reviewed by its managers before the group sees them.';
-
-  static Future<void> _sendInMessage(BuildContext context, Uri address) async {
-    final id = await showNewMessage(context, MessagingLauncher.repositoryOf(context));
-    if (id == null || id.isEmpty || !context.mounted) return;
-    DraftStore.save(id, address.toString());
-    await MessagingLauncher.openConversation(context, id);
-  }
 
   static Future<FeedPost?> _composeInGroup(BuildContext context, GroupDetail group) =>
       openPostComposer(context, place: group.asPlace, placeNotice: group.viewer.postsHeld ? heldHint : null);
